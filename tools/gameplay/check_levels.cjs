@@ -1,23 +1,20 @@
 // Ordinary release controls and menu actions; no injected scoring/physics state.
+const driveCourse=require('./drive_course.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),pointer=require('../gym/pointer.cjs');
 module.exports=async function(browser,base,sha,out,{touch=false}={}){
  const context=await browser.newContext(touch?{viewport:{width:1080,height:486},isMobile:true,hasTouch:true}:{viewport:{width:1280,height:720}});
  let p;const checks=[],errors=[],report={source_sha:sha,status:'INCOMPLETE',real_device:'NOT RUN',touch,checks,errors};fs.mkdirSync(out,{recursive:true});
  const levels=()=>p.evaluate(()=>window.riderLevels),run=()=>p.evaluate(()=>window.riderRun);
- async function open(id='first-run'){p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/ERROR:SCRIPT|ERROR:RESOURCE|ERROR:GAMEOBJECT/.test(m.text()))errors.push(m.text());});await p.goto(new URL(`index.html?station=${id}&touch=${touch?1:0}`,base).href);await p.waitForFunction(()=>window.riderRun?.state==='ready'&&window.riderLevels?.status==='saved'&&window.riderTelemetry?.sequence>2);assert.equal(await p.evaluate(()=>window.riderBuild),sha);}
+ async function open(id=''){p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(/ERROR:SCRIPT|ERROR:RESOURCE|ERROR:GAMEOBJECT/.test(m.text()))errors.push(m.text());});await p.goto(new URL(`index.html?${id&&`station=${id}&`}touch=${touch?1:0}`,base).href);await p.waitForFunction(()=>window.riderRun?.state==='ready'&&window.riderLevels?.status==='saved'&&window.riderTelemetry?.sequence>2);assert.equal(await p.evaluate(()=>window.riderBuild),sha);}
  async function click(locator){await locator[touch?'tap':'click']();}
  async function key(k){await p.locator('canvas').focus();await p.keyboard.down(k);await pointer.frames(p,{n:4});await p.keyboard.up(k);await pointer.frames(p,{n:4});}
  async function menu(){await click(p.locator('#rider-playbar').getByRole('button',{name:'Levels',exact:true}));await p.waitForFunction(()=>window.riderLevels.open);}
  async function play(id){await click(p.locator(`[data-course="${id}"] button`));await p.waitForFunction(id=>window.riderLevels.station===id&&!window.riderLevels.loading&&!window.riderLevels.open&&window.riderRun?.state==='ready'&&window.riderTelemetry?.station===id,id);}
  async function drive(){
-  const cdp=touch?await context.newCDPSession(p):null;
-  if(touch){const b=await p.locator('[data-command="throttle"]').boundingBox();assert(b);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});}
-  else{await p.locator('canvas').focus();await p.keyboard.down('ArrowUp');}
-  await p.waitForFunction(()=>['finished','failed'].includes(window.riderRun?.state),null,{timeout:45000});
-  if(touch){await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await cdp.detach();}else await p.keyboard.up('ArrowUp');
-  assert.equal((await run()).state,'finished');
+  assert.equal(await driveCourse(p,{touch}),'finished');
  }
  try{
+  await open();assert.equal((await levels()).station,'first-run','a plain address starts the first course');await p.close();
   await open('ridge-run');assert.equal((await levels()).station,'first-run','locked direct URL refused by loader');
   let v=await levels();assert.deepEqual(v.courses.map(c=>c.unlocked),[true,false,false]);checks.push({name:'fresh-save-locks-and-direct-url-admission'});
   await menu();assert.equal(await p.locator('#rider-levels article').count(),3);assert.equal(await p.locator('[data-course="rolling-hills"] button').isDisabled(),true);

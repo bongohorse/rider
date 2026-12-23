@@ -69,7 +69,7 @@ module.exports=async function tilt(browser,url,sha,out){
   }
   async function calibrate(){await open();await page.getByRole('button',{name:'Calibrate neutral',exact:true}).click();await page.waitForFunction(()=>window.riderTilt.mode==='active'&&!document.querySelector('.tilt-panel').classList.contains('open'));}
   try{
-    const launch=new URL(url);launch.search='?touch=1';await page.goto(launch.href);
+    const launch=new URL(url);launch.search='?station=straight&preset=a&touch=1';await page.goto(launch.href);
     await page.waitForFunction(expected=>window.riderReady?.source_sha===expected&&window.riderTelemetry?.sequence>=2&&window.riderTilt?.mode==='off',sha);
     const identity=await page.evaluate(()=>JSON.stringify(window.riderReady));
     await page.evaluate(()=>{
