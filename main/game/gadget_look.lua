@@ -46,8 +46,9 @@ function M.parts(o)
         for i=1,n do list[i]=part('belt',(i-.5)/n*w-w/2,-.125,w/n,.35,.15) end
         if speed~=0 then arrows(list,w,.34,.36,1.1,speed,shade(speed<0 and RED or GREEN,.95),.16) end
     elseif k=='seesaw' then
-        list[1]=part('beam-metal',0,0,get(o,'length'),kinds.PLANK,.2)
-        list[2]=part('pivot',0,-.38,.8,.8,.12,{fixed=true})
+        list[1]=part('plank',0,0,get(o,'length'),kinds.PLANK,.2)
+        -- The foot is as tall as the plank needs above level ground.
+        local h=math.max(.45,kinds.lift(o));list[2]=part('pivot',0,.08-h/2,math.min(1.2,h),h+.04,.12,{fixed=true})
     end
     return list
 end

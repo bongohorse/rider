@@ -275,6 +275,21 @@ def belt():
     return done(image, 256, 36)
 
 
+def plank():
+    """The seesaw's plank: striped steel that thins out at both ends (a fifth of the length, as its body)."""
+    image, d, w, h = canvas(512, 24)
+    d.polygon([(0, 0), (w-1, 0), (w*.80, h-1), (w*.20, h-1)], fill=solid(INK))
+    inner = [(w*.03, 3*SS), (w*.97, 3*SS), (w*.795, h-3*SS), (w*.205, h-3*SS)]
+    d.polygon(inner, fill=solid(mix(METAL[1], METAL[0], .3)))
+    d.rectangle((w*.03, 3*SS, w*.97, 9*SS), fill=solid((246, 194, 62)))
+    for k in range(-1, 21):
+        x = w*.03+k*w*.047
+        points = [(x, 9*SS), (x+w*.022, 9*SS), (x+w*.022+6*SS, 3*SS), (x+6*SS, 3*SS)]
+        d.polygon([(max(w*.03, min(w*.97, a)), b) for a, b in points], fill=solid((56, 48, 56)))
+    d.rectangle((w*.03, 3*SS, w*.97, 4*SS), fill=solid((255, 236, 170)))
+    return done(image, 512, 24)
+
+
 def pivot():
     """The stand of a seesaw: a riveted steel foot."""
     image, d, w, h = canvas(128, 128)
@@ -364,7 +379,7 @@ def tile(name):
             put(IMAGES['chevron'], x, 92, 44, 58, 0, (.42, .86, .42, 1))
     elif name == 'seesaw':
         put(IMAGES['pivot'], 128, 172, 96, 96)
-        put(IMAGES['beam-metal'], 128, 128, 240, 36, 16)
+        put(IMAGES['plank'], 128, 128, 250, 30, 16)
     elif name == 'plate':
         put(IMAGES['plate'], 128, 170, 250, 34)
         put(IMAGES['chevron'], 128, 92, 64, 84, -90)
@@ -380,7 +395,7 @@ IMAGES = {
     **{f'box-{m}': (lambda m=m: slab(m, 160, 160)) for m in MATERIALS},
     **{f'beam-{m}': (lambda m=m: slab(m, 384, 48)) for m in MATERIALS},
     'barrel': barrel, 'boulder': boulder, 'chevron': chevron, 'zone': zone, 'spring-pad': spring_pad, 'spring-coil': spring_coil,
-    'belt': belt, 'pivot': pivot, 'motor-on': lambda: bolt(False), 'motor-off': lambda: bolt(True),
+    'belt': belt, 'plank': plank, 'pivot': pivot, 'motor-on': lambda: bolt(False), 'motor-off': lambda: bolt(True),
     'plate': plate, 'gate': gate,
 }
 FILES = {

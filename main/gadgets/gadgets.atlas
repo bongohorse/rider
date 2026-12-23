@@ -56,6 +56,9 @@ images {
   image: "/main/gadgets/belt.png"
 }
 images {
+  image: "/main/gadgets/plank.png"
+}
+images {
   image: "/main/gadgets/pivot.png"
 }
 images {

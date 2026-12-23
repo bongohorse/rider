@@ -3,7 +3,7 @@
 -- (gadget_look.lua) and the editor (editor_mechanisms.lua) all read this table, so a new kind starts here.
 -- Pure: metres, seconds and radians; no engine calls.
 local dense=require 'main.game.dense'
-local M={MAX=48,MAX_COORD=600,THICK=.3,PLANK=.24}
+local M={MAX=48,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2}
 -- The largest angle that survives the engine's 14-digit json.encode and stays within pi on reload.
 M.MAX_ANGLE=3.1415926535897
 -- Mass per square metre, friction and bounce. The buggy weighs 48 kg, a 1.2 m wooden crate 8 kg.
@@ -89,6 +89,8 @@ function M.corners(o)
         return pts
     end
     local a,b,c,d=M.box(o)
+    -- A seesaw's plank thins out towards its ends, so a wheel rolls onto the end that lies on the ground.
+    if k=='seesaw' then local w=(b-a)*M.TAPER;return {{a+w,c},{b-w,c},{b,d},{a,d}} end
     -- Pads lie in the road: their short ends slope, so a wheel rolls on instead of hitting an edge.
     if k=='spring' or k=='conveyor' then return {{a,c},{b,c},{b,0},{b-.2,d},{a+.2,d},{a,0}} end
     return {{a,c},{b,c},{b,d},{a,d}}
@@ -123,7 +125,11 @@ end
 function M.lift(o)
     local k=kind_of(o)
     if k=='spring' or k=='conveyor' then return 0 end
-    if k=='seesaw' then return math.sin(math.min(math.abs(get(o,'angle')),get(o,'limit')))*get(o,'length')/2+M.PLANK/2 end
+    if k=='seesaw' then
+        -- The upper edge of the low end meets the ground.
+        local a=math.min(math.abs(get(o,'angle')),get(o,'limit'))
+        return math.max(M.PLANK/2,math.sin(a)*get(o,'length')/2-math.cos(a)*M.PLANK/2+.01)
+    end
     local low=math.huge;for _,p in ipairs(M.corners(o)) do local _,y=M.to_world({kind=k,position={0,0},angle=o.angle},p[1],p[2]);low=math.min(low,y) end
     return -low
 end

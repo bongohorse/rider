@@ -11,6 +11,12 @@ for _,t in ipairs(kinds.TILES) do
     o.position[2]=kinds.lift(o)
     if kinds.solid(o) and t.kind~='seesaw' then near(kinds.extents(o)[3],0,t.id..' stands on the ground',1e-3) end
 end
+-- The low end of a seesaw lies on the ground and thins out: a wheel rolls on without a step.
+for _,limit in ipairs({5,20,45}) do
+    local o=object('seesaw',0,0,{limit=math.rad(limit),angle=math.rad(limit)});o.position[2]=kinds.lift(o)
+    local low=math.huge;for _,p in ipairs(kinds.outline(o)) do if p[1]<0 then low=math.min(low,p[2]) end end
+    local tip=kinds.outline(o)[4];assert(tip[2]>=0 and tip[2]<.08 and low>-.08,'seesaw at '..limit..': '..tip[2]..' '..low)
+end
 -- Limits, unknown values and duplicates are refused with a reason; unknown means a newer version.
 local ok,err,future=check(object('ball',0,0,{radius=5}));assert(not ok and err:match('Ball: radius must be 0.2 to 2 m') and not future,err)
 ok,err=check(object('spring',0,0,{angle=math.rad(80)}));assert(not ok and err:match('%-60 to 60 deg'),err)
