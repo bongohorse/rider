@@ -25,6 +25,6 @@
     "coast_torque": 300,
     "rolling_resistance": 0.15,
     "air_pitch_damping": 45,
-    "wheelie_brake": 300
+    "tip_assist": 300
   }
 }

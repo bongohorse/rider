@@ -92,7 +92,7 @@ class Presets(unittest.TestCase):
     def test_every_key_has_one_range(self):
         # 22 required keys (unchanged since #199) plus the optional ones (#211, #740), each with its default.
         self.assertEqual(len(REQUIRED), 22)
-        self.assertEqual(OPTIONAL, {'air_pitch_damping': 0, 'wheelie_brake': 0})
+        self.assertEqual(OPTIONAL, {'air_pitch_damping': 0, 'tip_assist': 0})
         self.assertEqual(len(set(KEYS)), len(KEYS))
         self.assertLessEqual(set(OPTIONAL), set(KEYS))
         self.assertEqual(set(KEYS), set(RANGES))
@@ -146,15 +146,15 @@ class Presets(unittest.TestCase):
             self.assertIsNone(validate(data, key))
         self.assertEqual(OPTIONAL['air_pitch_damping'], 0)
 
-    def test_wheelie_brake_is_only_in_the_player_buggy(self):
+    def test_tip_assist_is_only_in_the_player_buggy(self):
         for path in sorted(PRESETS.glob('*.json')):
             data = json.loads(path.read_text())
             with self.subTest(preset=path.stem):
-                self.assertEqual('wheelie_brake' in data['values'], path.stem == PLAYER)
+                self.assertEqual('tip_assist' in data['values'], path.stem == PLAYER)
         for bad in (-1, 401):
             data = json.loads((PRESETS/f'{PLAYER}.json').read_text())
-            data['values']['wheelie_brake'] = bad
-            self.assertIn('wheelie_brake', validate(data, PLAYER))
+            data['values']['tip_assist'] = bad
+            self.assertIn('tip_assist', validate(data, PLAYER))
 
     def test_f_is_d_plus_air_damping(self):
         d = json.loads((PRESETS/'d.json').read_text())['values']

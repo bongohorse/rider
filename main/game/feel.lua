@@ -36,10 +36,10 @@ function M.is_candidate(key)
 end
 -- Whether switching from preset a to preset b keeps the spawned wheel bodies (same authored wheel).
 function M.same_geometry(a,b) return M.geometry_of(a)==M.geometry_of(b) end
-M.preset_keys={"spring_hz","damping","motor_speed","drive_torque","brake_torque","coast_torque","rolling_resistance","reverse_speed","reverse_threshold","reverse_delay","lean_torque","lean_rate_max","ground_lean_torque","ground_rate_max","camera_height","camera_lift","camera_response","camera_look_seconds","camera_look_max","camera_zoom","camera_zoom_min","camera_zoom_speed","air_pitch_damping","wheelie_brake"}
+M.preset_keys={"spring_hz","damping","motor_speed","drive_torque","brake_torque","coast_torque","rolling_resistance","reverse_speed","reverse_threshold","reverse_delay","lean_torque","lean_rate_max","ground_lean_torque","ground_rate_max","camera_height","camera_lift","camera_response","camera_look_seconds","camera_look_max","camera_zoom","camera_zoom_min","camera_zoom_speed","air_pitch_damping","tip_assist"}
 -- Optional preset keys and their defaults (#211): a file may omit them, so A/B/C stay byte-identical and
 -- behave as before. Every other key in preset_keys is required.
-M.optional={air_pitch_damping=0,wheelie_brake=0}
+M.optional={air_pitch_damping=0,tip_assist=0}
 -- Explicit ranges for preset keys without a slider; slider keys use their slider range and sign.
 -- Units: binding u (joint caps), engine units, engine units/s, s, rad/s, zoom factor, N m s.
 M.ranges={
@@ -56,8 +56,8 @@ M.ranges={
     camera_zoom_speed={min=100,max=2000},
     -- N m s: airborne chassis torque -k*omega while no lean is held (#211); 0 = off.
     air_pitch_damping={min=0,max=60},
-    -- N m: nose-down chassis torque under power on the rear wheel alone while no lean is held (#740); 0 = off.
-    wheelie_brake={min=0,max=400}
+    -- N m: chassis torque against tipping over on one wheel under power or brake while no lean is held (#740); 0 = off.
+    tip_assist={min=0,max=400}
 }
 function M.range(name)
     for _,spec in ipairs(M.sliders) do if spec.key==name then return spec end end
