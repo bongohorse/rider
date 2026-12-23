@@ -147,7 +147,7 @@ function mount() {
 #rider-playbar .rs-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}#rider-playbar .rs-buttons .b{--h:50px;padding:0 18px;font:900 16px var(--disp)}
 #rider-playbar .pb-outcome.low{max-height:calc(100vh - 12px);overflow-y:auto;padding:12px 16px;gap:4px;top:50%;width:min(560px,calc(100vw - 24px))}#rider-playbar .low .rs-medal{width:58px;height:58px;top:10px;left:14px}#rider-playbar .low .rs-medal svg{width:28px;height:28px}
 #rider-playbar .low .rs-title{font-size:21px}#rider-playbar .low .rs-time{font-size:32px}#rider-playbar .low .rs-buttons{margin-top:4px}#rider-playbar .low .rs-buttons .b{--h:46px}
-body.rider-result #rider-level-actions{display:none!important}
+body.rider-result #rider-level-actions,body.rider-result #rider-mobile .toast{display:none!important}
 body.rider-playbar-desktop #rider-freecam-button{display:none!important}
 body.rider-editing #rider-playbar{display:none}
 body.rider-player :is(#rider-playbar .pb-debug,#rider-playbar .pb-left,#rider-freecam-button,#rider-mobile .readout,#rider-mobile-more [data-tool]){display:none!important}
@@ -312,6 +312,8 @@ function run(act) {
   if (act === 'levels') { m?.clear(); window.riderLevelsRequest = {action: 'open'}; return; }
   if (act === 'import') { m?.clear(); window.riderCustom?.open(); return; }
   if (act === 'freecam') { window.riderFreeCam?.set(!window.riderFreeCam.on); debugKey = ''; canvasFocus(); return; }
+  // The menu lies above the tool panels: it makes room for the one that opens.
+  if (act === 'tuning' || act === '3d') menuOpen = false;
   // One panel at a time: the camera menu and the 3D look close each other.
   if (act === '3d' && camState()?.open) queue.push('cam:close');
   // Tuning (desktop) also takes the place of the camera menu and the 3D look, and they of it.

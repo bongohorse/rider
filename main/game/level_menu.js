@@ -18,6 +18,7 @@
  #rider-levels button,#rider-level-actions button{font:800 16px "Baloo 2",system-ui,sans-serif;min-height:44px;padding:8px 18px;border:2px solid #0d0f13;border-radius:12px;background:#393e4a linear-gradient(#ffffff1c,#ffffff00 55%);box-shadow:0 3px 0 #0d0f13;color:#f6f3ee;cursor:pointer}
  #rider-levels button:active,#rider-level-actions button:active{transform:translateY(2px);box-shadow:0 1px 0 #0d0f13}#rider-levels button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
  #rider-levels article button{margin:0 16px 18px;background-color:var(--go);color:var(--ink)}#rider-levels button:disabled,#rider-level-actions button:disabled{background:#2a2e37;color:#8b909d;cursor:default}
+ body.rider-levels-open #rider-freecam-button{display:none!important}
  #rider-level-actions{position:fixed;right:12px;bottom:60px;z-index:450;display:flex;gap:8px}
  #rider-level-actions.touch-driving{bottom:calc(clamp(64px,18vh,100px) + max(8px,env(safe-area-inset-bottom)) + 12px)}
  #rider-levels .level-fps{max-width:1040px;margin:26px auto 8px;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
@@ -54,6 +55,7 @@
  let signature='',wasOpen=false;
  const api=window.riderLevelMenu={setFps(s){if(s&&typeof s==='object')showFps(s);},render(view){
   actions.classList.toggle('touch-driving',!!window.riderMobile?.enabled);
+  document.body.classList.toggle('rider-levels-open',!!view.open);
   root.hidden=!view.open;actions.hidden=view.open||view.loading||!!window.riderEditing;
   next.hidden=!view.next_enabled;status.textContent=view.status==='saved'?'Finish a level to unlock the next. Medals and Wonder Gems are optional.':view.status;
   const key=JSON.stringify([view.courses,view.loading,!!window.riderWorlds]);

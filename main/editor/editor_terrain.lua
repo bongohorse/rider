@@ -30,7 +30,8 @@ function M.admitted(e,compiled_budget)
         local function fits(sections,vertices)
             return require("main.game.terrain_budget").preview(sections,vertices,b.sprites-(b.decorations or 0)-(e.finish and 1 or 0),b.labels-(e.finish and 1 or 0),e)
         end
-        -- Without room for the solid obstacle pieces plan() draws outlines; the road keeps its mesh.
+        -- The solid obstacle pieces do not count against the doubled object estimate: the road keeps its mesh either way,
+        -- and plan() drops the pieces when the mesh budget itself is too small.
         return fits(b.sections,b.vertices) or (b.solid_sections or 0)>0 and fits(b.sections-b.solid_sections,b.vertices-b.solid_vertices)
     end
     local sections,vertices,sprites,labels=0,0,0,0
