@@ -127,6 +127,17 @@ for _,case in ipairs({{1119,1},{1110,6},{1100,20},{1060,60}}) do
 end
 local crowded=platforms(10);crowded.decorations={items={}};for i=1,910 do crowded.decorations.items[i]={} end
 assert(#budget.solids(crowded)==0 and budget.check(crowded),'platforms and many decorations refused')
+-- Its estimate as well: too many objects with the solid pieces but not without them keeps the mesh, more does not.
+local admitted=require('main.editor.editor_terrain').admitted
+local function estimate(labels)
+    local r=budget.measure(some);r.labels=labels
+    return admitted({objects={},road_profile='authored-v1'},r)
+end
+local room=(budget.INSTANCES-16)/2-budget.measure(some).sprites-1
+budget.LABELS,room=math.huge,{labels=budget.LABELS,n=math.floor(room)}
+assert(budget.measure(some).solid_sections==5 and estimate(room.n-5),'fits with the solid pieces')
+assert(estimate(room.n),'the mesh preview is given up for the solid pieces alone')
+assert(not estimate(room.n+1),'too many objects without the solid pieces as well');budget.LABELS=room.labels
 -- The editor's mesh preview falls back in the same way: 64 platforms keep the road's mesh.
 local editor_terrain=require 'main.editor.editor_terrain'
 local function planned(x) local plans,why=editor_terrain.plan(x.editor,nil,{},nil);return assert(plans,why) end

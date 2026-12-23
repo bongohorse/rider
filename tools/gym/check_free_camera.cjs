@@ -9,7 +9,7 @@ const server=http.createServer((q,r)=>{const f=path.join(web,new URL(q.url,'http
 (async()=>{
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok));
  const b=await chromium.launch(),p=await b.newPage({viewport:{width:1280,height:720}});await configure(p,'free-574','le6');
- await p.goto('http://127.0.0.1:'+server.address().port+'/index.html?station=first-run');
+ await p.goto('http://127.0.0.1:'+server.address().port+'/index.html?station=first-run&dev=1');
  await p.waitForFunction(()=>window.riderRoadProjection?.sections>0&&window.riderTelemetry?.sequence>60,null,{timeout:90000});
  await p.waitForFunction(()=>Math.abs(window.riderTelemetry.speed_mps)<.05,null,{timeout:20000});
  const cam=()=>p.evaluate(()=>window.riderRoadProjection.camera[0]),at=await cam(),car=await p.evaluate(()=>window.riderTelemetry.station_distance);

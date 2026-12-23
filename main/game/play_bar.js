@@ -284,8 +284,9 @@ function run(act) {
   if (act === 'dev') {
     setDev(!dev); canvasFocus();
     // Slow motion, another preset or tuned values would stay on without a button to undo them: the course starts afresh.
-    const id = window.riderLevels?.station;
-    if (!dev && id && window.riderRun && !window.riderRun.official) window.riderLevelsRequest = {action: 'play', id};
+    // After the end of a run the state stays official, but a value tuned then waits for the next attempt.
+    const id = window.riderLevels?.station, r = window.riderRun;
+    if (!dev && id && r && (!r.official || r.state === 'finished' || r.state === 'failed')) window.riderLevelsRequest = {action: 'play', id};
     return;
   }
   if (act === 'retry' || act === 'pause') { m?.request(act); canvasFocus(); return; }

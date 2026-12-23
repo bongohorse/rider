@@ -22,7 +22,10 @@ function M.measure(d,solids)
     for _,h in ipairs(d.hulls or {}) do
         r.hull_vertices=r.hull_vertices+#h.vertices
     end
-    for _,points in ipairs(solids or M.solids(d)) do r.sections=r.sections+1;r.vertices=r.vertices+(points-1)*18+12 end
+    -- The solid obstacle pieces, also on their own: the editor drops them before it gives up its mesh preview.
+    r.solid_sections,r.solid_vertices=0,0
+    for _,points in ipairs(solids or M.solids(d)) do r.solid_sections=r.solid_sections+1;r.solid_vertices=r.solid_vertices+(points-1)*18+12 end
+    r.sections=r.sections+r.solid_sections;r.vertices=r.vertices+r.solid_vertices
     local mech=require('main.game.mechanism_data').cost(d.mechanisms)
     r.mechanism_bodies=mech.bodies;r.mechanism_shapes=mech.shapes;r.mechanism_joints=mech.joints
     r.physics_vertices=r.physics_vertices+r.hull_vertices+mech.vertices
