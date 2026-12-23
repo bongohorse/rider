@@ -1,4 +1,5 @@
 -- Authored target times; comparisons always use the unrounded simulation result.
+local vehicle_preset=require 'main.game.vehicle_preset'
 local M={order={'gold','silver','bronze'},names={'None','Bronze','Silver','Gold'}}
 function M.validate(t)
     if t==nil then return true end -- legacy levels have no targets
@@ -36,7 +37,7 @@ end
 function M.key(station)
     if not station or station.custom or not station.finish then return nil end
     local rev=station.race_revision or 1
-    local key=station.id..'-course'..rev..'-rules1-buggy-a-crash'
+    local key=station.id..'-course'..rev..'-rules1-buggy-'..vehicle_preset.game..'-crash'
     if station.fuel and station.fuel.enabled then local f=station.fuel;key=key..string.format('-fuel-%.17g-%.17g-%.17g-%.17g',f.start,f.time,f.drive,f.refill) end
     return key
 end

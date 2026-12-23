@@ -26,8 +26,12 @@ end
 function M.admitted(e,compiled_budget)
     if compiled_budget then
         -- Reuse the existing live validation result; a drag's actual plan is guarded below.
-        return require("main.game.terrain_budget").preview(compiled_budget.sections,compiled_budget.vertices,
-            compiled_budget.sprites-(compiled_budget.decorations or 0)-(e.finish and 1 or 0),compiled_budget.labels-(e.finish and 1 or 0),e)
+        local b=compiled_budget
+        local function fits(sections,vertices)
+            return require("main.game.terrain_budget").preview(sections,vertices,b.sprites-(b.decorations or 0)-(e.finish and 1 or 0),b.labels-(e.finish and 1 or 0),e)
+        end
+        -- Without room for the solid obstacle pieces plan() draws outlines; the road keeps its mesh.
+        return fits(b.sections,b.vertices) or (b.solid_sections or 0)>0 and fits(b.sections-b.solid_sections,b.vertices-b.solid_vertices)
     end
     local sections,vertices,sprites,labels=0,0,0,0
     local pieces=doc.pieces(e)
@@ -99,10 +103,39 @@ function M.plan(e,previews,selected,hover,old)
             end
         end
     end
+    -- Obstacles of a level with a material are drawn as solid pieces, as in Play.
+    local roads,road_preps=#plans,#preps
+    if require("main.terrain_perspective.material").spec_for({editor=e}) then
+        for _,o in ipairs(effective.objects) do
+            local outline=doc.outline(o)
+            local top,floor=nil,nil
+            if outline then top,floor=geometry.slab(outline) end
+            if top then
+                local prep=geometry.prepare(top,floor);preps[#preps+1]=prep
+                local styles,color={},{}
+                for i=1,#prep.p-1 do styles[i]=styles_by[o.id];color[i]=styles[i] end
+                local sig=signature(prep,1,#prep.p,styles);sig[#sig+1]=floor;sig[#sig+1]="slab"
+                local entry
+                for _,k in ipairs(candidates[point_key(prep.p[1])] or {}) do
+                    if not used[k] and k.signature[#k.signature]=="slab" and matches(k,prep.p,1) then entry=k;used[k]=true;break end
+                end
+                plans[#plans+1]={entry=entry,prep=prep,first=1,last=#prep.p,signature=sig,color=color,points=prep.p,styles=styles,
+                    changed=not entry or not same(entry.signature,sig),restyled=not entry or not same(entry.color or {},color),phase=prep.u[1],lower=floor}
+            end
+        end
+    end
     -- Safe fallback for still-invalid drafts; configured engine capacity is not raised.
-    local vertices=0
-    for _,p in ipairs(plans) do vertices=vertices+(p.last-p.first)*18+(p.first==1 and 6 or 0)+(p.last==#p.prep.p and 6 or 0) end
-    if not require("main.game.terrain_budget").preview(#plans,vertices,0,0,e) then
+    local function fits()
+        local vertices=0
+        for _,p in ipairs(plans) do vertices=vertices+(p.last-p.first)*18+(p.first==1 and 6 or 0)+(p.last==#p.prep.p and 6 or 0) end
+        return require("main.game.terrain_budget").preview(#plans,vertices,0,0,e)
+    end
+    -- Too much with the solid pieces: the road keeps its mesh and the obstacles their outlines.
+    if #plans>roads and not fits() then
+        for i=#plans,roads+1,-1 do plans[i]=nil end
+        for i=#preps,road_preps+1,-1 do preps[i]=nil end
+    end
+    if not fits() then
         return nil,"Mesh preview exceeds component or Fit payload budget; shorten terrain. Line preview retained."
     end
     geometry.assign_layers(preps)

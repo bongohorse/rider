@@ -6,6 +6,22 @@ local medals=require 'main.game.medals'
 local stations=require 'main.game.stations'
 local custom=require 'main.game.custom'
 local M={view={open=false,courses={}}}
+-- Developer mode (?dev=1) opens every course. Progress, records and the next level still follow what was finished.
+local dev=html5 and html5.run("new URLSearchParams(location.search).has('dev')")=='true'
+local function unlocked(t,id) return dev or catalog.unlocked(t.progress.completed,id) end
+-- The whole road for the level card: the highest point in each of 48 equal steps; gaps keep the last height.
+function M.preview(chains)
+ local x0,x1=math.huge,-math.huge
+ for _,c in ipairs(chains) do for _,p in ipairs(c) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end end
+ local top,out,last={},{},nil
+ for _,c in ipairs(chains) do for _,p in ipairs(c) do
+  local i=math.min(47,math.floor((p[1]-x0)/math.max(1e-6,x1-x0)*48));if not top[i] or p[2]>top[i][2] then top[i]=p end
+ end end
+ for i=0,47 do
+  local p=top[i];if p then last=p[2];out[#out+1]={p[1],p[2]} elseif last then out[#out+1]={x0+(i+.5)*(x1-x0)/48,last} end
+ end
+ return out
+end
 function M.new()
  local t={progress=progress.new(),levels={},records={},refresh=true}
  -- #480: an unreadable course is left out (logged loudly) instead of stopping the loader for every course.
@@ -35,11 +51,10 @@ function M.poll(t,self,dt)
   if d then
    local gems,total=0,0
    for _,p in ipairs(d.coins and d.coins.items or {}) do if p.kind=='gem' then total=total+1;if self.coin_bank.claims[id..'/'..p.id] then gems=gems+1 end end end
-   local chain=d.chains[1];local preview={}
-   for n=0,19 do local p=chain[1+math.floor(n*(#chain-1)/19)];preview[#preview+1]={p[1],p[2]} end
+   local preview=M.preview(d.chains)
    local i=catalog.index(id);local prev=i>1 and catalog.ids[i-1] or nil
    -- number and requires follow the catalogue, not the list position, so a left-out course cannot shift them (#480).
-   courses[#courses+1]={id=id,number=i,requires=prev and (t.levels[prev] and t.levels[prev].name or prev) or false,name=d.name,unlocked=catalog.unlocked(t.progress.completed,id) and not t.progress.checking,completed=t.progress.completed[id]==true,best=r.best or 0,medal=r.medal,gems=gems,total_gems=total,record_status=r.status,preview=preview}
+   courses[#courses+1]={id=id,number=i,requires=prev and (t.levels[prev] and t.levels[prev].name or prev) or false,name=d.name,unlocked=unlocked(t,id) and not t.progress.checking,completed=t.progress.completed[id]==true,best=r.best or 0,medal=r.medal,gems=gems,total_gems=total,record_status=r.status,preview=preview}
   end
  end
  local next=catalog.next(self.station)
@@ -49,6 +64,8 @@ function M.poll(t,self,dt)
  local encoded=json.encode(M.view)
  if html5 and encoded~=t.published then t.published=encoded;html5.run('window.riderLevels='..encoded..';window.riderLevelMenu?.render(window.riderLevels)') end
 end
-function M.allowed(t,id) return not t.progress.checking and catalog.unlocked(t.progress.completed,id) end
+-- Open only because of ?dev=1: such a run is practice, so it can neither save a record nor prove a completion.
+function M.dev_only(t,id) return catalog.index(id)~=nil and dev and not catalog.unlocked(t.progress.completed,id) end
+function M.allowed(t,id) return not t.progress.checking and unlocked(t,id) end
 function M.finish(t,id,official) t.refresh=true;return progress.offer(t.progress,id,official) end
 return M

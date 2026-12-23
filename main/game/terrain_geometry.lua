@@ -198,7 +198,26 @@ function M.extent(prep,first,last)
     b[1],b[2],b[3],b[4]=b[1]-.005,b[2]-.005,b[3]+.005,b[4]+.005
     return b
 end
-function M.describe(d)
+-- The drivable top of an obstacle with a flat underside (every Platform), left to right, and that underside.
+-- nil for other hulls: a solid drawn down to their lowest point would show ground that is not there.
+function M.slab(vertices)
+    local x0,x1,lower=math.huge,-math.huge,math.huge
+    for _,v in ipairs(vertices) do x0,x1,lower=math.min(x0,v[1]),math.max(x1,v[1]),math.min(lower,v[2]) end
+    local top,left,right={},false,false
+    for _,v in ipairs(vertices) do
+        if v[2]-lower<1e-6 and v[1]-x0<1e-6 then left=true
+        elseif v[2]-lower<1e-6 and x1-v[1]<1e-6 then right=true
+        else top[#top+1]={v[1],v[2]} end
+    end
+    if not (left and right) or #top==0 then return nil end
+    table.sort(top,function(a,b) return a[1]<b[1] end)
+    if top[1][1]-x0>1e-6 then table.insert(top,1,{x0,lower}) end
+    if x1-top[#top][1]>1e-6 then top[#top+1]={x1,lower} end
+    for i=2,#top do if top[i][1]-top[i-1][1]<1e-6 then return nil end end
+    return top,lower
+end
+-- slabs: also describe the level's obstacles as solid pieces (a level with a material).
+function M.describe(d,slabs)
     local entries,total,arc,previous,preps={},0,0,nil,{}
     for chain_index,raw in ipairs(d.chains) do
         local start=raw[raw[1][1]>raw[#raw][1] and #raw or 1]
@@ -208,6 +227,15 @@ function M.describe(d)
             local last=math.min(first+M.INTERVALS,#prep.p)
             local vertices=(last-first)*18+(first==1 and 6 or 0)+(last==#prep.p and 6 or 0)
             entries[#entries+1]={chain=chain_index,prep=prep,first=first,last=last,key="run"..chain_index.."-"..first.."-"..last,bounds=M.extent(prep,first,last),vertices=vertices,bytes=vertices*36,dirty=true}
+            total=total+vertices
+        end
+    end
+    for index,h in ipairs(slabs and d.hulls or {}) do
+        local top,lower=M.slab(h.vertices)
+        if top then
+            local prep=M.prepare(top,lower);preps[#preps+1]=prep
+            local n=#prep.p;local vertices=(n-1)*18+12
+            entries[#entries+1]={prep=prep,first=1,last=n,key="hull"..index,bounds=M.extent(prep,1,n),vertices=vertices,bytes=vertices*36,dirty=true}
             total=total+vertices
         end
     end

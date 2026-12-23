@@ -23,7 +23,8 @@ async function main(){
   page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1});await configure(page,runId,kind);
   page.on('pageerror',e=>report.errors.push(e.message));page.on('console',m=>{if(/ERROR:SCRIPT|ERROR:RESOURCE|ERROR:GAMEOBJECT/.test(m.text()))report.errors.push(m.text());});
   const base=`http://127.0.0.1:${server.address().port}/index.html`;
-  await page.goto(base+'?station=first-run');await page.waitForFunction(()=>window.riderTelemetry?.sequence>5,null,{timeout:60000});
+  // A level without a background of its own; the shipped courses have one (#740).
+  await page.goto(base+'?station=straight');await page.waitForFunction(()=>window.riderTelemetry?.sequence>5,null,{timeout:60000});
   async function key(name){mark('key '+name);await page.locator('canvas').focus();await page.keyboard.down(name);await pointer.frames(page,{n:6});await page.keyboard.up(name);await pointer.frames(page,{n:6});}
   const state=()=>page.evaluate(()=>window.riderBackgroundState);
   const document=()=>page.evaluate(()=>window.riderEditorDoc);

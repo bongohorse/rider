@@ -42,7 +42,7 @@ async function main(){
       const page=await context.newPage(),errors=[],logs=[];
       page.on('pageerror',e=>errors.push(e.message));page.on('crash',()=>errors.push('Page crashed'));
       page.on('console',m=>{logs.push(m.text());if(/ERROR:SCRIPT|ERROR:RESOURCE|ERROR:GAMEOBJECT/.test(m.text()))errors.push(m.text());});
-      const launch=new URL(url);launch.search='?preview-check=1&touch=0';launch.hash='verify';
+      const launch=new URL(url);launch.search='?preview-check=1&station=straight&preset=a&touch=0';launch.hash='verify';
       await timings.run(name+'/loader-ready',async()=>{
       await page.goto(launch.href);
       try {
@@ -53,7 +53,7 @@ async function main(){
         throw error;
       }
       const current=new URL(page.url());
-      if(!current.pathname.endsWith('/builds/'+sha+'/'+buildId+'/index.html')||current.search!=='?preview-check=1&touch=0'||current.hash!=='#verify')throw Error('Loader lost build identity/query/fragment');
+      if(!current.pathname.endsWith('/builds/'+sha+'/'+buildId+'/index.html')||current.search!=='?preview-check=1&station=straight&preset=a&touch=0'||current.hash!=='#verify')throw Error('Loader lost build identity/query/fragment');
       // Release engines may suppress diagnostics: require ongoing owner -> GUI
       // progress after READY so a dead controller cannot pass on a static scene.
       await page.waitForFunction(()=>window.riderTelemetry?.sequence>=2,null,{timeout:10000});

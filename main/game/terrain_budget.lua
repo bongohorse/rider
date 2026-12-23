@@ -2,7 +2,8 @@
 -- Limits are application headroom, not claims about physical GPU/process memory.
 local M={MESHES=128,SPRITES=1024,LABELS=1024,INSTANCES=1024,
     PAYLOAD=1024*1024,CPU=16*1024*1024,PHYSICS_VERTICES=2048,RESERVE=64}
-function M.measure(d)
+-- solids: the solid pieces to count (see M.solids); without it, the ones this level gets.
+function M.measure(d,solids)
     local projected=M.COMPARISON or require('main.terrain_perspective.profile').enabled(d)
     -- #392: the textured route adds one float32 per uploaded vertex (52 B) and one retained Lua number
     -- (16 B: a Lua 5.1 array slot on HTML5; 8 B under LuaJIT).
@@ -18,7 +19,13 @@ function M.measure(d)
         r.physics_vertices=r.physics_vertices+#c*sides;r.physics_chains=r.physics_chains+sides
         if n>r.largest_segments then r.largest_chain,r.largest_segments=i,n end
     end
-    for _,h in ipairs(d.hulls or {}) do r.hull_vertices=r.hull_vertices+#h.vertices end
+    for _,h in ipairs(d.hulls or {}) do
+        r.hull_vertices=r.hull_vertices+#h.vertices
+    end
+    -- The solid obstacle pieces, also on their own: the editor drops them before it gives up its mesh preview.
+    r.solid_sections,r.solid_vertices=0,0
+    for _,points in ipairs(solids or M.solids(d)) do r.solid_sections=r.solid_sections+1;r.solid_vertices=r.solid_vertices+(points-1)*18+12 end
+    r.sections=r.sections+r.solid_sections;r.vertices=r.vertices+r.solid_vertices
     local mech=require('main.game.mechanism_data').cost(d.mechanisms)
     r.mechanism_bodies=mech.bodies;r.mechanism_shapes=mech.shapes;r.mechanism_joints=mech.joints
     r.physics_vertices=r.physics_vertices+r.hull_vertices+mech.vertices
@@ -56,16 +63,28 @@ end
 local function over(name,n,limit,fix)
     if n>limit then return string.format('Resource budget: %s needs %d; limit %d. %s',name,n,limit,fix) end
 end
-function M.check(d)
-    local r=M.measure(d)
+-- The first limit a measured level exceeds, or nil.
+local function refusal(r)
     local target=string.format('Shorten or simplify chain %d (%d segments); keep sampling accuracy.',r.largest_chain,r.largest_segments)
-    local err=over('mesh components at replacement peak',r.mesh_peak,M.MESHES,'Reduce separate terrain runs. '..target)
+    return over('mesh components at replacement peak',r.mesh_peak,M.MESHES,'Reduce separate terrain runs. '..target)
         or over('terrain vertex payload bytes at Fit',r.payload,M.PAYLOAD,target)
         or over('estimated CPU working bytes',r.cpu_estimate,M.CPU,'Reduce terrain/content; save separate courses. '..target)
         or over('physics vertices (two-sided copies and hulls included)',r.physics_vertices,M.PHYSICS_VERTICES,'Reduce runs, two-sided terrain or obstacles; split the course.')
         or over('sprites including vehicle/replay reserve',r.sprites+M.RESERVE,M.SPRITES,(r.decorations>0 and string.format('Remove decorations (%d placed), obstacle edges or distance markers.',r.decorations) or 'Remove obstacle edges or distance markers.'))
         or over('labels including reserve',r.labels+M.RESERVE,M.LABELS,'Remove labels or major distance markers.')
         or over('GameObjects including reserve',r.instances,M.INSTANCES,(r.decorations>0 and string.format('Remove decorations (%d placed), obstacle edges, labels or distance markers; split the course.',r.decorations) or 'Remove obstacle edges, labels or distance markers; split the course.'))
+end
+-- Obstacles are drawn as solid pieces (terrain_geometry.slab) on a level with a material. A level that only fits its
+-- limits without them keeps the outlines it always had instead of being refused.
+function M.solids(d)
+    if not (M.COMPARISON or require('main.terrain_perspective.profile').enabled(d)) or not require('main.terrain_perspective.material').spec_for(d) then return {} end
+    local slab,out=require('main.game.terrain_geometry').slab,{}
+    for _,h in ipairs(d.hulls or {}) do local top=slab(h.vertices);if top then out[#out+1]=#top end end
+    return #out>0 and not refusal(M.measure(d,out)) and out or {}
+end
+function M.check(d)
+    local r=M.measure(d)
+    local err=refusal(r)
     if err then return nil,err,r end
     return r
 end

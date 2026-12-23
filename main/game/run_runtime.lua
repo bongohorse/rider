@@ -1,12 +1,13 @@
 -- Adapter to the existing controller/reset owner. Session state stays on that owner instance.
 local run=require 'main.game.run'
+local vehicle_preset=require 'main.game.vehicle_preset'
 local best=require 'main.game.run_best'
 local medals=require 'main.game.medals'
 local M={}
 function M.eligible(self)
     return self.station and (self.station.id=='first-run' or self.station.medal_times and self.station.finish) and not self.station.custom
-        and self.station.start_speed==0 and self.preset=='a' and not self.modified
-        and not self.invalid_preset and not self.preset_refused and self.crash_enabled
+        and self.station.start_speed==0 and self.preset==vehicle_preset.game and not self.modified
+        and not self.invalid_preset and not self.practice_only and not self.preset_refused and self.crash_enabled
         and self.time_factor==1 and not self.pending_tuning and not self.pending_preset
         and not (self.replay.rec and self.replay.rec.active) and not (self.replay.play and not self.replay.play.ended)
         and self.testcase=='' and not sys.get_engine_info().is_debug

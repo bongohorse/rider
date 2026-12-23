@@ -41,27 +41,27 @@ async function quality(browser,url,sha,out,pass){
     await control.tap();await loaded;await ready();
   }
   try{
-    const launch=new URL(url);launch.search='?touch=1';
+    const launch=new URL(url);launch.search='?station=straight&preset=a&touch=1';
     await page.goto(launch.href);await ready();
-    const high=await expectQuality(true,'default',null,'?touch=1');
+    const high=await expectQuality(true,'default',null,'?station=straight&preset=a&touch=1');
     await tapAndReload(high);
     // Set Low in the Menu -> stored, and the same page reloaded at DPR 1.
-    await expectQuality(false,'stored','low','?touch=1');await closeMenu();
+    await expectQuality(false,'stored','low','?station=straight&preset=a&touch=1');await closeMenu();
     await page.reload();await ready();
-    await expectQuality(false,'stored','low','?touch=1');await closeMenu();
+    await expectQuality(false,'stored','low','?station=straight&preset=a&touch=1');await closeMenu();
     await page.screenshot({path:path.join(out,'mobile-quality-low.png')});
     pass('quality_low_remembered_after_reload');
     // ?dpi=1 overrides the stored Low without changing it.
     const override=new URL(launch.href);override.searchParams.set('dpi','1');
     await page.goto(override.href);await ready();
-    const fromOverride=await expectQuality(true,'url','low','?touch=1&dpi=1');
+    const fromOverride=await expectQuality(true,'url','low','?station=straight&preset=a&touch=1&dpi=1');
     // The button still switches from an override: Low is stored and ?dpi is dropped.
     await tapAndReload(fromOverride);
-    await expectQuality(false,'stored','low','?touch=1');await closeMenu();
+    await expectQuality(false,'stored','low','?station=straight&preset=a&touch=1');await closeMenu();
     // An invalid stored value falls back to the High default.
     await page.evaluate(key=>localStorage.setItem(key,'banana'),QUALITY_KEY);
     await page.goto(launch.href);await ready();
-    await expectQuality(true,'default','banana','?touch=1');await closeMenu();
+    await expectQuality(true,'default','banana','?station=straight&preset=a&touch=1');await closeMenu();
     pass('quality_dpi_override_and_invalid_value_fallback');
     if(errors.length)throw Error(errors.join('\n'));
   }catch(error){
@@ -159,7 +159,7 @@ module.exports=async function mobile(browser,url,sha,out){
     }
   }
   try{
-    const launch=new URL(url);launch.search='?touch=1';
+    const launch=new URL(url);launch.search='?station=straight&preset=a&touch=1';
     await page.goto(launch.href);
     await page.waitForFunction(expected=>window.riderReady?.source_sha===expected&&window.riderTelemetry?.sequence>=2&&window.riderMobile?.enabled,sha);
     const identity=await page.evaluate(()=>JSON.stringify(window.riderReady));

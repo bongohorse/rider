@@ -1,6 +1,6 @@
 -- Actual vehicle.apply against a recording engine boundary; verifies braking is retained at empty.
 package.loaded['main.game.rider']={}
-local config={spring_hz=2,damping=.5,reverse_threshold=.2,reverse_delay=.2,motor_speed=30,reverse_speed=-10,brake_torque=20,drive_torque=10,coast_torque=1,rolling_resistance=0,air_pitch_damping=0,lean_torque=5,ground_lean_torque=5,lean_rate_max=10,ground_rate_max=10}
+local config={spring_hz=2,damping=.5,reverse_threshold=.2,reverse_delay=.2,motor_speed=30,reverse_speed=-10,brake_torque=20,drive_torque=10,coast_torque=1,rolling_resistance=0,air_pitch_damping=0,tip_assist=0,lean_torque=5,ground_lean_torque=5,lean_rate_max=10,ground_rate_max=10}
 package.loaded['main.game.feel']={values=config,motor_torque=function(n)return n end,body_torque=function(n)return n end}
 local motors={};local speed=0;local torques=0
 b2d={body={get_linear_velocity=function()return {x=speed}end,get_contact_data=function()return {true}end,get_angular_velocity=function()return 0 end,is_awake=function()return true end,apply_torque=function()torques=torques+1 end},joint={set_spring_hertz=function()end,set_spring_damping_ratio=function()end,wake_bodies=function()end,enable_motor=function(j,v)motors[j].enabled=v end,set_motor_speed=function(j,v)motors[j].speed=v end,set_max_motor_torque=function(j,v)motors[j].torque=v end}}
@@ -10,4 +10,26 @@ c.fuel_empty=true;V.apply(v,c,.1);assert(motors[1].speed==0 and motors[1].torque
 c={throttle=0,brake_reverse=1,allow_reverse=true,lean=0,fuel_empty=true};V.apply(v,c,1);assert(motors[1].speed==0 and motors[1].torque==20 and not v.reversing and v.powered_input==0)
 c.fuel_empty=false;V.apply(v,c,.1);assert(motors[1].torque==20 and v.powered_input==0);V.apply(v,c,.1);assert(motors[1].speed==-10 and motors[1].torque==10 and v.powered_input==1)
 c.fuel_empty=true;c.lean=1;V.apply(v,c,.1);assert(motors[1].speed==0 and motors[1].torque==20 and torques>0)
+-- #740 tip assist: against the tip only, on one wheel, under power or brake, without lean and with the key set.
+local contacts,omega,applied={},0,{}
+b2d.body.get_contact_data=function(b)return contacts[b] and {true} or {}end
+b2d.body.get_angular_velocity=function()return omega end
+b2d.body.apply_torque=function(b,n)applied[#applied+1]={b,n}end
+local function assist(k,o)
+    config.tip_assist=k;contacts={[1]=o.rear,[2]=o.front};omega=o.spin or 0;applied={};speed=o.speed or 5
+    V.apply(v,{throttle=o.throttle or 0,brake_reverse=o.brake or 0,allow_reverse=o.reverse or false,lean=o.lean or 0,fuel_empty=o.empty},.1)
+    local sum=0;for _,t in ipairs(applied) do if t[1]==0 then sum=sum+t[2] end end
+    return sum
+end
+assert(assist(300,{throttle=1,rear=true})==-300 and v.tipping,'Wheelie not caught')
+assert(assist(300,{throttle=1,rear=true,spin=2})==-300,'Rising nose not caught')
+assert(assist(300,{brake=1,front=true})==300 and assist(300,{brake=1,front=true,spin=-2})==300,'Nose dive under the brake not caught')
+for name,o in pairs({coasting={rear=true},both={throttle=1,rear=true,front=true},front={throttle=1,front=true},air={throttle=1},falling={throttle=1,rear=true,spin=-1},
+    empty={throttle=1,rear=true,empty=true},brake_both={brake=1,rear=true,front=true},brake_rear={brake=1,rear=true},brake_air={brake=1},brake_back={brake=1,front=true,spin=1}}) do
+    assert(assist(300,o)==0,'Tip assist active: '..name)
+end
+-- Driving backwards on the front wheel alone is power, not braking.
+v.reversing=true;assert(assist(300,{brake=1,front=true,reverse=true,speed=-3})==0 and v.reversing,'Tip assist active: reversing');v.reversing=false
+assert(assist(0,{throttle=1,rear=true})==0 and assist(0,{brake=1,front=true})==0,'Tip assist without the key')
+assert(assist(300,{throttle=1,rear=true,lean=1})>0 and not v.tipping,'Held lean must still wheelie')
 print('PASS actual forward/reverse motor cutoff, reverse delay after recovery, braking/coast torque and lean retention; powered input excludes braking')

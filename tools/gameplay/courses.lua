@@ -1,0 +1,72 @@
+-- The shipped courses as authored source: road, pickups, signs, world. Metres and degrees.
+-- Road: every run is one drivable stretch of anchors {x, y, slope[, slope after a kink]}; between two runs is an
+-- open jump gap. `wall` closes the cut end of a run downwards. build_courses.lua turns this into editor levels, so
+-- every course opens in the editor as curves that can be edited like an own level.
+local M={}
+local function arc(x,y,v,deg,n,step)
+    -- Coins along the flight of a jump that leaves (x, y) at v m/s and deg.
+    local out,a={},math.rad(deg)
+    for i=1,n do
+        local t=i*step
+        out[i]={x+v*math.cos(a)*t,y+.75+v*math.sin(a)*t-4.905*t*t}
+    end
+    return out
+end
+M.arc=arc
+M.order={'first-run','rolling-hills','ridge-run'}
+M.courses={}
+M.courses['first-run']={
+    name='First run',preset='meadow',revision=3,start={2,1.7},finish={282,0},
+    fuel={version=1,enabled=true,start=70,time=1,drive=1,warning=20,refill=35},
+    medals={version=1,gold=29,silver=34,bronze=45},
+    runs={
+        {{-12,0,0},{12,0,0},{27,1.8,0},{40,0,0},{50,0,0},{59,2.2,24,0},{68,2.2,0,-20},{79,0,0},{92,-2,0},{106,.6,9},{113,1.9,16}},
+        {{118.5,1.6,-8},{132,-1,0},{148,2,0},{162,-.4,0},{172,0,0},{184,2.8,32}},
+        {{187.8,2,0},{198.5,2.3,0},{215,-1.6,0},{231,3,0},{246,0,0},{255,2.4,24,0},{263,2.4,0,-22},{274,0,0},{300,0,0}}
+    },
+    coins={{20,1.9},{24,2.5},{28,2.6}},
+    fuel_cans={{100,.6},{209,.2}},
+    gems={{147.5,2.9},{193,3.4}},
+    signs={}
+}
+-- Quarry: two roads. Speed and a long jump lead over the high shelf with the gem; the low road is safe and slower.
+M.courses['rolling-hills']={
+    name='Rolling hills',preset='quarry',revision=3,start={2,1.7},finish={320,1.4},
+    fuel={version=1,enabled=true,start=70,time=1,drive=1,warning=20,refill=35},
+    medals={version=1,gold=33,silver=39,bronze=52},
+    runs={
+        {{-12,0,0},{10,0,0},{24,2.4,0},{36,.4,0},{48,2.8,0},{60,.6,0},{74,3.4,0},{88,-1.5,0},{100,1.4,24}},
+        {{104.5,-1.4,-6},{116,-2.4,0},{134,-2.4,0},{146,-2,0},{160,-1,8},{172,1.6,20}},
+        {{179,1,-20},{190,-2,0},{204,.5,14},{214,4.2,20},{224,6,0,-36},{231.5,1,-25},{235.5,.3,8}},
+        {{239.5,-1.3,-12},{252,-3,0},{264,-.4,22}},
+        {{272,-.6,-14},{284,-3,0},{298,.2,14},{308,1.4,0},{345,1.4,0}}
+    },
+    platforms={{107,.7,20,.5,name='High shelf'}},
+    coins={},fuel_cans={{88,-.4},{190,-.9}},gems={{122,2.1}},signs={}
+}
+-- Volcano: steep climbs that lift the nose, short islands and one long jump at the end.
+M.courses['ridge-run']={
+    name='Ridge run',preset='volcano',revision=3,start={2,1.7},finish={370,-.6},
+    fuel={version=1,enabled=true,start=70,time=1,drive=1,warning=20,refill=35},
+    medals={version=1,gold=39,silver=46,bronze=60},
+    runs={
+        {{-12,0,0},{12,0,0},{26,3.4,24},{38,7.6,12},{46,8.4,0,-30},{60,.6,-20},{72,-1.4,0},{82,.8,26}},
+        {{86,.6,0},{96.5,1,10}},
+        {{99.5,.2,0},{110,.4,10}},
+        {{113,-.6,-8},{126,-3.6,0},{138,.5,26},{150,6.5,28},{160,9.6,0},{170,9,-6},{184,5.6,-18},{198,3,0},{208,5,26}},
+        {{217.5,3.6,-24},{232,-1.5,-8},{242,-2,0},{248,-1.4,10},{255,.3,16}},
+        {{258,.1,0},{267,1,16}},
+        {{270,.8,0},{279,1.7,16}},
+        {{282,1.5,0},{291,4,12},{302,7,0,-38},{309,2,-26},{313,1.2,8}},
+        {{317,.3,-14},{330,-2,0},{342,.8,26}},
+        {{350.5,.6,-14},{362,-.6,0},{390,-.6,0}}
+    },
+    coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={}
+}
+local function coins(id,list) for _,p in ipairs(list) do table.insert(M.courses[id].coins,p) end end
+coins('first-run',arc(59,2.2,11,24,4,.17));coins('first-run',arc(113,1.9,11,16,3,.15))
+coins('first-run',arc(184,2.8,8.6,32,4,.19));coins('first-run',arc(255,2.4,10.6,24,5,.17))
+coins('rolling-hills',{{24,3.3},{48,3.7},{74,4.4}});coins('rolling-hills',arc(100,1.4,10,24,4,.17))
+coins('rolling-hills',{{111,2},{114,2},{117,2}});coins('rolling-hills',arc(172,1.6,10,20,4,.17));coins('rolling-hills',{{228,4},{231,2.2},{234,1.4}});coins('rolling-hills',arc(264,-.4,10,22,4,.18))
+coins('ridge-run',{{30,5.6},{34,7}});coins('ridge-run',arc(82,.8,8.5,26,4,.17));coins('ridge-run',arc(208,5,11,26,6,.19));coins('ridge-run',{{305,5.2},{308,3.2},{311,2.3}});coins('ridge-run',arc(342,.8,11,26,5,.19))
+return M

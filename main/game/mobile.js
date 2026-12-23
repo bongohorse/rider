@@ -184,13 +184,15 @@
   moreButton.setAttribute('aria-controls',overflow.id);
   moreButton.setAttribute('aria-haspopup','true');
   moreButton.setAttribute('aria-expanded','false');
-  button('Next station',overflow,()=>{
+  // data-tool: measuring and testing actions, hidden in the player view (play_bar.js).
+  const tool=(...args)=>{const b=button(...args);b.dataset.tool='';return b;};
+  tool('Next station',overflow,()=>{
     const ids=api.stations||['straight'];const index=ids.indexOf(window.riderTelemetry?.station);
     pending.station=ids[(index+1)%ids.length];
   });
-  api.sectionButton=button('Next section',overflow,()=>{pending.next_section=true;});api.sectionButton.hidden=true;
+  api.sectionButton=tool('Next section',overflow,()=>{pending.next_section=true;});api.sectionButton.hidden=true;
   // A20: the same pause and slow-motion requests as Space and X; the loader owns the time step.
-  const speedButton=button('Speed 1x',overflow,()=>{pending.time_step=true;});
+  const speedButton=tool('Speed 1x',overflow,()=>{pending.time_step=true;});
   api.setRun=run=>{
     const terminal=run?.state==='finished'||run?.state==='failed';
     pauseButton.disabled=terminal;
@@ -198,8 +200,8 @@
   };
   api.setTime=(paused,step)=>{api.paused=paused;api.setRun(window.riderRun);speedButton.textContent='Speed '+step+'x';};
   // A21: the same record and replay requests as B and G; the Lua tick owner records and replays.
-  button('Record run',overflow,()=>{pending.record=true;});
-  button('Replay run',overflow,()=>{pending.replay=true;});
+  tool('Record run',overflow,()=>{pending.record=true;});
+  tool('Replay run',overflow,()=>{pending.replay=true;});
   // Same LE1a panel as the hidden page button; it keeps focus instead of returning it to the canvas.
   button('Import level',overflow).addEventListener('click',()=>{api.clear(true);pending.clear=true;window.riderCustom?.open();});
   button('Layout A · mirror',overflow,b=>{
@@ -207,9 +209,9 @@
     b.textContent=api.mirrored?'Layout B · mirror':'Layout A · mirror';abort('layout changed');
   });
   api.toggleDetails=()=>{abort('tuning changed');api.details=!api.details;root.classList.toggle('editing',api.details);tuningButton.textContent=api.details?'Close tuning':'Tuning';};
-  button('Measure',overflow,()=>{tiltPanel.classList.remove('open');measure.classList.toggle('open');});
+  tool('Measure',overflow,()=>{tiltPanel.classList.remove('open');measure.classList.toggle('open');});
   button('Tilt',overflow,()=>{measure.classList.remove('open');tiltPanel.classList.toggle('open');});
-  button('Copy report',overflow,()=>{window.riderFeedback?.copy();});
+  tool('Copy report',overflow,()=>{window.riderFeedback?.copy();});
   // #440: the page's Quality High/Low switch (High DPI on/off), resolved before the engine started.
   button(document.getElementById('quality')?.textContent||'Quality',overflow,()=>document.getElementById('quality')?.click());
   button('Fullscreen',overflow,()=>document.getElementById('fullscreen')?.click());

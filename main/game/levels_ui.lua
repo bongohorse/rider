@@ -1,6 +1,7 @@
 -- Native fallback; HTML5 uses the responsive DOM surface with the same admitted commands/state.
 local layout=require 'main.game.layout'
 local runtime=require 'main.game.levels_runtime'
+local vehicle_preset=require 'main.game.vehicle_preset'
 local M={}
 local function text(t,x,y,s,scale)
  local n=layout.text(vmath.vector3(x,y,0),s,'centre');gui.set_font(n,'default');gui.set_scale(n,vmath.vector3(scale or .8,scale or .8,1));t.nodes[#t.nodes+1]=n;return n
@@ -33,7 +34,7 @@ function M.input(t,id,a)
   if gui.pick_node(t.close,a.x,a.y) then msg.post('main:/loader#script','levels_menu',{open=false})
   elseif gui.pick_node(t.prev,a.x,a.y) then t.index=math.max(1,t.index-1)
   elseif gui.pick_node(t.next,a.x,a.y) then t.index=math.max(1,math.min(#v.courses,t.index+1))
-  elseif gui.pick_node(t.play,a.x,a.y) and v.courses[t.index] and v.courses[t.index].unlocked then msg.post('main:/loader#script','select_station',{id=v.courses[t.index].id,preset='a',level_menu=true}) end
+  elseif gui.pick_node(t.play,a.x,a.y) and v.courses[t.index] and v.courses[t.index].unlocked then msg.post('main:/loader#script','select_station',{id=v.courses[t.index].id,preset=vehicle_preset.default(),level_menu=true}) end
  end
  return true
 end

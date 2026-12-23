@@ -11,7 +11,7 @@ const r={schema:1,status:'INCOMPLETE',source_sha:expected,views:[],switches:[],e
   const frame=page.frames().find(f=>f.url().includes('/index.html'));
   const s=await frame.evaluate(()=>({ready:window.riderReady,telemetry:window.riderTelemetry,debug:[typeof window.riderWorld,typeof window.riderEditor,typeof window.riderTerrainMesh,typeof window.riderTerrainCompare,typeof window.riderEditorMesh,typeof window.riderTerrainResources,typeof window.riderTerrainMeshLifecycle,typeof window.riderRoadLook,typeof window.riderRoadProjection]}));
   assert.equal(s.ready.source_sha,expected);assert.deepEqual(s.debug,Array(9).fill('undefined'));
-  assert.equal(s.telemetry.preset,'a');assert.equal(s.telemetry.time_factor,1);assert.equal(s.telemetry.modified,false);
+  assert.equal(s.telemetry.preset,'g');assert.equal(s.telemetry.time_factor,1);assert.equal(s.telemetry.modified,false);
   return {frame,s};
  }
  const budgets=process.argv.includes('--budgets'),productionProfile=process.argv.includes('--perspective-profile');

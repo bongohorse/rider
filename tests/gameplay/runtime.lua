@@ -3,9 +3,9 @@ local debug=false;sys={get_engine_info=function()return {is_debug=debug}end}
 local offered=0
 package.loaded['main.game.run_best']={new=function()return {status='saved'}end,poll=function()end,offer=function(_,r)offered=offered+1;return r.official end}
 local runtime=require 'main.game.run_runtime';require 'main.game.run'
-local function owner()return {station={id='first-run',start_speed=0},preset='a',crash_enabled=true,time_factor=1,testcase='',replay={},session_generation=7}end
+local function owner()return {station={id='first-run',start_speed=0},preset='g',crash_enabled=true,time_factor=1,testcase='',replay={},session_generation=7}end
 local s=owner();assert(runtime.eligible(s));s.station.editor={revision=999,road_look={cosmetic=true}};assert(runtime.eligible(s))
-for _,bad in ipairs({function(t)t.station.custom=true end,function(t)t.station.start_speed=1 end,function(t)t.preset='b' end,function(t)t.modified=true end,function(t)t.crash_enabled=false end,function(t)t.time_factor=.5 end,function(t)t.testcase='le6' end,function(t)t.replay.play={}end,function(t)t.replay.rec={active=true}end})do local t=owner();bad(t);assert(not runtime.eligible(t))end
+for _,bad in ipairs({function(t)t.station.custom=true end,function(t)t.station.start_speed=1 end,function(t)t.preset='b' end,function(t)t.practice_only=true end,function(t)t.modified=true end,function(t)t.crash_enabled=false end,function(t)t.time_factor=.5 end,function(t)t.testcase='le6' end,function(t)t.replay.play={}end,function(t)t.replay.rec={active=true}end})do local t=owner();bad(t);assert(not runtime.eligible(t))end
 debug=true;assert(not runtime.eligible(s));debug=false
 runtime.ready(s);local id=s.race.id;runtime.observe(s,1/60);assert(s.race.elapsed==0)
 local cmd={throttle=1,brake_reverse=0,lean=0};assert(runtime.command(s,cmd,1/60)==cmd);assert(s.race.elapsed==0)

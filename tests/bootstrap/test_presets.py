@@ -46,6 +46,8 @@ def feel_tables():
 
 
 ORDER, DEBUG, KEYS, OPTIONAL, RANGES = feel_tables()
+# The buggy the player drives: its own tuning and wheels, next to the unchanged measurement presets.
+PLAYER = re.search(r"game='(\w+)'", (ROOT/'main/game/vehicle_preset.lua').read_text()).group(1)
 REQUIRED = [k for k in KEYS if k not in OPTIONAL]
 
 
@@ -83,13 +85,14 @@ class Presets(unittest.TestCase):
     def test_registry_matches_files(self):
         self.assertEqual(ORDER[:3], ['a', 'b', 'c'])
         self.assertEqual(len(set(ORDER)), len(ORDER))
-        self.assertEqual(sorted(p.stem for p in PRESETS.glob('*.json')), sorted(ORDER+DEBUG))
+        self.assertEqual(sorted(p.stem for p in PRESETS.glob('*.json')), sorted([*ORDER, *DEBUG, PLAYER]))
         self.assertFalse(set(ORDER) & set(DEBUG))
+        self.assertNotIn(PLAYER, ORDER+DEBUG)
 
     def test_every_key_has_one_range(self):
-        # 22 required keys (unchanged since #199) plus the optional ones (#211), each with its default.
+        # 22 required keys (unchanged since #199) plus the optional ones (#211, #740), each with its default.
         self.assertEqual(len(REQUIRED), 22)
-        self.assertEqual(OPTIONAL, {'air_pitch_damping': 0})
+        self.assertEqual(OPTIONAL, {'air_pitch_damping': 0, 'tip_assist': 0})
         self.assertEqual(len(set(KEYS)), len(KEYS))
         self.assertLessEqual(set(OPTIONAL), set(KEYS))
         self.assertEqual(set(KEYS), set(RANGES))
@@ -142,6 +145,16 @@ class Presets(unittest.TestCase):
             self.assertNotIn('air_pitch_damping', data['values'], key)
             self.assertIsNone(validate(data, key))
         self.assertEqual(OPTIONAL['air_pitch_damping'], 0)
+
+    def test_tip_assist_is_only_in_the_player_buggy(self):
+        for path in sorted(PRESETS.glob('*.json')):
+            data = json.loads(path.read_text())
+            with self.subTest(preset=path.stem):
+                self.assertEqual('tip_assist' in data['values'], path.stem == PLAYER)
+        for bad in (-1, 401):
+            data = json.loads((PRESETS/f'{PLAYER}.json').read_text())
+            data['values']['tip_assist'] = bad
+            self.assertIn('tip_assist', validate(data, PLAYER))
 
     def test_f_is_d_plus_air_damping(self):
         d = json.loads((PRESETS/'d.json').read_text())['values']
@@ -200,13 +213,13 @@ class WheelCandidates(unittest.TestCase):
         self.assertEqual((GAME/'wheel.convexshape').read_text(), 'shape_type: TYPE_SPHERE\ndata: 22.0\n')
         values = re.search(r'^M\.values=\{(.*)\}$', (GAME/'feel.lua').read_text(), re.M).group(1)
         self.assertIn('wheel_y=-30', values)
-        self.assertEqual(set(self.GEOMETRY), {'default', *DEBUG})
+        self.assertEqual(set(self.GEOMETRY), {'default', PLAYER, *DEBUG})
 
     def test_candidate_resources_match_their_geometry(self):
         wheel_go = (GAME/'wheel.go').read_text()
         base = float(re.search(r'scale \{ x: ([\d.]+)', wheel_go).group(1))
         controller = (GAME/'controller.go').read_text()
-        for key in DEBUG:
+        for key in (*DEBUG, PLAYER):
             g, r = self.GEOMETRY[key], self.GEOMETRY[key]['radius']
             with self.subTest(candidate=key):
                 self.assertEqual(g['factory'], f'#wheel{r}')

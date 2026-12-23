@@ -19,6 +19,7 @@ local time_scale=require "main.game.time_scale"
 local OWNER="gym:/owner#script"
 local catalog=require "main.game.course_catalog"
 local levels=require "main.game.levels_runtime"
+local vehicle_preset=require "main.game.vehicle_preset"
 local player_settings=require "main.game.player_settings"
 local fps_counter=require "main.game.fps_counter"
 local camera_settings=require "main.game.camera_settings"
@@ -270,13 +271,13 @@ function update(self,dt)
     levels.poll(self.levels,self,dt)
     if self.initial_course and not self.loading and not self.levels.progress.checking then
         local id=self.initial_course;self.initial_course=nil
-        if levels.allowed(self.levels,id) then msg.post('#script','select_station',{id=id,preset='a'}) end
+        if levels.allowed(self.levels,id) then msg.post('#script','select_station',{id=id,preset=vehicle_preset.default()}) end
     end
     if html5 then
         local ok,r=pcall(json.decode,html5.run("(()=>{const r=window.riderLevelsRequest;window.riderLevelsRequest=null;return JSON.stringify(r||null)})()"))
         if ok and type(r)=="table" then
             if r.action=="open" or r.action=="close" then msg.post("#script","levels_menu",{open=r.action=="open"})
-            elseif r.action=="play" and type(r.id)=="string" then msg.post("#script","select_station",{id=r.id,preset="a",level_menu=true})
+            elseif r.action=="play" and type(r.id)=="string" then msg.post("#script","select_station",{id=r.id,preset=vehicle_preset.default(),level_menu=true})
             elseif r.action=="next" then msg.post("#script","level_next")
             elseif r.action=="fps_counter" and type(r.id)=="string" then msg.post("#script","fps_counter_set",{command=r.id}) end
         end
@@ -388,7 +389,7 @@ function on_message(self,id,data,sender)
         return
     elseif id==hash('level_next') then
         local next=catalog.next(self.station)
-        if not self.loading and self.level_finished and next and levels.allowed(self.levels,next) then msg.post('#script','select_station',{id=next,preset='a',level_menu=true}) end
+        if not self.loading and self.level_finished and next and levels.allowed(self.levels,next) then msg.post('#script','select_station',{id=next,preset=vehicle_preset.default(),level_menu=true}) end
         return
     end
     if self.levels_open and (id==hash('editor_enter') or id==hash('editor_play') or id==hash('terrain_look_open') or id==hash('time_control') and data.action~='suspend') then return end
@@ -467,7 +468,8 @@ function on_message(self,id,data,sender)
         time_scale.apply(self.time,sender,editor.mode=="edit")
         if self.world_loads>1 or self.station=="custom" or self.force_course then
             msg.post("gym:/owner#script","configure_station",{id=self.station,speed=self.speed,preset=self.preset,preset_refused=self.preset_refused,generation=self.generation,
-                snapshot=self.snapshot,note=self.note,requested=self.requested,parse_ms=self.parse_ms,edit=self.edit})
+                snapshot=self.snapshot,note=self.note,requested=self.requested,parse_ms=self.parse_ms,edit=self.edit,
+                practice_only=self.levels and levels.dev_only(self.levels,self.station) or nil})
         end
         -- #443: every new world starts with the stored camera choice and settings.
         self.world_alive=true

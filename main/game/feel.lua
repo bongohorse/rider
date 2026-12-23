@@ -2,10 +2,14 @@
 local M = {}
 -- #443: the player's live camera settings (pure module); its defaults reproduce this file's camera exactly.
 local camera_settings=require "main.game.camera_settings"
+local vehicle_preset=require "main.game.vehicle_preset"
 M.values={spawn_x=0,spawn_y=170,wheel_x={-46,46},wheel_y=-30}
 -- Preset registry (#199): the only list of selectable presets, in P-cycle and chip order.
 -- A is the measurement baseline; B and C predate the rotation cap (#114); D, E and F are candidates.
 M.order={"a","b","c","d","e","f"}
+-- The buggy the player drives (courses, own levels, every run without ?preset=). Its own preset and wheels, so
+-- A-F stay the unchanged measurement baseline that the Gym cases drive.
+M.game=vehicle_preset.game
 -- #114 stage 1: debug-only wheel-size candidates. Not in M.order (no P cycle, no chip, no release build):
 -- feel.preset accepts them only in a debug engine, e.g. ?preset=w26 on a locally served debug Gym bundle.
 M.debug_order={"w26","w30"}
@@ -20,26 +24,28 @@ M.debug_order={"w26","w30"}
 -- - 6 u static sag, as the default's 46).
 M.geometry={
     default={radius=22,radius_m=.22,wheel_y=-30,factory="#wheel",art_scale=1,camera_rest=46},
+    g={radius=28,radius_m=.28,wheel_y=-38,factory="#wheel28",art_scale=28/22,camera_rest=60},
     w26={radius=26,radius_m=.26,wheel_y=-35,factory="#wheel26",art_scale=26/22,camera_rest=55},
     w30={radius=30,radius_m=.30,wheel_y=-41,factory="#wheel30",art_scale=30/22,camera_rest=65}
 }
 function M.geometry_of(key) return M.geometry[key] or M.geometry.default end
+M.default=vehicle_preset.default
 function M.is_candidate(key)
     for _,k in ipairs(M.debug_order) do if k==key then return true end end
     return false
 end
 -- Whether switching from preset a to preset b keeps the spawned wheel bodies (same authored wheel).
 function M.same_geometry(a,b) return M.geometry_of(a)==M.geometry_of(b) end
-M.preset_keys={"spring_hz","damping","motor_speed","drive_torque","brake_torque","coast_torque","rolling_resistance","reverse_speed","reverse_threshold","reverse_delay","lean_torque","lean_rate_max","ground_lean_torque","ground_rate_max","camera_height","camera_lift","camera_response","camera_look_seconds","camera_look_max","camera_zoom","camera_zoom_min","camera_zoom_speed","air_pitch_damping"}
+M.preset_keys={"spring_hz","damping","motor_speed","drive_torque","brake_torque","coast_torque","rolling_resistance","reverse_speed","reverse_threshold","reverse_delay","lean_torque","lean_rate_max","ground_lean_torque","ground_rate_max","camera_height","camera_lift","camera_response","camera_look_seconds","camera_look_max","camera_zoom","camera_zoom_min","camera_zoom_speed","air_pitch_damping","tip_assist"}
 -- Optional preset keys and their defaults (#211): a file may omit them, so A/B/C stay byte-identical and
 -- behave as before. Every other key in preset_keys is required.
-M.optional={air_pitch_damping=0}
+M.optional={air_pitch_damping=0,tip_assist=0}
 -- Explicit ranges for preset keys without a slider; slider keys use their slider range and sign.
 -- Units: binding u (joint caps), engine units, engine units/s, s, rad/s, zoom factor, N m s.
 M.ranges={
     brake_torque={min=500,max=6000},
     reverse_speed={min=1,max=20},
-    reverse_threshold={min=1,max=50},
+    reverse_threshold={min=1,max=100},
     reverse_delay={min=0,max=1},
     ground_rate_max={min=0.5,max=8},
     camera_height={min=0,max=1000},
@@ -49,7 +55,9 @@ M.ranges={
     camera_zoom_min={min=0.5,max=2},
     camera_zoom_speed={min=100,max=2000},
     -- N m s: airborne chassis torque -k*omega while no lean is held (#211); 0 = off.
-    air_pitch_damping={min=0,max=20}
+    air_pitch_damping={min=0,max=60},
+    -- N m: chassis torque against tipping over on one wheel under power or brake while no lean is held (#740); 0 = off.
+    tip_assist={min=0,max=400}
 }
 function M.range(name)
     for _,spec in ipairs(M.sliders) do if spec.key==name then return spec end end
@@ -93,7 +101,7 @@ end
 -- Returns the applied key, whether the request was honoured, and the refusal note (or nil).
 function M.preset(requested)
     -- Debug candidates (#114) are refused like an unknown key in a release engine: A, flagged invalid.
-    local valid=M.index(requested)~=nil or (M.is_candidate(requested) and sys.get_engine_info().is_debug==true)
+    local valid=M.index(requested)~=nil or requested==M.game or (M.is_candidate(requested) and sys.get_engine_info().is_debug==true)
     local key=valid and requested or "a"
     local data,reason=M.load(key)
     if not data then
@@ -303,7 +311,7 @@ M.sliders={
     {key="spring_hz",label="Spring",min=1,max=12,unit="Hz"},
     {key="damping",label="Damping",min=0.2,max=1.8,unit="ratio"},
     {key="motor_speed",label="Speed",min=8,max=140,sign=-1,unit="rad/s"},
-    {key="drive_torque",label="Motor",min=500,max=5000,unit="binding u"},
+    {key="drive_torque",label="Motor",min=500,max=8000,unit="binding u"},
     {key="lean_torque",label="Air lean",min=0,max=200,unit="N m"},
     {key="lean_rate_max",label="Air rate",min=1,max=16,unit="rad/s"},
     {key="ground_lean_torque",label="Ground",min=0,max=400,unit="N m"},

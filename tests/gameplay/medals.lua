@@ -13,7 +13,7 @@ assert(not M.set(t,'gold','30'));assert(not M.set(t,'silver','nan'));assert(t.go
 local edited=assert(M.set(t,'bronze','45.5'));assert(edited.bronze==45.5 and t.bronze==40)
 assert(M.set(nil,'gold','25').silver==30)
 local course={id='first-run',finish={}}
-local key=M.key(course);assert(key=='first-run-course1-rules1-buggy-a-crash')
+local key=M.key(course);assert(key=='first-run-course1-rules1-buggy-g-crash')
 course.editor={revision=55,road_look={width=2}};course.medal_times=edited;assert(M.key(course)==key)
 course.race_revision=2;assert(M.key(course)~=key);course.custom=true;assert(not M.key(course))
 local D=require 'main.editor.editor_doc'
