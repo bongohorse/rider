@@ -2,7 +2,7 @@
 
 Issues and specs live in GitHub Issues in `bongohorse/rider`. Use the `gh` CLI and explicitly target this repository.
 
-Before creating, updating, ordering or closing issues, read [the issue guide](../ISSUES.md). It is authoritative for templates, hierarchy, labels, milestones, dependencies, GO records, ownership and closure. [PLAN.md](../PLAN.md) defines work order and stop points. [AGENTS.md](../../AGENTS.md) defines the shared agent workflow.
+Before creating, updating or closing issues, read [the issue guide](../ISSUES.md). [PLAN.md](../PLAN.md) holds goal, direction and decisions, [AGENTS.md](../../AGENTS.md) the working rules.
 
 Useful read operations:
 

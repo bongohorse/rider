@@ -129,7 +129,7 @@ gh pr view <PR> --repo bongohorse/rider --json headRefOid,mergeStateStatus
 gh pr checks <PR> --repo bongohorse/rider --required
 ```
 
-A failed/cancelled run, missing checks, a changed head, a merge conflict or missing current-head `required` PASS means no merge; being behind `main` alone does not block (branches need not be up to date). On failure read the job logs, fix within scope and watch the new head. When green and reviewed, comment "ready to merge" and stop pushing; the integrator merges ([AGENTS.md](../AGENTS.md#workflow)). Stop at PLAN.md stop points. The watch only resumes a running terminal command; it does not notify a paused chat.
+A failed/cancelled run, missing checks, a changed head, a merge conflict or missing current-head `required` PASS means no merge; being behind `main` alone does not block (branches need not be up to date). On failure read the job logs, fix within scope and watch the new head. When green and reviewed, merge ([AGENTS.md](../AGENTS.md#work)). The watch only resumes a running terminal command; it does not notify a paused chat.
 
 ## Dependencies and Renovate
 

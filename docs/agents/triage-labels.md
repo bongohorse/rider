@@ -4,15 +4,15 @@
 
 | Skill role | Rider handling |
 | --- | --- |
-| `needs-triage` | Use `status: needs go` for issues awaiting maintainer evaluation and GO. |
+| `needs-triage` | Use `status: needs go` with the question to Claudio in the first line. |
 | `needs-info` | No exact label equivalent. Record outstanding information in the issue body or a clearly visible checklist; preserve the applicable Rider status. |
-| `ready-for-agent` | Use `status: ready` only after verifying an explicitly recorded GO and resolved dependencies. |
+| `ready-for-agent` | Use `status: ready` when Claudio wants it and nothing it needs is missing. |
 | `ready-for-human` | No exact label equivalent. Record required human actions in the issue body or a clearly visible checklist. Use `status: needs drive test` only for actual acceptance testing. |
 | `wontfix` | Close as **not planned**, with the explanation required by the issue guide. |
 
 The role names in the first column are skill vocabulary, not labels to create or apply.
 
-Triage does not authorize implementation or claim ownership. Preserve Rider's coordinator and approval authority. Starting work requires the GO and ownership procedure in the issue guide, including assignment, a named branch and worktree, an owner comment and `status: in progress`.
+Triage alone does not authorize implementation: `status: ready` means that Claudio wants it, with his words quoted in the issue.
 
 Human acceptance remains with Claudio. Triage cannot substitute for drive tests, device checks or art direction.
 
