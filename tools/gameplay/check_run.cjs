@@ -42,7 +42,8 @@ module.exports=async function check(browser,base,sha,out){
   // A value tuned after the end of a run waits for the next attempt; it must not follow the player out of the developer tools.
   await developerTools(page,true);const ended=await state();await page.locator('#rider-playbar [data-act=tuning]').click();await page.locator('#rider-playbar .pb-tunepanel .tr').first().click({position:{x:12,y:11}});
   await page.waitForFunction(()=>window.riderTuning?.rows?.length);await developerTools(page,false);await page.waitForFunction(id=>window.riderRun?.state==='ready'&&window.riderRun.official&&window.riderRun.id!==id,ended.id);
-  assert.equal(await page.evaluate(()=>window.riderTelemetry.modified),false);checks.push({name:'tuning-after-the-finish-stays-in-the-developer-tools'});
+  // The world still ran when the value was tuned, so the last sample of the old attempt may say modified.
+  await page.waitForFunction(()=>window.riderTelemetry.modified===false);assert.equal((await state()).official,true);checks.push({name:'tuning-after-the-finish-stays-in-the-developer-tools'});
   await page.close();await open();assert.equal((await state()).best,first.best);assert.equal((await state()).highest_medal,first.highest_medal);assert.equal((await coinState()).bank,2*COINS);assert.equal((await coinState()).gem_bank,firstGems);checks.push({name:'close-reopen-loads-acknowledged-best',state:await state()});
   // Tune the real native look menu at READY. Appearance must not change scoring identity/world.
   const cosmetic=await page.evaluate(()=>({id:window.riderRun.id,generation:window.riderTelemetry.session_generation,shapes:window.riderTelemetry.terrain_shapes}));
