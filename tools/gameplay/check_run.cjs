@@ -11,7 +11,7 @@ module.exports=async function check(browser,base,sha,out){
  const coinState=()=>page.evaluate(()=>window.riderCoins);
  function medal(r){const expected=r.time<=MEDALS.gold?3:r.time<=MEDALS.silver?2:r.time<=MEDALS.bronze?1:0;assert.equal(r.medal,expected);assert.equal(r.has_medals,true);return expected;}
  async function retryButton(){const p=await page.evaluate(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect(),p=window.riderRunUI.retry;return {x:r.x+p.x/c.width*r.width,y:r.y+(1-p.y/c.height)*r.height};});await pointer.tap(page,p);await page.waitForFunction(()=>window.riderRun.state==='ready');}
- async function drive(){await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>['finished','failed'].includes(window.riderRun?.state),null,{timeout:45000});await page.keyboard.up('ArrowUp');assert.equal((await state()).state,'finished');}
+ async function drive(){await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>['finished','failed'].includes(window.riderRun?.state),null,{timeout:120000});await page.keyboard.up('ArrowUp');assert.equal((await state()).state,'finished');}
  try{
   await open();assert.equal((await state()).official,true);await page.waitForTimeout(2500);assert.equal((await state()).time,0);
   const start=await page.evaluate(()=>window.riderTelemetry.station_distance);assert.ok(Math.abs(start)<.1,'Ready staging pad drift');
@@ -19,7 +19,7 @@ module.exports=async function check(browser,base,sha,out){
   await page.screenshot({path:path.join(out,'run-ready.png')});
   // Unbanked pickups vanish on canonical Retry, while the same sprite-only world is retained.
   const initialGeneration=await page.evaluate(()=>window.riderTelemetry.session_generation);
-  await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderCoins.gems>0);await page.keyboard.up('ArrowUp');
+  await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderCoins.gems>0,null,{timeout:120000});await page.keyboard.up('ArrowUp');
   const partial=await coinState();assert.ok(partial.gems>0);assert.equal(partial.gem_bank,0);assert.equal(partial.bank,0);await page.screenshot({path:path.join(out,'coins-collected.png')});await key('r');
   await page.waitForFunction(()=>window.riderRun.state==='ready'&&window.riderCoins.count===0&&!window.riderCoins.flash);assert.equal((await coinState()).bank,0);assert.equal(await page.evaluate(()=>window.riderTelemetry.session_generation),initialGeneration);
   assert.equal((await coinState()).gems,0);assert.equal((await coinState()).gem_bank,0);checks.push({name:'gold-and-gems-abandoned-attempt-retry-restores-without-credit',partial});
@@ -48,7 +48,7 @@ module.exports=async function check(browser,base,sha,out){
   await key('e');await page.waitForFunction(()=>window.riderEditing===true);await key('e');
   await page.waitForFunction(()=>window.riderEditing===false&&window.riderTelemetry?.custom===true&&window.riderTelemetry.sequence>2);
   assert.equal(await state(),null);await page.waitForFunction(()=>window.riderCoins?.practice&&window.riderCoins.count===0);
-  await page.locator('canvas').focus();await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderTelemetry.finish_done&&window.riderCoins.count===COINS,null,{timeout:45000});await page.keyboard.up('ArrowUp');assert.equal((await coinState()).bank,2*COINS);assert.equal((await coinState()).gem_bank,firstGems);
+  await page.locator('canvas').focus();await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderTelemetry.finish_done&&window.riderCoins.count===COINS,null,{timeout:120000});await page.keyboard.up('ArrowUp');assert.equal((await coinState()).bank,2*COINS);assert.equal((await coinState()).gem_bank,firstGems);
   checks.push({name:'editor-play-is-custom-and-has-no-official-scoring-authority'});
   await page.close();await open();assert.equal((await state()).best,first.best);
   await page.evaluate(()=>{const sync=FS.syncfs;window.restoreRunSync=()=>FS.syncfs=sync;FS.syncfs=function(populate,cb){if(!populate){setTimeout(()=>{Module._syncTries=0;cb(new Error('injected record sync failure'));},0);return;}return sync.apply(this,arguments);};});

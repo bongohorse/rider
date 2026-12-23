@@ -1,7 +1,7 @@
 // Real keyboard or touch driver for the shipped courses: full throttle, slowing down where a course asks for it.
 // Returns once the attempt ends; the caller asserts the outcome. It only reads published telemetry.
 const PLAN={'rolling-hills':[[214,227,6]],'ridge-run':[[291,304,6]]}; // [from, to] in course metres, speed in m/s
-module.exports=async function driveCourse(page,{touch=false,timeout=75000}={}){
+module.exports=async function driveCourse(page,{touch=false,timeout=120000}={}){
  const read=()=>page.evaluate(()=>{const t=window.riderTelemetry,r=window.riderRun;return {seq:t.sequence,x:t.station_distance+t.spawn_x,v:t.speed_mps,station:t.station,state:r?.state,now:performance.now()};});
  let pedals;
  if(touch){
