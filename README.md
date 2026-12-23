@@ -16,7 +16,7 @@ The deployed build may lag behind an unmerged PR. Check the site's [build.json](
 
 ## Development
 
-**Local first:** T3 Code or VS Code on Windows/WSL2, a pinned Bob/Defold toolchain, optional local loopback Extender, focused checks and GitHub `required` CI for final verification. Follow the [local T3 setup](docs/LOCAL_T3_SETUP.md), [tooling guide](docs/TOOLING.md), [toolchain lock](docs/TOOLCHAIN_LOCK.md) and [agent rules](AGENTS.md). Only approved issues/PRs authorize changes.
+**Local first:** T3 Code or VS Code on Windows/WSL2, a pinned Bob/Defold toolchain, optional local loopback Extender, focused checks and GitHub `required` CI for final verification. Follow the [local T3 setup](docs/LOCAL_T3_SETUP.md), [tooling guide](docs/TOOLING.md), [toolchain lock](docs/TOOLCHAIN_LOCK.md) and [agent rules](AGENTS.md). Work follows the agent rules.
 
 **Targets:** HTML5 preview today; Android is the first planned app-store release, iOS later. Playwright desktop/touch emulation does **not** replace real phone performance, touch and installation tests. Known gaps are tracked in the [platform matrix](docs/PLATFORM_MATRIX.md) and the [release-readiness epic #422](https://github.com/bongohorse/rider/issues/422).
 
