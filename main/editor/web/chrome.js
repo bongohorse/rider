@@ -80,6 +80,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
 #rider-chrome .chrome-dock{position:fixed;left:12px;top:72px;bottom:auto;max-height:calc(100vh - 160px);z-index:390}
 #rider-chrome .chrome-dock .pane{width:292px}
 #rider-chrome .chrome-dock .rail{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+@media (max-height:800px){#rider-chrome .chrome-dock .rail{gap:5px;padding:6px}#rider-chrome .chrome-dock .rail .b{--h:40px}}
 @media (max-height:560px){#rider-chrome .chrome-dock .rail{gap:4px;padding:4px}#rider-chrome .chrome-dock .rail .b{--h:38px}}
 #rider-chrome .chrome-dock.closed .pane{display:none}
 #rider-chrome .chrome-dock .rail .rail-sep{width:auto;height:2px;margin:2px 6px;align-self:stretch}
