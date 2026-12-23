@@ -10,6 +10,7 @@ sys={get_save_file=function(app,name) return app..'/'..name end,get_engine_info=
     load=function() return {} end,save=function() error('this suite never saves') end}
 html5=nil
 local data=require 'main.game.station_data'
+require 'main.editor.editor_doc' -- registers the 3D look validator, as the game's loader does
 local custom=require 'main.game.custom'
 local coin_data=require 'main.game.coin_data'
 local budget=require 'main.game.terrain_budget'

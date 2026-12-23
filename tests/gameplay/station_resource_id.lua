@@ -71,6 +71,7 @@ json={decode=function(text)
     end
     local v=value();ws();assert(i>#text,'trailing data');return v
 end}
+require 'main.editor.editor_doc' -- registers the 3D look validator, as the game's loader does (before the stubs below)
 for _,name in ipairs({'feel','ramp_metrics','gap_metrics','seam_metrics','step_metrics','balance_metrics',
     'bump_metrics','air_metrics','custom'}) do package.loaded['main.game.'..name]={} end
 local catalog=require 'main.game.course_catalog'
