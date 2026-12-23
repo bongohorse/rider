@@ -17,7 +17,7 @@ function M.new()
     local h={items={}}
     for _,k in ipairs(edges.KINDS) do
         local i={bg=picture("effects","hint",M.W,M.H),icon=picture("gym",ICONS[k],26,26),arrow=picture("effects","hint-arrow",10,14)}
-        i.text=layout.text(vmath.vector3(0,540,0),"","left_top");gui.set_font(i.text,"display");gui.set_scale(i.text,vmath.vector3(0.33,0.33,1))
+        i.text=layout.text(vmath.vector3(0,540,0),"","left_top","display");gui.set_scale(i.text,vmath.vector3(0.33,0.33,1))
         gui.set_pivot(i.text,gui.PIVOT_CENTER);gui.set_color(i.text,vmath.vector4(1,1,1,1))
         gui.set_outline(i.text,vmath.vector4(0,0,0,0));gui.set_shadow(i.text,vmath.vector4(0,0,0,0))
         i.nodes={i.bg,i.icon,i.arrow,i.text}
