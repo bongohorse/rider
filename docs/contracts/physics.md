@@ -2,7 +2,7 @@
 
 Binding rules for all physics and gameplay-simulation work on pinned Defold 1.14.0 / integrated Box2D 3.1.0. [G1 baseline](g1-baseline.md) holds the measured API/unit matrix; [engine pitfalls](engine-pitfalls.md) the recurring traps; [engine references](../ENGINE_REFERENCES.md) the official sources.
 
-**Contents:** [API and platform](#api-and-platform) · [Units](#units) · [Lifecycle and tick owner](#lifecycle-and-tick-owner) · [Ownership and reset](#ownership-and-reset) · [Collisions and sensors](#collisions-and-sensors) · [Scenario and result data](#scenario-and-result-data) · [Pause, slow motion and live tuning](#pause-slow-motion-and-live-tuning) · [Command playback and ghosts](#command-playback-and-ghosts)
+**Contents:** [API and platform](#api-and-platform) · [Units](#units) · [Lifecycle and tick owner](#lifecycle-and-tick-owner) · [Course objects](#course-objects) · [Ownership and reset](#ownership-and-reset) · [Collisions and sensors](#collisions-and-sensors) · [Scenario and result data](#scenario-and-result-data) · [Pause, slow motion and live tuning](#pause-slow-motion-and-live-tuning) · [Command playback and ghosts](#command-playback-and-ghosts)
 
 ## API and platform
 
@@ -36,6 +36,13 @@ Binding rules for all physics and gameplay-simulation work on pinned Defold 1.14
 - The player frame-rate cap (#417: 30/60/90/120/144/Unlimited) is one `sys.set_update_frequency` request owned by the loader; it changes `update()`/render cadence only, never `fixed_update` (test `fps417`).
 - Never create/destroy bodies or joints in contact callbacks; queue mutations into a proven safe window.
 - On stalls/background: no unlimited catch-up, clear held input after inactivity, resume without forced extra steps. Visual interpolation stays unchanged unless measured pacing problems require it ([platform matrix](../PLATFORM_MATRIX.md)).
+
+## Course objects
+
+- `main/game/gadgets.lua` owns the bodies and joints of balls, boxes, barrels, boulders, pads and seesaws. It runs inside the controller's one fixed tick, like crates, plates and gates.
+- Zones and pads (turbo, motor zone, spring, conveyor) are decided once per tick in the pure `gadget_logic.lua`. The result is one velocity change that applies to the chassis and both wheels alike (or to one loose body), so a zone never works against the suspension. A zone acts only below its set speed; it never brakes.
+- A motor zone removes the drive (`command.motor_off`); brakes and lean stay.
+- Retry puts every body back with a fresh sleep timer, builds the seesaw joints anew and forgets every zone state.
 
 ## Ownership and reset
 
