@@ -11,6 +11,7 @@ local geometry=require 'main.editor.editor_geometry'
 local overlay=require 'main.editor.editor_overlay'
 local C=require('main.editor.editor_ui').c
 local gadgets=require 'main.game.gadget_kinds'
+local handles=require 'main.editor.editor_object_handles'
 local M={is=mech.is,KINDS={crate=true,plate=true,gate=true}}
 for _,t in ipairs(gadgets.TILES) do M.KINDS[t.id]=true end
 -- Lines that object outlines may take from the overlay's pool of 192; links and gate travel need up to 104.
@@ -24,6 +25,14 @@ local function remember(self,key,message)
     editor.message=message
 end
 function M.rows(o) return mech.rows(o,editor.doc.editor) end
+-- Drag handles (editor_object_handles.lua): the values a drag starts from, its result, and how it is applied.
+function M.values(o) return handles.values(o) end
+function M.drag(o,name,from,d,steps) return handles.drag(o.type,name,from,d,steps) end
+function M.drag_text(o,values,from) return handles.describe(o.type,values,from) end
+function M.assign(e,id,values)
+    for _,o in ipairs(e.objects) do if o.id==id and mech.is(o) then handles.assign(o,values);return {id} end end
+    return nil,'Select an object first'
+end
 -- One sentence per kind for the message after placing it.
 local HINTS={ball='It rolls as soon as you play.',box='Set its size and material in Properties.',barrel='It rolls as soon as you play.',boulder='Heavy: it rolls down slopes and pushes back.',
     turbo='Pushes along its arrows; turn it with Direction.',motor='No drive inside; Motor can also switch it off or on for good.',spring='Launch speed sets the height, Tilt the direction.',

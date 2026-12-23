@@ -4,6 +4,7 @@ local doc_lib=require 'main.editor.editor_doc'
 local edit=require 'main.editor.editor_edit'
 local prefab=require 'main.editor.editor_prefab'
 local mechanisms=require 'main.editor.editor_mechanisms'
+local object_handles=require 'main.editor.editor_object_handles'
 local coins=require 'main.game.coin_data'
 local geometry=require 'main.editor.editor_geometry'
 local path,dist,seg_dist=doc_lib.path,geometry.dist,geometry.seg_dist
@@ -36,6 +37,7 @@ end
 function M.handles(e,o)
     if o.type=="curve" then return curve_handles(e,o) end
     if o.type=="prefab" then return prefab_handles(o) end
+    if mechanisms.is(o) then return object_handles.list(o) end
     return {}
 end
 M.prefab_handles=prefab_handles
@@ -48,7 +50,7 @@ function M.candidates(e,selected,p,tol,zoom)
     local list,seen={},{}
     local function add(c) if not seen[c.key] then seen[c.key]=true;list[#list+1]=c end end
     for _,o in ipairs(e.objects) do
-        if not o.hidden and not o.locked and (o.type=="prefab" or o.type=="curve") and selected[o.id] then
+        if not o.hidden and not o.locked and (o.type=="prefab" or o.type=="curve" or mechanisms.is(o)) and selected[o.id] then
             for _,h in ipairs(M.handles(e,o)) do
                 local d=dist(p,h.p)
                 if d<=tol then add({kind="handle",id=o.id,handle=h.name,label=h.label,index=h.index,anchor=h.anchor,d=d,rank=0,key="h:"..o.id..":"..h.name}) end
