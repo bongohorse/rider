@@ -38,6 +38,9 @@ assert(enc(assert(D.compile(again)).mechanisms)==enc(out.mechanisms),'the same a
 -- An older version number refuses the objects instead of dropping them.
 local old=D.copy(d);old.editor.editor_version,old.editor.compiler_version=17,17
 local ok,err,future=D.validate(old);assert(not ok and future and err:match('19'),err)
+-- Together with a ground texture, a background and the 3D look they bring.
+local full=base();add(full,'ball',5);assert(D.set_material(full.editor,{version=1,preset='meadow'}));assert(full.editor.editor_version==19)
+local compiled,why=D.compile(full);assert(compiled,why);assert(D.open_level(J.decode(enc(compiled))))
 -- Crates, plates and gates alone stay mechanism version 1.
 local o1=base();o1.editor.objects[2]=M.defaults('crate','o2',{4,0});o1.editor.next_id=3
 assert(D.validate(o1) and o1.editor.editor_version==13 and D.compile(o1).mechanisms.version==1)
