@@ -128,6 +128,33 @@ emitters {
     spread: 520.000
   }
   particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
     key: PARTICLE_KEY_SCALE
     points {
       x: 0.000
@@ -324,6 +351,33 @@ emitters {
       t_y: 0.00000
     }
     spread: 520.000
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
   }
   particle_properties {
     key: PARTICLE_KEY_SCALE
@@ -524,6 +578,33 @@ emitters {
     spread: 520.000
   }
   particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
     key: PARTICLE_KEY_SCALE
     points {
       x: 0.000
@@ -720,6 +801,33 @@ emitters {
       t_y: 0.00000
     }
     spread: 520.000
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
   }
   particle_properties {
     key: PARTICLE_KEY_SCALE

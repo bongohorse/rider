@@ -11,7 +11,7 @@ module.exports=async function check(browser,base,sha,out){
  const state=()=>page.evaluate(()=>window.riderRun);
  const coinState=()=>page.evaluate(()=>window.riderCoins);
  function medal(r){const expected=r.time<=MEDALS.gold?3:r.time<=MEDALS.silver?2:r.time<=MEDALS.bronze?1:0;assert.equal(r.medal,expected);assert.equal(r.has_medals,true);return expected;}
- async function retryButton(){const p=await page.evaluate(()=>{const c=document.querySelector('canvas'),r=c.getBoundingClientRect(),p=window.riderRunUI.retry;return {x:r.x+p.x/c.width*r.width,y:r.y+(1-p.y/c.height)*r.height};});await pointer.tap(page,p);await page.waitForFunction(()=>window.riderRun.state==='ready');}
+ async function retryButton(){await page.locator('#rider-playbar .pb-result [data-act=again]').click();await page.waitForFunction(()=>window.riderRun.state==='ready');assert.equal(await page.locator('#rider-playbar .pb-result').isVisible(),false,'result card closes');}
  async function drive(){await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>['finished','failed'].includes(window.riderRun?.state),null,{timeout:120000});await page.keyboard.up('ArrowUp');assert.equal((await state()).state,'finished');}
  try{
   await open();assert.equal((await state()).official,true);await page.waitForTimeout(2500);assert.equal((await state()).time,0);

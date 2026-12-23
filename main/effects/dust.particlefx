@@ -18,7 +18,7 @@ emitters {
     key: EMITTER_KEY_SPAWN_RATE
     points {
       x: 0.000
-      y: 26.000
+      y: 30.000
       t_x: 1.00000
       t_y: 0.00000
     }
@@ -45,7 +45,7 @@ emitters {
     key: EMITTER_KEY_PARTICLE_LIFE_TIME
     points {
       x: 0.000
-      y: 0.750
+      y: 0.850
       t_x: 1.00000
       t_y: 0.00000
     }
@@ -65,11 +65,11 @@ emitters {
     key: EMITTER_KEY_PARTICLE_SIZE
     points {
       x: 0.000
-      y: 42.000
+      y: 58.000
       t_x: 1.00000
       t_y: 0.00000
     }
-    spread: 16.000
+    spread: 20.000
   }
   properties {
     key: EMITTER_KEY_PARTICLE_RED
@@ -126,6 +126,33 @@ emitters {
       t_y: 0.00000
     }
     spread: 60.000
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
   }
   particle_properties {
     key: PARTICLE_KEY_SCALE
@@ -306,6 +333,33 @@ emitters {
       t_y: 0.00000
     }
     spread: 400.000
+  }
+  particle_properties {
+    key: PARTICLE_KEY_RED
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_GREEN
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
+  }
+  particle_properties {
+    key: PARTICLE_KEY_BLUE
+    points {
+      x: 0.000
+      y: 1.000
+      t_x: 1.00000
+      t_y: 0.00000
+    }
   }
   particle_properties {
     key: PARTICLE_KEY_SCALE

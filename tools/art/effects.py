@@ -133,6 +133,7 @@ def emitter(name, image, mode, duration, count, rate, width, life, speed, size, 
             + curve('PARTICLE_SIZE', size[0], spread=size[1])
             + curve('PARTICLE_RED', rgb[0]) + curve('PARTICLE_GREEN', rgb[1]) + curve('PARTICLE_BLUE', rgb[2]) + curve('PARTICLE_ALPHA', 1)
             + curve('PARTICLE_ROTATION', 0, spread=180) + curve('PARTICLE_ANGULAR_VELOCITY', 0, spread=spin)
+            + ''.join(curve(c, 1, kind='PARTICLE') for c in ('RED', 'GREEN', 'BLUE'))
             + curve('SCALE', *grow, kind='PARTICLE') + curve('ALPHA', *fade, kind='PARTICLE')
             + modifiers+'}\n')
 
@@ -142,10 +143,10 @@ FALL = push('ACCELERATION', 700, True)
 FILES = {
     'effects.atlas': lambda: ''.join(f'images {{\n  image: "/main/effects/{n}.png"\n}}\n' for n in IMAGES)+'margin: 0\nextrude_borders: 2\ninner_padding: 0\n',
     # Behind a driven wheel: a low cloud and a few crumbs.
-    'dust.particlefx': lambda: emitter('cloud', 'puff', 'LOOP', 1.0, 40, 26, 30, (.75, .25), (45, 30), (42, 16), spin=60, modifiers=push('ACCELERATION', 45), **CLOUD)
+    'dust.particlefx': lambda: emitter('cloud', 'puff', 'LOOP', 1.0, 40, 30, 30, (.85, .25), (45, 30), (58, 20), spin=60, modifiers=push('ACCELERATION', 45), **CLOUD)
     + emitter('crumbs', 'clod', 'LOOP', 1.0, 16, 12, 40, (.42, .14), (230, 90), (8, 4), spin=400, modifiers=FALL, **CRUMB),
     # A landing: everything at once, wide and flat.
-    'land.particlefx': lambda: emitter('cloud', 'puff', 'ONCE', .08, 24, 220, 190, (.8, .25), (60, 45), (60, 22), spin=60, modifiers=push('DRAG', 1.5), **CLOUD)
+    'land.particlefx': lambda: emitter('cloud', 'puff', 'ONCE', .08, 24, 220, 190, (.9, .25), (60, 45), (78, 26), spin=60, modifiers=push('DRAG', 1.5), **CLOUD)
     + emitter('crumbs', 'clod', 'ONCE', .06, 18, 260, 170, (.5, .15), (300, 110), (10, 5), spin=400, modifiers=FALL, **CRUMB),
     'confetti.particlefx': lambda: ''.join(emitter(name, 'paper', 'ONCE', .5, 40, 70, 360, (2.4, .7), (420, 170), (15, 4), spin=520, colour=colour, cone=40,
                                                    modifiers=push('ACCELERATION', 330, True)+push('DRAG', .9), **CRUMB)
