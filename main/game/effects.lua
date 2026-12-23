@@ -21,17 +21,16 @@ function M.landed(state,grounded,vy,dt)
     return hit
 end
 local function part(id,name) return msg.url(nil,id,name) end
-local function wheels(colour)
+local function wheels()
     local list={}
-    local tint=vmath.vector4(colour[1],colour[2],colour[3],1)
-    for i=1,2 do
-        local id=factory.create('#wheel_effects',vmath.vector3(0,0,M.WHEEL_Z))
-        for _,name in ipairs({'dust','land'}) do for _,emitter in ipairs({'cloud','crumbs'}) do
-            particlefx.set_constant(part(id,name),emitter,'tint',tint)
-        end end
-        list[i]={id=id,on=false}
-    end
+    for i=1,2 do list[i]={id=factory.create('#wheel_effects',vmath.vector3(0,0,M.WHEEL_Z)),on=false} end
     return list
+end
+-- The colour belongs to the playing instance: a constant set before play is lost.
+local function play(e,w,name)
+    local url=part(w.id,name)
+    particlefx.play(url)
+    for _,emitter in ipairs({'cloud','crumbs'}) do particlefx.set_constant(url,emitter,'tint',e.tint) end
 end
 -- The gate stands behind the road at the finish; returns its object, or nil where the plain line stays.
 function M.gate(d)
@@ -52,7 +51,8 @@ function M.update(self,dt)
     local e=self.effects
     if not e then
         local spec=material.spec_for(self.station)
-        e={wheels=wheels(M.COLOURS[spec.surface or spec.preset] or M.COLOURS.meadow),resets=self.reset_count};self.effects=e
+        local c=M.COLOURS[spec.surface or spec.preset] or M.COLOURS.meadow
+        e={wheels=wheels(),tint=vmath.vector4(c[1],c[2],c[3],1),resets=self.reset_count};self.effects=e
     end
     if e.resets~=self.reset_count then e.resets=self.reset_count;M.stop(self) end
     local feel=require 'main.game.feel'
@@ -66,9 +66,9 @@ function M.update(self,dt)
         local on=M.dusty(grounded,speed,-feel.metres(b2d.body.get_angular_velocity(v.wheels[i])*radius))
         if on~=w.on then
             w.on=on
-            if on then particlefx.play(part(w.id,'dust')) else particlefx.stop(part(w.id,'dust')) end
+            if on then play(e,w,'dust') else particlefx.stop(part(w.id,'dust')) end
         end
-        if M.landed(w,grounded,fall,dt) then particlefx.play(part(w.id,'land')) end
+        if M.landed(w,grounded,fall,dt) then play(e,w,'land') end
     end
     local finished=self.finish_count or 0
     if self.finish_gate and e.finished and finished>e.finished then particlefx.play(part(self.finish_gate,'confetti')) end
