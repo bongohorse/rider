@@ -2,6 +2,16 @@
 -- Limits are application headroom, not claims about physical GPU/process memory.
 local M={MESHES=128,SPRITES=1024,LABELS=1024,INSTANCES=1024,
     PAYLOAD=1024*1024,CPU=16*1024*1024,PHYSICS_VERTICES=2048,RESERVE=64}
+-- Obstacles are drawn as solid pieces (terrain_geometry.slab) on a level with a material, unless that would push a
+-- level with very many of them over the mesh limit: it keeps the outlines it always had instead of being refused.
+function M.solids(d)
+    if not (M.COMPARISON or require('main.terrain_perspective.profile').enabled(d)) or not require('main.terrain_perspective.material').spec_for(d) then return {} end
+    local slab,out,sections=require('main.game.terrain_geometry').slab,{},0
+    for _,c in ipairs(d.chains) do sections=sections+math.ceil((#c-1)/64) end
+    for _,h in ipairs(d.hulls or {}) do local top=slab(h.vertices);if top then out[#out+1]=#top end end
+    local other=#(d.decorations and d.decorations.fences or {})+require('main.terrain_perspective.material').held_presets(d)
+    return 2*(sections+#out)+other<=M.MESHES and out or {}
+end
 function M.measure(d)
     local projected=M.COMPARISON or require('main.terrain_perspective.profile').enabled(d)
     -- #392: the textured route adds one float32 per uploaded vertex (52 B) and one retained Lua number
@@ -20,9 +30,8 @@ function M.measure(d)
     end
     for _,h in ipairs(d.hulls or {}) do
         r.hull_vertices=r.hull_vertices+#h.vertices
-        -- Drawn as a solid piece of the level material (terrain_geometry.slab): at most one interval per hull edge.
-        if textured then r.sections=r.sections+1;r.vertices=r.vertices+(#h.vertices-1)*18+12 end
     end
+    for _,points in ipairs(M.solids(d)) do r.sections=r.sections+1;r.vertices=r.vertices+(points-1)*18+12 end
     local mech=require('main.game.mechanism_data').cost(d.mechanisms)
     r.mechanism_bodies=mech.bodies;r.mechanism_shapes=mech.shapes;r.mechanism_joints=mech.joints
     r.physics_vertices=r.physics_vertices+r.hull_vertices+mech.vertices

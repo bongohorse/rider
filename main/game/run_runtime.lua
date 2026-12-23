@@ -7,7 +7,7 @@ local M={}
 function M.eligible(self)
     return self.station and (self.station.id=='first-run' or self.station.medal_times and self.station.finish) and not self.station.custom
         and self.station.start_speed==0 and self.preset==vehicle_preset.game and not self.modified
-        and not self.invalid_preset and not self.preset_refused and self.crash_enabled
+        and not self.invalid_preset and not self.practice_only and not self.preset_refused and self.crash_enabled
         and self.time_factor==1 and not self.pending_tuning and not self.pending_preset
         and not (self.replay.rec and self.replay.rec.active) and not (self.replay.play and not self.replay.play.ended)
         and self.testcase=='' and not sys.get_engine_info().is_debug

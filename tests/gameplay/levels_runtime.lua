@@ -55,5 +55,20 @@ v=view(all,self_at('first-run',true));assert(v.next_id=='rolling-hills' and v.ne
 -- Records and the remaining courses keep working.
 assert(broken.records['first-run'] and broken.records['ridge-run'] and not broken.records['rolling-hills'])
 
+-- The level card shows the whole road, not only its first piece.
+local card=L.preview({{{0,0},{10,2}},{{30,1},{14,5}},{{40,3},{100,4}}})
+assert(card[1][1]==0 and card[#card][1]==100 and #card==48,'preview spans every run')
+for i=2,#card do assert(card[i][1]>card[i-1][1],'preview runs left to right') end
+assert(not L.dev_only(all,'rolling-hills') and not L.dev_only(all,'ridge-run'),'without ?dev=1 no course is open for practice only')
+-- ?dev=1 opens every course, but a course that was not unlocked yet can only be practised.
+html5={run=function(js) return js:find("has('dev')",1,true) and 'true' or '' end}
+package.loaded['main.game.levels_runtime']=nil
+local D=require 'main.game.levels_runtime'
+local dev=D.new();dev.progress.checking=false
+assert(D.allowed(dev,'ridge-run') and D.dev_only(dev,'ridge-run') and D.dev_only(dev,'rolling-hills') and not D.dev_only(dev,'first-run'))
+dev.progress.completed['first-run']=true
+assert(not D.dev_only(dev,'rolling-hills') and D.dev_only(dev,'ridge-run') and not D.dev_only(dev,'custom'))
+html5=nil
+
 print=real_print
 print('PASS levels runtime: an unreadable official course is left out and logged; the loader and the other courses keep working')

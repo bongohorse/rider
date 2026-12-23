@@ -60,9 +60,10 @@ local function build(id)
         if i<#c.runs then connect(road,wall({b[1],b[2]},{b[1],b[2]-CLIFF})) end
     end
     for _,p in ipairs(c.platforms or {}) do add({type='prefab',kind='platform',name=p.name,at={p[1],p[2]},params={width=p[3],height=p[4]}}) end
-    local function pickup(p,kind) local o=add({type='coin',kind=kind,position={round(p[1]),round(p[2])}});o.pickup_id='coin-'..o.id end
+    local function pickup(p,kind,id) local o=add({type='coin',kind=kind,position={round(p[1]),round(p[2])}});o.pickup_id=id or 'coin-'..o.id end
     for _,p in ipairs(c.coins or {}) do pickup(p) end
-    for _,p in ipairs(c.gems or {}) do pickup(p,'gem') end
+    -- A claimed gem is saved under its ID: the ID names the course revision and the gem, never its place in the file.
+    for n,p in ipairs(c.gems or {}) do pickup(p,'gem',string.format('gem-r%d-%d',c.revision,n)) end
     for _,p in ipairs(c.fuel_cans or {}) do pickup(p,'fuel') end
     for _,s in ipairs(c.signs or {}) do add({type='label',position={s[1],s[2]},text=s[3]}) end
     e.start={position={c.start[1],c.start[2]},speed=0}

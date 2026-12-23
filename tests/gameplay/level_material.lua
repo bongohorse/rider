@@ -103,4 +103,15 @@ assert(budget.preview(1,20164,0,0,{road_profile='authored-v1',material={version=
 assert(not budget.preview(1,20165,0,0,{road_profile='authored-v1',material={version=1,preset='meadow'}}))
 assert(budget.preview(1,20165,0,0,{road_profile='authored-v1'}))
 material.select(nil)
+-- Obstacles are drawn as solid pieces while the mesh budget allows it; a level full of them keeps its outlines
+-- and still loads, as it did before solid pieces existed.
+local function platforms(n)
+    local x=fresh();assert(D.set_material(x.editor,{version=1,preset='quarry'}))
+    for i=1,n do x.editor.objects[#x.editor.objects+1]={id='o'..(i+1),type='prefab',kind='platform',at={i*4,5},params={width=2,height=.5}} end
+    x.editor.next_id=n+2
+    return assert(D.compile(x))
+end
+local some,many=platforms(5),platforms(64)
+assert(#budget.solids(some)==5 and budget.measure(some).sections==6)
+assert(#many.hulls==64 and #budget.solids(many)==0 and budget.measure(many).sections==1 and budget.check(many),'64 platforms still load')
 print('PASS #542 level material: round trip, schema 6, Undo copy, refusal, legacy unchanged, per-document admission')

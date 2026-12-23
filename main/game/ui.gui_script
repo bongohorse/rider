@@ -922,6 +922,8 @@ function on_input(self,id,action)
         return true
     end
     if id==hash("pause_toggle") and action.pressed then msg.post("main:/loader#script","time_control",{action="pause"});return true end
+    -- Slow motion and tuning belong to the developer tools; in the player view their keys do nothing.
+    if self.player_view and (id==hash("time_step") or id==hash("tuning_toggle")) then return true end
     if id==hash("time_step") and action.pressed then msg.post("main:/loader#script","time_control",{action="step"});return true end
     if not mobile.enabled() and id==hash("ui_pointer") and action.pressed then
         for name,b in pairs(self.time_buttons) do

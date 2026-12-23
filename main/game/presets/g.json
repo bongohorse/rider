@@ -5,7 +5,7 @@
     "spring_hz": 3,
     "damping": 0.6,
     "motor_speed": -44,
-    "drive_torque": 4600,
+    "drive_torque": 3400,
     "brake_torque": 4600,
     "reverse_speed": 12,
     "reverse_threshold": 60,

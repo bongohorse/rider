@@ -111,7 +111,7 @@ function M.build(self,d)
     local look=require "main.terrain_perspective.look"
     local material=require("main.terrain_perspective.material");material.select(d)
     local state={perspective=require("main.terrain_perspective.runtime").enabled(d),params=look.params(d),baked=look.has_sections(d),material_key=material.key()};self.terrain_mesh=state
-    local solid=state.perspective and material.spec_for(d)~=nil
+    local solid=state.perspective and #require("main.game.terrain_budget").solids(d)>0
     local entries,stats=geometry.describe(d,solid);if state.perspective then stats.buffer_bytes=stats.vertices*require("main.terrain_perspective.projection").stride() end;stats.budget=require("main.game.terrain_budget").measure(d);state.entries,state.stats,state.source=entries,stats,d
     local mapping=look.mapping(d);if mapping then for _,e in ipairs(entries) do e.looks=mapping[e.chain] end end
     if not state.perspective and html5 and sys.get_engine_info().is_debug then html5.run('window.riderRoadProjection=null') end

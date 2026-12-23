@@ -1,5 +1,6 @@
 // First-run touch loop; synthetic Chromium touch is not physical-device acceptance.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const developerTools=require('./player_view.cjs');
 // Pickup counts come from the course file, so editing the course needs no change here.
 const items=require('../../main/game/stations/first-run.json').coins.items,COINS=items.filter(c=>!c.kind).length,GEMS=items.filter(c=>c.kind==='gem').length;
 // Fail closed on actual Chromium rectangles, not inferred CSS row counts.
@@ -57,9 +58,14 @@ module.exports=async function check(browser,base,sha,out){
   await page.waitForFunction(()=>document.body.classList.contains('rider-player'));assert.equal(await page.locator('#rider-mobile .readout').isVisible(),false);
   for(const act of ['tuning','edit'])assert.equal(await page.locator(`#rider-playbar .pb-row [data-act=${act}]`).count(),0,act+' button in the player view');
   await page.screenshot({path:path.join(out,'run-phone-player.png')});
-  await page.getByRole('button',{name:'More',exact:true}).tap();await page.locator('#rider-playbar .pb-menu [data-act=dev]').tap();
-  await page.waitForFunction(()=>!document.body.classList.contains('rider-player'));assert.equal(await page.locator('#rider-mobile .readout').isVisible(),true);
-  if(await page.getByRole('button',{name:'More',exact:true}).getAttribute('aria-expanded')==='true')await page.getByRole('button',{name:'More',exact:true}).tap();
+  await page.getByRole('button',{name:'More',exact:true}).tap();
+  for(const label of ['Next station','Record run','Replay run','Measure','Copy report'])assert.equal(await page.locator('#rider-mobile-more button').filter({hasText:label}).isVisible(),false,label+' in the player view');
+  for(const label of ['Import level','Layout A · mirror','Tilt','Fullscreen'])assert.equal(await page.locator('#rider-mobile-more').getByRole('button',{name:label,exact:true}).count(),1,label+' stays available');
+  await page.getByRole('button',{name:'More',exact:true}).tap();
+  // Touch tuning hides the driving buttons: going back to the player view must bring them back.
+  await developerTools(page,true,{touch:true});await page.locator('#rider-playbar .pb-row [data-act=tuning]').tap();await page.waitForFunction(()=>window.riderMobile.details===true);
+  await developerTools(page,false,{touch:true});assert.equal(await page.evaluate(()=>!!window.riderMobile.details),false);assert.equal(await page.locator('[data-command="throttle"]').isVisible(),true,'driving buttons after leaving the tools');
+  await developerTools(page,true,{touch:true});assert.equal(await page.locator('#rider-mobile .readout').isVisible(),true);
   checks.push({name:'player-view-hides-tools-until-asked'});
   assert.match(await page.locator('#rider-playbar .pb-strip').innerText(),/Drive to start/);await page.waitForFunction(()=>window.riderProgress?.available&&window.riderProgress.fraction===0);await page.locator('#rider-playbar .pb-progress').waitFor({state:'visible',timeout:5000});assert.equal(await page.locator('#rider-playbar .pb-progress').isVisible(),true);await page.waitForFunction(()=>window.riderCoins?.total===COINS);assert.match(await page.locator('#rider-mobile .coin-count').innerText(),RegExp(`Coins 0/${COINS}`));assert.match(await page.locator('#rider-playbar .pb-coins').innerText(),RegExp(`^0/${COINS}`),'visible coin chip');assert.match(await page.locator('#rider-playbar .pb-gems').innerText(),RegExp(`^0/${GEMS}`),'visible gem chip');assert.equal(await page.evaluate(()=>window.riderCoins.gem_total),GEMS);await page.screenshot({path:path.join(out,'run-phone-ready.png')});
   const hudLayouts=[];

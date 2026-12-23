@@ -16,8 +16,17 @@ function setDev(on) {
   dev = on;
   const u = new URL(location.href); if (on) u.searchParams.set('dev', '1'); else u.searchParams.delete('dev');
   history.replaceState(null, '', u.href);
-  if (!on) { if (window.riderTuning) queue.push('tuning'); if (window.riderLook3D) lookQueue.push('look_close'); if (camState()?.open) queue.push('cam:close'); if (window.riderFreeCam?.on) window.riderFreeCam.set(false); }
   key = '';
+}
+// Entering the player view, by the menu or by opening a course: a tool left open would have no button to close it,
+// and open touch tuning hides the driving buttons.
+function closeTools() {
+  if (window.riderMobile?.details) window.riderMobile.toggleDetails();
+  window.riderMobile?.closePanels?.();
+  if (window.riderTuning) queue.push('tuning');
+  if (window.riderLook3D) lookQueue.push('look_close');
+  if (camState()?.open) queue.push('cam:close');
+  if (window.riderFreeCam?.on) window.riderFreeCam.set(false);
 }
 const canvasFocus = () => document.querySelector('canvas')?.focus();
 function mount() {
@@ -126,7 +135,7 @@ function mount() {
 #rider-playbar .pb-tunepanel .tr i{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent);border:2px solid var(--ink);box-sizing:border-box;pointer-events:none}
 body.rider-playbar-desktop #rider-freecam-button{display:none!important}
 body.rider-editing #rider-playbar{display:none}
-body.rider-player :is(#rider-playbar .pb-debug,#rider-playbar .pb-left,#rider-freecam-button,#rider-mobile .readout){display:none!important}
+body.rider-player :is(#rider-playbar .pb-debug,#rider-playbar .pb-left,#rider-freecam-button,#rider-mobile .readout,#rider-mobile-more [data-tool]){display:none!important}
 body.rider-portrait #rider-playbar{visibility:hidden}
 body.rider-playbar:not(.rider-editing) #page-tools{display:none}
 body.rider-playbar #rider-level-actions>button:first-child{display:none}
@@ -292,7 +301,7 @@ function run(act) {
 function render() {
   if (!root) mount();
   const play = player();
-  if (document.body.classList.contains('rider-player') !== play) { document.body.classList.toggle('rider-player', play); stripKey = ''; }
+  if (document.body.classList.contains('rider-player') !== play) { document.body.classList.toggle('rider-player', play); stripKey = ''; if (play) closeTools(); }
   strip(); debugGroup(); card(); camPanel(); lookPanel(); tunePanel();
   const run = window.riderRun || {}, paused = !!window.riderTimeState?.paused || run.state === 'paused';
   const terminal = run.state === 'finished' || run.state === 'failed';
@@ -370,8 +379,9 @@ function strip() {
       if (fuel.low || fuel.empty) parts.push(fuel.text);
       if (fuel.collected) parts.push('Refills ' + fuel.collected + (gain ? ' (+' + Number(gain).toFixed(1) + '%)' : ''));
     }
-    // Player view: the course, the best time and fuel warnings; banks, medals and save notes stay in the tools view.
-    const simple = run ? [state, run.best > 0 ? 'Best ' + run.best.toFixed(2) + ' s' : '', hasFuel && (fuel.low || fuel.empty) ? fuel.text : ''] : [];
+    // Player view: the course, the best time and what needs attention (practice, fuel, a save that failed).
+    const failed = [run?.save, hasCoins && coins.save].filter(t => /not saved|protected|limit/i.test(t || ''));
+    const simple = run ? [state, run.best > 0 ? 'Best ' + run.best.toFixed(2) + ' s' : '', run.official ? '' : 'Practice', ...failed, hasFuel && (fuel.low || fuel.empty) ? fuel.text : ''] : [];
     set('.pb-best', (document.body.classList.contains('rider-player') ? simple : parts).filter(Boolean).join(' · '));
     const c = s.querySelector('.pb-coins'), g = s.querySelector('.pb-gems'), f = s.querySelector('.pb-fuel');
     c.hidden = !hasCoins; g.hidden = !(hasCoins && coins.gem_total);
