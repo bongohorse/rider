@@ -141,7 +141,8 @@ def sky(w, h, seed, top, bottom, light, shade, cover, stretch=(5, 5), reach=.72,
     out = column.resize((w, h))
     n = noise(w, h, *stretch, rng, 6, .52)
     lit = calc(lambda a: (a['n']-a['s'])*9+.55, n=n, s=shifted(n, max(1, w//146), max(1, h//40)))
-    profile = by_row((w, h), [(0, -.02), (.12, .03), (.34, .035), (.55, -.05), (.75, -.3), (1, -.5)])
+    # No cloud touches the upper edge: the renderer repeats that row upwards when the camera shows more sky.
+    profile = by_row((w, h), [(0, -1), (.03, -.6), (.10, -.10), (.17, .03), (.34, .035), (.55, -.05), (.75, -.3), (1, -.5)])
     dense = calc(lambda a: (a['n']+a['p']-a['c'])*9, n=n, p=profile, c=cover)
     clouds = Image.composite(Image.new('RGB', (w, h), light), Image.new('RGB', (w, h), shade), to_mask(lit))
     out.paste(clouds, (0, 0), to_mask(dense).point(lambda v: int(v*strength)))

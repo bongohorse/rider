@@ -116,6 +116,8 @@ def check(out=OUT):
                 actual = {'sha256':digest(path),'rgba_sha256':hashlib.sha256(image.tobytes()).hexdigest()}
                 if preset['files'][filename] != actual:
                     errors.append(f'{preset["id"]}/{filename}: pixels differ')
+                if filename == 'layer1' and image.crop((0, 0, image.width, 1)).getcolors(1) is None:
+                    errors.append(f'{preset["id"]}/{filename}: the upper edge is not one colour')
                 if filename != 'thumb':
                     if image.crop((0, 0, 1, image.height)).tobytes() != image.crop((image.width-1, 0, image.width, image.height)).tobytes():
                         errors.append(f'{preset["id"]}/{filename}: repeat seam')
