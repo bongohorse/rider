@@ -1,25 +1,27 @@
 -- #669: the off-screen pickup indicators of the native HUD (GUI side only; used by ui.gui_script).
--- One small box per type (fuel, coins, gem): a coloured dot and the distance in metres, on the screen edge towards
--- the nearest pickup ahead. pickup_edges.lua chooses the pickups (controller side) and the spots. Not a control:
--- it takes no input. Placeholder look until the final icon art (#358).
+-- One small pill per type (fuel, coins, gem): the pickup's own picture, the distance in metres and an arrow, on the
+-- screen edge towards the nearest pickup ahead (#742). pickup_edges.lua chooses the pickups (controller side) and the
+-- spots. Not a control: it takes no input.
 local layout=require "main.game.layout"
 local edges=require "main.game.pickup_edges"
 local M={}
 -- Local units in the left_top root, which the HUD scales to at least 1 CSS px per unit (as camera_hud).
-M.W,M.H=104,30
-local BG=vmath.vector4(0.05,0.1,0.13,0.85)
-local TEXT=vmath.vector4(0.92,0.97,0.95,1)
--- Play bar chip colours (play_bar.js): coins #ffd23f, gems #b48cff, fuel #ff4f5e.
-local COLORS={fuel=vmath.vector4(1,0.31,0.37,1),coin=vmath.vector4(1,0.82,0.25,1),gem=vmath.vector4(0.71,0.55,1,1)}
+M.W,M.H=92,34
+local ICONS={fuel="fuel-canister",coin="coin",gem="wonder-gem"}
+local TURN={right=0,top=90,left=180,bottom=270}
+local function picture(texture,name,w,h)
+    local n=layout.box(vmath.vector3(0,540,0),vmath.vector3(w,h,0),"left_top")
+    gui.set_texture(n,texture);gui.play_flipbook(n,name);return n
+end
 function M.new()
     local h={items={}}
     for _,k in ipairs(edges.KINDS) do
-        local i={}
-        i.bg=layout.box(vmath.vector3(0,540,0),vmath.vector3(M.W,M.H,0),"left_top");gui.set_color(i.bg,BG)
-        i.dot=layout.box(vmath.vector3(0,540,0),vmath.vector3(14,14,0),"left_top");gui.set_texture(i.dot,"hud_dot");gui.set_color(i.dot,COLORS[k])
-        i.text=layout.text(vmath.vector3(0,540,0),"","left_top");gui.set_font(i.text,"default");gui.set_scale(i.text,vmath.vector3(0.5,0.5,1))
-        gui.set_pivot(i.text,gui.PIVOT_W);gui.set_color(i.text,TEXT)
-        for _,n in ipairs({i.bg,i.dot,i.text}) do gui.set_visible(n,false) end
+        local i={bg=picture("effects","hint",M.W,M.H),icon=picture("gym",ICONS[k],26,26),arrow=picture("effects","hint-arrow",10,14)}
+        i.text=layout.text(vmath.vector3(0,540,0),"","left_top");gui.set_font(i.text,"display");gui.set_scale(i.text,vmath.vector3(0.33,0.33,1))
+        gui.set_pivot(i.text,gui.PIVOT_CENTER);gui.set_color(i.text,vmath.vector4(1,1,1,1))
+        gui.set_outline(i.text,vmath.vector4(0,0,0,0));gui.set_shadow(i.text,vmath.vector4(0,0,0,0))
+        i.nodes={i.bg,i.icon,i.arrow,i.text}
+        for _,n in ipairs(i.nodes) do gui.set_visible(n,false) end
         h.items[k]=i
     end
     return h
@@ -46,14 +48,17 @@ function M.update(h,targets,area,screen,blocked,gap)
             local i=h.items[p.kind]
             local origin=gui.screen_to_local(i.bg,vmath.vector3(p.left,p.top,0))
             gui.set_position(i.bg,origin+vmath.vector3(M.W/2,-M.H/2,0))
-            gui.set_position(i.dot,origin+vmath.vector3(14,-M.H/2,0))
-            gui.set_position(i.text,origin+vmath.vector3(26,-M.H/2,0))
-            gui.set_text(i.text,edges.text(p))
+            -- The arrow sits on the outer side: left of the picture on the left edge, else at the right end.
+            local left=p.edge=='left'
+            gui.set_position(i.arrow,origin+vmath.vector3(left and 11 or M.W-11,-M.H/2,0));gui.set_euler(i.arrow,vmath.vector3(0,0,TURN[p.edge] or 0))
+            gui.set_position(i.icon,origin+vmath.vector3(left and 32 or 19,-M.H/2,0))
+            gui.set_position(i.text,origin+vmath.vector3(left and 64 or 53,-M.H/2-1,0))
+            gui.set_text(i.text,p.metres..' m')
         end
     end
     for _,k in ipairs(edges.KINDS) do
         local i=h.items[k]
-        for _,n in ipairs({i.bg,i.dot,i.text}) do gui.set_visible(n,on[k] or false) end
+        for _,n in ipairs(i.nodes) do gui.set_visible(n,on[k] or false) end
     end
     h.placed=placed
     return placed

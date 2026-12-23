@@ -1,7 +1,9 @@
-size { x: 160.0 y: 24.0 }
-color { x: 0.75 y: 0.95 z: 0.85 w: 1.0 }
+size { x: 400.0 y: 60.0 }
+color { x: 1.0 y: 0.97 z: 0.88 w: 1.0 }
+outline { x: 0.08 y: 0.09 z: 0.12 w: 1.0 }
+shadow { x: 0.0 y: 0.0 z: 0.0 w: 1.0 }
 text: "0 m"
-font: "/builtins/fonts/default.font"
+font: "/main/game/assets/display.font"
 material: "/builtins/fonts/label-df.material"
 blend_mode: BLEND_MODE_ALPHA
 pivot: PIVOT_CENTER

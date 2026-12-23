@@ -1,4 +1,7 @@
 script: "/main/game/ui.gui_script"
 fonts { name: "default" font: "/builtins/fonts/default.font" }
+fonts { name: "display" font: "/main/game/assets/display.font" }
+textures { name: "gym" texture: "/main/game/assets/gym.atlas" }
+textures { name: "effects" texture: "/main/effects/effects.atlas" }
 material: "/builtins/materials/gui.material"
 max_nodes: 600

@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 import random
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from landscape import clamp, mix, solid
 
@@ -14,8 +14,7 @@ SS = 4
 SEED = 7420
 GATE = (4.4, 4.6)  # m
 PPM = 96
-LETTERS = {'F': '11111 10000 10000 11110 10000 10000 10000', 'I': '111 010 010 010 010 010 111', 'N': '10001 11001 10101 10011 10001 10001 10001',
-           'S': '01111 10000 10000 01110 00001 00001 11110', 'H': '10001 10001 10001 11111 10001 10001 10001'}
+FONT = ROOT/'main/editor/web/fonts/baloo2-extrabold.ttf'
 
 
 def puff():
@@ -83,23 +82,40 @@ def gate():
             colour = mix((30, 32, 40) if dark else (250, 250, 246), (90, 80, 110), fold)
             y0, y1 = top+(bottom-top)*v0, top+(bottom-top)*v1
             d.polygon([(x0, y0+a), (x1, y0+b), (x1, y1+b), (x0, y1+a)], fill=solid(colour))
-    unit = (bottom-top)*.44/7
-    word = 'FINISH'
-    widths = [len(LETTERS[c].split()[0]) for c in word]
-    x = (left+right)/2-(sum(widths)+len(word)-1)*unit/2
+    font = ImageFont.truetype(str(FONT), round((bottom-top)*.62), layout_engine=ImageFont.Layout.BASIC)
+    word, gap = 'FINISH', w*.008
+    widths = [d.textlength(c, font) for c in word]
+    x, middle = (left+right)/2-(sum(widths)+gap*5)/2, (top+bottom)/2+(bottom-top)*.03
     for char, width in zip(word, widths):
-        for r, row in enumerate(LETTERS[char].split()):
-            for c, bit in enumerate(row):
-                if bit == '1':
-                    px, py = x+c*unit, top+(bottom-top)*.28+r*unit+sag(x+c*unit)
-                    d.rectangle((px, py, px+unit*1.04, py+unit*1.04), fill=solid(mix((255, 214, 84), (246, 150, 40), r/6)))
-        x += (width+1)*unit
+        y = middle+sag(x+width/2)
+        d.text((x, y+h*.006), char, font=font, anchor='lm', fill=solid((14, 14, 20)))
+        d.text((x, y), char, font=font, anchor='lm', fill=solid((255, 196, 58)))
+        x += width+gap
     for x in (left, right):
         d.ellipse((x-post*.35, top-post*.2, x+post*.35, top+post*.5), fill=solid((70, 66, 76)))
     return image.resize((w//SS, h//SS), Image.LANCZOS)
 
 
-IMAGES = {'puff': puff, 'clod': clod, 'paper': paper, 'finish': gate}
+def hint():
+    """The pill behind a pickup hint, three pixels per HUD unit (pickup_edges_hud.lua)."""
+    w, h = 92*3*SS, 34*3*SS
+    image = Image.new('RGBA', (w, h), (16, 18, 24, 0))
+    d = ImageDraw.Draw(image)
+    d.rounded_rectangle((0, SS*3, w-1, h-1), h*.42, fill=(16, 18, 24, 235))
+    d.rounded_rectangle((SS*6, SS*6, w-1-SS*6, h-1-SS*14), h*.35, fill=(52, 56, 68, 235))
+    d.rounded_rectangle((SS*6, SS*12, w-1-SS*6, h-1-SS*14), h*.33, fill=(40, 43, 53, 235))
+    return image.resize((w//SS, h//SS), Image.LANCZOS)
+
+
+def hint_arrow():
+    """Points right; the HUD turns it towards the edge."""
+    w, h = 30*SS, 42*SS
+    image = Image.new('RGBA', (w, h), (255, 210, 63, 0))
+    ImageDraw.Draw(image).line([(w*.25, h*.18), (w*.72, h*.5), (w*.25, h*.82)], fill=(255, 210, 63, 255), width=round(w*.30), joint='curve')
+    return image.resize((30, 42), Image.LANCZOS)
+
+
+IMAGES = {'puff': puff, 'clod': clod, 'paper': paper, 'finish': gate, 'hint': hint, 'hint-arrow': hint_arrow}
 
 
 def curve(key, *points, kind='EMITTER', spread=None):
