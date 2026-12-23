@@ -1,6 +1,6 @@
 -- One quad per visible layer, explicit image/buffer owners, no simulation or camera writes.
 local model=require "main.backgrounds.model"
-local M={};local next_owner=0
+local M={OVERSCAN=1.05};local next_owner=0
 local function release(id) if id then resource.release(id) end end
 local function unit_buffer(path)
     local b=buffer.create(6,{{name=hash("position"),type=buffer.VALUE_TYPE_FLOAT32,count=3},{name=hash("texcoord0"),type=buffer.VALUE_TYPE_FLOAT32,count=2}})
@@ -85,8 +85,10 @@ function M.update(s,frame)
             if l.visible~=visible then msg.post(l.url,visible and "enable" or "disable");l.visible=visible end
             if visible then
                 go.set_position(vmath.vector3(rect.x/s.scale,rect.y/s.scale,i==6 and 5 or -20+i),l.object)
-                go.set_scale(vmath.vector3(rect.half_w/s.scale,rect.half_h/s.scale,1),l.object)
-                go.set(l.url,"uv_transform",vmath.vector4(uv[1],uv[2],uv[3],uv[4]))
+                -- The frame is one frame older than the view (engine pitfall 11): a little overscan, picture unchanged, keeps
+                -- the clear colour out of the screen edge while the camera zooms out (#742).
+                go.set_scale(vmath.vector3(M.OVERSCAN*rect.half_w/s.scale,M.OVERSCAN*rect.half_h/s.scale,1),l.object)
+                go.set(l.url,"uv_transform",vmath.vector4(M.OVERSCAN*uv[1],M.OVERSCAN*uv[2],uv[3],uv[4]))
             end
             if i==6 then
                 local cutout=model.cutout(frame)
