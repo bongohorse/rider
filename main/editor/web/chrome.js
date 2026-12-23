@@ -415,7 +415,8 @@ function decorGrid() {
   const grid = q('#rider-decor-grid'); if (!grid) return;
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const armed = state?.tool === 'decoration' && state?.lib?.decor || {};
-  const shown = decor.items.filter(a => a.world === world && (cat === 'all' || (cat === 'fav' ? favs.has(a.id) : a.category === cat))
+  // A search and the favourites look through every world; otherwise the chosen world shows.
+  const shown = decor.items.filter(a => (a.world === world || words.length || cat === 'fav') && (cat === 'all' || (cat === 'fav' ? favs.has(a.id) : a.category === cat))
     && words.every(w => (a.name + ' ' + a.id + ' ' + a.category).toLowerCase().includes(w)));
   grid.innerHTML = shown.length ? shown.map(a => {
     const on = a.fence ? armed.fence === a.id : !armed.fence && armed.asset === a.id;

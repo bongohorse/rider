@@ -33,8 +33,11 @@ async function main(){
    await page.waitForFunction(g=>window.riderCustomStatus==='Saved'&&window.riderBackgroundState?.generation>g&&window.riderTelemetry?.session_generation===window.riderBackgroundState.generation&&window.riderTelemetry?.sequence>2,old,{timeout:30000});
    return state();
   }
+  // The meadow layers this level shows (slot 2 is hidden, slot 4 falls back to its preset picture), from the PNG headers.
+  const pixels=i=>{const b=fs.readFileSync(`main/background_presets/meadow/${i===6?'foreground':'layer'+i}.png`);return b.readUInt32BE(16)*b.readUInt32BE(20)*4;};
+  const shown=[1,3,4,5,6].reduce((sum,i)=>sum+pixels(i),0);
   function selected(s,objects=5){
-   assert.equal(s.source_sha,sha);assert.equal(s.run_id,runId);assert.equal(s.objects,objects);assert.equal(s.textures,objects);assert.equal(s.texture_bytes,objects*1024*512*4);
+   assert.equal(s.source_sha,sha);assert.equal(s.run_id,runId);assert.equal(s.objects,objects);assert.equal(s.textures,objects);assert.equal(s.texture_bytes,objects?shown:0);
    assert.deepEqual(s.source,source);assert.equal(s.layers[1].visible,false);assert.equal(s.layers[2].auto,false);assert.equal(s.layers[2].depth,.27);assert.match(s.warning,/missing/);
   }
   r=await load();selected(r);assert.equal(r.edit,false);assert.match(await page.evaluate(()=>window.riderTelemetry.station_note),/Local background image missing/);report.cases.imported_play=r;await page.screenshot({path:path.join(out,'play.png')});

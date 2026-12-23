@@ -36,6 +36,16 @@ def thumbnail(layers):
     return result.resize(THUMB, Image.Resampling.LANCZOS)
 
 
+def compact(image):
+    """Colours in steps of four and soft edges in steps of eight: no visible difference, a third less to
+    download. The sky keeps every value, because its long gradients would show bands."""
+    colour = [min(255, (v+2)//4*4) for v in range(256)]
+    alpha = [min(254, max(1, (v+4)//8*8)) if 0 < v < 255 else v for v in range(256)]
+    rounded = image.point(colour*3+alpha)
+    empty = Image.new('RGBA', image.size)
+    return Image.composite(rounded, empty, rounded.getchannel('A').point([0]+[255]*255))
+
+
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -61,11 +71,12 @@ def write():
         folder = OUT/preset
         folder.mkdir(exist_ok=True)
         layers = [painted[preset, slot] for slot in range(6)]
+        layers = layers[:1]+[compact(layer) for layer in layers[1:]]
         images = layers+[thumbnail(layers)]
         entries = {}
         for filename, image in zip(FILES, images):
             path = folder/f'{filename}.png'
-            image.save(path, optimize=False, compress_level=9)
+            image.save(path, optimize=True)
             entries[filename] = {'sha256':digest(path), 'rgba_sha256':hashlib.sha256(image.tobytes()).hexdigest()}
         presets.append({'id':preset, 'name':name, 'seed':seed, 'files':entries})
     manifest = {'version':1, 'license':LICENSE, 'generator':'tools/art/background_presets.py + landscape.py',

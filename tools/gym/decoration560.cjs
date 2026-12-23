@@ -38,16 +38,19 @@ async function main(){
   await dom('[data-tab="decor"]');await page.waitForFunction(()=>window.riderEditor.tool==='decoration'&&window.riderDecorationPanel?.visible);
   // A second press on the tab keeps the Decor tool (the tab never toggles it off).
   await dom('[data-tab="decor"]');await pointer.frames(page,{n:6});assert.equal(await page.evaluate(()=>window.riderEditor.tool),'decoration','a second Decor tab press keeps Decor');
-  assert.equal((await tiles()).length,12,'all presets and the fence');
-  await page.locator('.lib-find').click();await page.keyboard.type('rock');await pointer.frames(page,{n:4});assert.deepEqual(await tiles(),['rock-large']);
+  assert.equal((await tiles()).length,13,'all meadow presets and the fence');
+  const rocks=['rock-large','rock-lava','rock-red'];const found=async()=>(await tiles()).sort();
+  await page.locator('.lib-find').click();await page.keyboard.type('rock');await pointer.frames(page,{n:4});assert.deepEqual(await found(),rocks,'a search looks through every world');
   assert.equal(await page.evaluate(()=>window.riderEditor.tool),'decoration','typed letters stay in the search box (c is Curve)');
   // A category press while typing keeps the keyboard in the search box.
   await dom('[data-dcat="trees"]');assert.ok(await page.evaluate(()=>document.activeElement?.matches('.lib-find')),'search keeps focus');
-  assert.deepEqual(await tiles(),[]);await dom('[data-dcat="rocks"]');assert.deepEqual(await tiles(),['rock-large']);await dom('[data-dcat="all"]');
+  assert.deepEqual(await tiles(),[]);await dom('[data-dcat="rocks"]');assert.deepEqual(await found(),rocks);await dom('[data-dcat="all"]');
   await page.keyboard.press('Escape');await pointer.frames(page,{n:4});assert.equal(await page.locator('.lib-find').inputValue(),'');
   assert.ok(await page.evaluate(()=>document.activeElement===document.querySelector('canvas')),'Esc hands the keyboard back to the canvas');
-  await dom('[data-dcat="props"]');assert.deepEqual(await tiles(),['sign','cone']);
-  await dom('[data-fav="cone"]');await dom('[data-dcat="fav"]');assert.deepEqual(await tiles(),['cone']);
+  await dom('[data-dcat="props"]');assert.deepEqual(await found(),['arrow','hay','sign']);
+  // The cone belongs to the city; its star is reached from there and shows in every world.
+  await dom('[data-dworld="city"]');assert.ok((await tiles()).includes('cone'));
+  await dom('[data-fav="cone"]');await dom('[data-dcat="fav"]');await dom('[data-dworld="meadow"]');assert.deepEqual(await tiles(),['cone'],'favourites of every world');
   await dom('[data-fav="cone"]');assert.deepEqual(await tiles(),[]);await dom('[data-dcat="all"]');
   await dom('[data-cmd="decor_asset_rock-large"]');await page.waitForFunction(()=>window.riderDecorationPanel?.visible&&window.riderEditor?.tool==='decoration');
   await page.waitForFunction(()=>document.querySelector('[data-cmd="decor_asset_rock-large"]')?.classList.contains('on'));
@@ -131,7 +134,7 @@ async function main(){
   {const o=await page.evaluate(()=>window.riderDecorationState.items[0]);await click([o.x/100,o.y/100]);}
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('#rider-decoration-bar')).display!=='none');
   // Picking another asset ends the selection: bar and box go.
-  await dom('[data-cmd="decor_asset_cone"]');await page.waitForFunction(()=>getComputedStyle(document.querySelector('#rider-decoration-bar')).display==='none'&&getComputedStyle(document.querySelector('#rider-decoration-gizmo')).display==='none');
+  await dom('[data-cmd="decor_asset_sign"]');await page.waitForFunction(()=>getComputedStyle(document.querySelector('#rider-decoration-bar')).display==='none'&&getComputedStyle(document.querySelector('#rider-decoration-gizmo')).display==='none');
   {const o=await page.evaluate(()=>window.riderDecorationState.items[0]);await click([o.x/100,o.y/100]);}
   await page.waitForFunction(()=>getComputedStyle(document.querySelector('#rider-decoration-bar')).display!=='none');
   await tapButton('play');await page.waitForFunction(()=>window.riderEditor?.mode!=='edit'&&window.riderDecorationState?.objects===1&&window.riderDecorationState?.items?.[0]?.id==null,null,{timeout:30000});
