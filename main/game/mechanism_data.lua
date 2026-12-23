@@ -41,7 +41,7 @@ function M.validate(d,bounds)
  end
  if d.version==2 then local fine,reason,later=gadgets.validate(d.gadgets,ids,bounds);if not fine then return nil,reason,later end end
  for _,v in ipairs(d.plates) do
-  local n,why=dense.length(v.actors,M.MAX+gadgets.MAX+1);if not n then return nil,'Plate '..v.id..' actors '..why end
+  local n,why=dense.length(v.actors,M.MAX+(d.version==2 and gadgets.MAX or 0)+1);if not n then return nil,'Plate '..v.id..' actors '..why end
   if n==0 then return nil,'Plate needs explicit accepted actor IDs' end
   local seen={};for _,actor in ipairs(v.actors) do if (actor~='vehicle' and ids[actor]~='crates' and not gadgets.loose(ids[actor])) or seen[actor] then return nil,'Unknown/duplicate plate actor' end;seen[actor]=true end
  end
