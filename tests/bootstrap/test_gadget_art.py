@@ -1,0 +1,33 @@
+"""The committed pictures of the course objects come from their generator and match the object table (#689)."""
+from pathlib import Path
+import re
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT/'tools/art'))
+import gadgets as art
+
+KINDS = (ROOT/'main/game/gadget_kinds.lua').read_text()
+TEMPLATES = {f'{n}.{e}' for n in ('body', 'static') for e in ('go', 'factory', 'collisionobject')} | {'look.go', 'look.factory', 'gadget.sprite', 'thumbs'}
+
+
+class GadgetArt(unittest.TestCase):
+    def test_committed_files(self):
+        self.assertEqual(art.check(), [])
+
+    def test_no_unexpected_files(self):
+        self.assertEqual({p.name for p in art.OUT.iterdir()}, {f'{n}.png' for n in art.IMAGES} | set(art.FILES) | TEMPLATES)
+        self.assertEqual({p.stem for p in (art.OUT/'thumbs').iterdir()}, set(art.TILES))
+
+    def test_boulder_picture_has_the_corners_of_its_body(self):
+        corners = re.search(r'M\.BOULDER=\{(.*?)\}\n', KINDS).group(1)
+        self.assertEqual(tuple((float(a), float(b)) for a, b in re.findall(r'\{([-.\d]+),([-.\d]+)\}', corners+'}')), art.BOULDER)
+
+    def test_every_tile_has_a_picture(self):
+        tiles = set(re.findall(r"\{id='(\w+)',kind=", KINDS)) | {'crate', 'plate', 'gate'}
+        self.assertEqual(tiles, set(art.TILES))
+
+
+if __name__ == '__main__':
+    unittest.main()

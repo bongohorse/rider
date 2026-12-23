@@ -10,7 +10,9 @@ local mech=require 'main.editor.editor_mechanisms'
 local geometry=require 'main.editor.editor_geometry'
 local overlay=require 'main.editor.editor_overlay'
 local C=require('main.editor.editor_ui').c
+local gadgets=require 'main.game.gadget_kinds'
 local M={is=mech.is,KINDS={crate=true,plate=true,gate=true}}
+for _,t in ipairs(gadgets.TILES) do M.KINDS[t.id]=true end
 local NAMES={crate='crates',plate='plates',gate='gates'}
 local function find(id) for _,o in ipairs(editor.doc.editor.objects) do if o.id==id then return o end end end
 local function number_text(v) return (string.format('%.4f',v):gsub('0+$',''):gsub('%.$','')) end
@@ -20,9 +22,32 @@ local function remember(self,key,message)
     editor.message=message
 end
 function M.rows(o) return mech.rows(o,editor.doc.editor) end
+-- One sentence per kind for the message after placing it.
+local HINTS={ball='It rolls as soon as you play.',box='Set its size and material in Properties.',barrel='It rolls as soon as you play.',boulder='Heavy: it rolls down slopes and pushes back.',
+    turbo='Pushes along its arrows; turn it with Direction.',motor='No drive inside; Motor can also switch it off or on for good.',spring='Launch speed sets the height, Tilt the direction.',
+    conveyor='A negative speed turns it around.',seesaw='Set length and how far it tips in Properties.'}
+-- The library's Objects tab: groups and tiles with their pictures.
+function M.palette()
+    local track=require 'main.editor.editor_track'
+    local list={{id='crate',name='Crate',group='bodies'}}
+    for _,t in ipairs(gadgets.TILES) do list[#list+1]={id=t.id,name=t.name,group=t.group} end
+    list[#list+1]={id='plate',name='Plate',group='moving'};list[#list+1]={id='gate',name='Gate',group='moving'}
+    for _,t in ipairs(list) do
+        local png=sys.load_resource('/main/gadgets/thumbs/'..t.id..'.png');t.thumb=png and 'data:image/png;base64,'..track.base64(png) or ''
+    end
+    return {groups=gadgets.GROUPS,items=list}
+end
 -- Place tool: one new object with explicit O1 settings, its bottom on the snapped point q.
 function M.place(kind,q)
     local e=editor.doc.editor
+    local tile=mech.tile(kind)
+    if tile then
+        if mech.gadget_count(e)>=gadgets.MAX then editor.message='A course holds at most '..gadgets.MAX..' objects of this sort; delete one first.';return nil end
+        local id
+        if not editor.commit(function(x) id=editor.new_id();x.objects[#x.objects+1]=mech.new_gadget(tile,id,q) end,true) then return nil end
+        editor.select(id);editor.message=tile.name..' '..id..' placed. '..HINTS[tile.kind]
+        return id
+    end
     if mech.count(e,kind)>=8 then editor.message='A course holds at most 8 '..NAMES[kind]..'; delete one first.';return nil end
     local id
     if not editor.commit(function(x) id=editor.new_id();x.objects[#x.objects+1]=mech.defaults(kind,id,q) end,true) then return nil end
@@ -134,13 +159,29 @@ function M.pasted(kept,dropped)
     if (kept or 0)+(dropped or 0)==0 then return '' end
     return ' Mechanism references outside the copy: '..kept..' kept'..(dropped>0 and ', '..dropped..' dropped (not in this level)' or '')..'.'
 end
+-- What the settings mean on the course, in numbers one can picture.
+local function meaning(o)
+    local k,get=o.type,gadgets.get
+    if gadgets.loose(k) or k=='seesaw' then
+        return {string.format('Weighs %.0f kg (the buggy 48 kg)',gadgets.body(o).mass)}
+    elseif k=='turbo' then return {string.format('Pushes up to %.0f km/h',get(o,'limit')*3.6)}
+    elseif k=='motor' then return {({inside='No drive while inside',off='Drive stays off until a zone turns it on',on='Turns the drive on again'})[get(o,'mode')]}
+    elseif k=='spring' then local up=get(o,'power')*math.cos(get(o,'angle'));return {string.format('Throws about %.1f m high',up*up/(2*9.81))}
+    elseif k=='conveyor' then local v=get(o,'speed');return {v==0 and 'Stands still' or string.format('Carries %s at %.0f km/h',v>0 and 'to the right' or 'to the left',math.abs(v)*3.6)} end
+    return {}
+end
 local LABEL={hold='Hold: ON while pressed',pulse='Button: ON for its time after a press',toggle='Switch: each press flips ON/OFF'}
 function M.describe(o)
     local e=editor.doc.editor
     local lines={require('main.editor.editor_doc').label(o),string.format('At x %.2f m  y %.2f m',o.position[1],o.position[2])}
     local out,inp={},{}
     for _,l in ipairs(mech.links_of(e,o.id)) do if l.from==o.id then out[#out+1]=l.to else inp[#inp+1]=l.from end end
-    if o.type=='plate' then
+    if mech.gadget(o) then
+        for _,t in ipairs(meaning(o)) do lines[#lines+1]=t end
+        for _,p in ipairs(e.objects) do if p.type=='plate' then for _,a in ipairs(p.actors) do if a==o.id then lines[#lines+1]='Presses plate '..p.id end end end end
+        lines[#lines+1]='It moves in Play only.'
+        return lines
+    elseif o.type=='plate' then
         lines[#lines+1]=LABEL[o.mode or 'hold']..(o.mode=='toggle' and (o.initial_on and ' (starts ON)' or ' (starts OFF)') or '')
         lines[#lines+1]='Pressed by: '..table.concat(o.actors,', ')
         lines[#lines+1]=#out>0 and 'Opens gates: '..table.concat(out,', ') or 'Not connected: Connect to a gate'
@@ -153,7 +194,7 @@ function M.describe(o)
         lines[#lines+1]=string.format('%.0f kg, rotation %.1f deg',o.mass or 8,(o.angle or 0)*180/math.pi)
         lines[#lines+1]=#by>0 and 'Presses plates: '..table.concat(by,', ') or 'No plate accepts it yet'
     end
-    lines[#lines+1]='Edit shows outlines only: no physics until Play.'
+    lines[#lines+1]='It moves in Play only.'
     return lines
 end
 -- Overlay: each gate's full travel, every visible link as a directed arrow (selected: highlighted; a
@@ -163,6 +204,14 @@ function M.draw(self,o,s)
     if self.wire and (editor.tool~='select' or not find(self.wire)) then self.wire=nil end
     local function shown(x) return editor.preview_objects and editor.preview_objects[x.id] or x end
     local to_px=geometry.to_px
+    -- The outline of what is selected or under the pointer; a zone's direction or a seesaw's reach shows too.
+    for _,g in ipairs(e.objects) do
+        local on=editor.selected[g.id]
+        if mech.is(g) and not g.hidden and (on or editor.hover_object==g.id) then
+            local pts=mech.outline(shown(g))
+            for i,p in ipairs(pts) do overlay.line(o,to_px(p,s),to_px(pts[i%#pts+1],s),on and C.selected or C.hover,on and 3 or 2,'handles') end
+        end
+    end
     for _,g in ipairs(e.objects) do
         if g.type=='gate' and not g.hidden then local a,b=mech.travel(shown(g));overlay.line(o,to_px(a,s),to_px(b,s),C.hover,1,'handles') end
     end

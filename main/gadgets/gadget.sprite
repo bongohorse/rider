@@ -1,0 +1,11 @@
+default_animation: "zone"
+material: "/builtins/materials/sprite.material"
+size {
+  x: 100.0
+  y: 100.0
+}
+size_mode: SIZE_MODE_MANUAL
+textures {
+  sampler: "texture_sampler"
+  texture: "/main/gadgets/gadgets.atlas"
+}

@@ -1,20 +1,16 @@
 -- Defold owns every body/world. This instance is called only by controller's existing attach/reset/fixed owner.
 local data=require 'main.game.mechanism_data'
 local logic=require 'main.game.mechanism_logic'
+local gadgets=require 'main.game.gadgets'
+local looks=require 'main.game.gadget_look'
 local M={}
 local function scale() return sys.get_config_number('physics.scale',.01) end
 local function at(p,z) local k=scale();return vmath.vector3(p[1]/k,p[2]/k,z or .2) end
 local function tint(id,c) go.set(msg.url(nil,id,'sprite'),'tint',vmath.vector4(c[1],c[2],c[3],1)) end
-local function line(ids,a,b,width,color,parent)
- local k=scale();local dx,dy=b[1]-a[1],b[2]-a[2]
- local id=factory.create('#line',at({(a[1]+b[1])/2,(a[2]+b[2])/2},.3),vmath.quat_rotation_z(math.atan2(dy,dx)))
- go.set_scale(vmath.vector3(math.sqrt(dx*dx+dy*dy)/(4*k),width/(4*k),1),id);tint(id,color);ids[#ids+1]=id
- if parent then go.set_parent(id,parent,false) end
- return id
-end
-local colors={crate={.65,.38,.16},plate={.3,.65,.75},gate={.8,.55,.2},active={.3,.9,.6}}
+-- Pictures carry the look; the tint only tells a pressed plate and an open gate.
+local colors={crate={1,1,1},plate={1,1,1},gate={1,1,1},active={.55,1,.62}}
 function M.spawn(spec)
- local s={spec=spec,logic=logic.new(spec),objects={},all={},decor={},crates={},plates={},gates={}}
+ local s={spec=spec,logic=logic.new(spec),objects={},all={},crates={},plates={},gates={}}
  local ok,err=pcall(function()
   assert(math.abs(scale()-.01)<1e-6,'Mechanism resources require physics.scale 0.01')
   for _,kind in ipairs({'crates','plates','gates'}) do
@@ -22,14 +18,12 @@ function M.spawn(spec)
    for _,v in ipairs(spec[kind]) do
     local o={spec=v};o.id=factory.create('#mechanism_'..singular,at(v.position),vmath.quat_rotation_z(v.angle or 0));s.all[#s.all+1]=o.id;s.objects[v.id]=o;
     if singular=='plate' then go.set_scale(vmath.vector3((v.width or 3)/3,1,1),o.id) end
-    s[kind][#s[kind]+1]=o;tint(o.id,colors[singular])
-    if singular=='crate' then
-     line(s.decor,{-.53,-.53},{.53,.53},.08,{.95,.72,.35},o.id);line(s.decor,{-.53,.53},{.53,-.53},.08,{.95,.72,.35},o.id)
-    elseif singular=='gate' then
-     for _,x in ipairs({-.2,.2}) do line(s.decor,{x,-1.45},{x,1.45},.05,{.95,.85,.55},o.id) end
-    end
+    s[kind][#s[kind]+1]=o
+    -- The plate's object is scaled to its width above, picture included.
+    looks.wear(msg.url(nil,o.id,'sprite'),looks.parts({type=singular})[1])
    end
   end
+  if spec.gadgets then s.gadgets=gadgets.spawn(spec.gadgets) end
  end)
  if not ok then M.remove(s);error(err) end
  return s
@@ -65,6 +59,7 @@ function M.attach(s,terrain,vehicle)
   o.guard=rect(carrier and carrier.body or terrain,o.spec.position[1]-origin[1],o.spec.position[2]+o.spec.travel/2-origin[2],data.GUARD,(data.GATE_HEIGHT+o.spec.travel)/2+.15)
   if not carrier then s.terrain_sensors=s.terrain_sensors+1;s.terrain_guards[#s.terrain_guards+1]=o.guard end
  end
+ if s.gadgets then gadgets.attach(s.gadgets,terrain,vehicle,s.crates) end
  s.ready=true
 end
 function M.reset(s)
@@ -81,11 +76,13 @@ function M.reset(s)
  end
  for _,o in ipairs(s.crates) do b2d.body.set_awake(o.body,false);b2d.body.set_awake(o.body,true) end
  for _,o in ipairs(s.gates) do b2d.body.set_awake(o.body,false);b2d.body.set_awake(o.body,true);joint(s,o) end
+ if s.gadgets then gadgets.reset(s.gadgets) end
  logic.reset(s.logic);s.skip=2;s.ticks=0;s.overlaps=0;s.peak_overlaps=0;s.occupants={};s.blocked={};s.positions={};s.publish=true
 end
 local function actor(s,body)
  if body==s.vehicle.chassis or body==s.vehicle.wheels[1] or body==s.vehicle.wheels[2] then return 'vehicle' end
  for _,o in ipairs(s.crates) do if body==o.body then return o.spec.id end end
+ return s.gadgets and gadgets.actor(s.gadgets,body)
 end
 local function overlaps(s,sensor)
  local found={}
@@ -99,6 +96,7 @@ local function overlaps(s,sensor)
 end
 function M.stop(s) for _,o in ipairs(s.gates) do b2d.joint.set_motor_speed(o.joint,0);local r=s.logic.gates[o.spec.id];if r.speed~=0 then r.state='stopped' end;r.speed=0;r.blocked=false end end
 function M.fixed(s,dt,active)
+ if s.gadgets then gadgets.fixed(s.gadgets,dt,active) end
  if not active then M.stop(s);return end
  if s.skip>0 then s.skip=s.skip-1;return end
  s.overlaps=0;s.ticks=s.ticks+1
@@ -108,33 +106,24 @@ function M.fixed(s,dt,active)
  logic.tick(s.logic,dt,s.occupants,s.blocked,s.positions)
  for _,o in ipairs(s.gates) do local r=s.logic.gates[o.spec.id];b2d.joint.set_motor_speed(o.joint,r.speed/scale());if r.speed~=0 then b2d.joint.wake_bodies(o.joint) end end
 end
+-- Whether a motor zone holds the engine off in this tick.
+function M.motor_off(s) return s.gadgets~=nil and gadgets.motor_off(s.gadgets) end
+function M.update(s,dt) if s.gadgets and s.ready then gadgets.update(s.gadgets,dt) end end
 function M.state(s)
  local plates,gates,crates={},{},{}
  for _,o in ipairs(s.plates) do local r=s.logic.plates[o.spec.id];plates[#plates+1]={id=o.spec.id,pressed=r.pressed,active=r.active,mode=o.spec.mode or 'hold',count=r.count,serial=r.serial};tint(o.id,r.active and colors.active or colors.plate) end
  for _,o in ipairs(s.gates) do local r=s.logic.gates[o.spec.id];gates[#gates+1]={id=o.spec.id,state=r.state,open=r.open,blocked=r.blocked,height=b2d.joint.get_joint_translation(o.joint)*scale(),speed=r.speed,joints=#b2d.body.get_joints(o.body)};tint(o.id,r.open and colors.active or colors.gate) end
  for _,o in ipairs(s.crates) do local p,v=b2d.body.get_position(o.body),b2d.body.get_linear_velocity(o.body);crates[#crates+1]={id=o.spec.id,x=p.x*scale(),y=p.y*scale(),angle=b2d.body.get_angle(o.body),vx=v.x*scale(),vy=v.y*scale(),mass=b2d.body.get_mass(o.body)} end
- return {generation=s.logic.generation,ticks=s.ticks,events=s.logic.events,plates=plates,gates=gates,crates=crates,overlaps=s.overlaps,peak_overlaps=s.peak_overlaps,cost=data.cost(s.spec)}
+ return {generation=s.logic.generation,ticks=s.ticks,events=s.logic.events,plates=plates,gates=gates,crates=crates,overlaps=s.overlaps,peak_overlaps=s.peak_overlaps,cost=data.cost(s.spec),gadgets=s.gadgets and gadgets.state(s.gadgets) or nil}
 end
 function M.remove(s)
+ if s.gadgets then gadgets.remove(s.gadgets);s.gadgets=nil end
  if s.terrain and b2d.body.is_valid(s.terrain) then
   for _,guard in ipairs(s.terrain_guards or {}) do
    for index,shape in ipairs(b2d.body.get_shapes(s.terrain)) do if shape.shape_id==guard then b2d.body.destroy_shape(s.terrain,index);break end end
   end
  end
- for _,id in ipairs(s.decor or {}) do go.delete(id) end
  for _,id in ipairs(s.all or {}) do go.delete(id) end
- s.objects={};s.all={};s.decor={};s.crates={};s.plates={};s.gates={};s.vehicle=nil;s.terrain=nil;s.ready=false
-end
--- Read-only source extents in Edit; no bodies, sensors, actions or timers.
-function M.preview(spec)
- local ids={};if not spec then return ids end
- for _,kind in ipairs({'crates','plates','gates'}) do for _,v in ipairs(spec[kind]) do
-  local w,h=kind=='crates' and .6 or kind=='plates' and (v.width or 3)/2 or .3,kind=='crates' and .6 or kind=='plates' and .05 or 1.5
-  local x,y=v.position[1],v.position[2];local pts={{x-w,y-h},{x+w,y-h},{x+w,y+h},{x-w,y+h}}
-  if kind=='crates' and v.angle then local c,sn=math.cos(v.angle),math.sin(v.angle);for _,p in ipairs(pts) do local a,b=p[1]-x,p[2]-y;p[1]=x+a*c-b*sn;p[2]=y+a*sn+b*c end end
-  for i,p in ipairs(pts) do line(ids,p,pts[i%4+1],.05,{.7,.85,.6}) end
-  if kind=='gates' then line(ids,{x,y+h},{x,y+h+v.travel},.04,{.4,.7,1}) end
- end end
- return ids
+ s.objects={};s.all={};s.crates={};s.plates={};s.gates={};s.vehicle=nil;s.terrain=nil;s.ready=false
 end
 return M

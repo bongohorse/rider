@@ -6,7 +6,11 @@
 -- M.runtime strips them and builds exactly the O1 `mechanisms` data (main.game.mechanism_data), which
 -- the compiler emits unchanged as station schema 5. Nothing here creates bodies or runs plate logic.
 -- Based on Codex's local O2 branch (a10d648, main/gym/editor_mechanism.lua).
+-- The course objects of gadget_kinds.lua (#689-#693) are source objects of the same sort: their type is the
+-- kind and their settings, limits, shape and look come from that table; M.runtime puts them into
+-- `gadgets` of mechanism version 2.
 local data=require 'main.game.mechanism_data'
+local gadgets=require 'main.game.gadget_kinds'
 local M={kinds={crate='crates',plate='plates',gate='gates'},ORDER={'crate','plate','gate'}}
 -- O1 settings per kind (mechanism_data's exact field list without id/position).
 local FIELDS={crate={'angle','mass','friction','restitution'},plate={'width','actors','mode','pulse_seconds','initial_on'},gate={'travel','speed','initial_open','condition'}}
@@ -19,12 +23,17 @@ local LIFT={crate=data.CRATE_HALF,plate=-.05,gate=data.GATE_HEIGHT/2}
 -- still passes the O1 |angle| <= pi check on reload: pi itself encodes as 3.1415926535898 > pi.
 M.MAX_ANGLE=3.1415926535897
 local function copy(v) if type(v)~='table' then return v end;local t={};for k,x in pairs(v) do t[k]=copy(x) end;return t end
-function M.is(o) return type(o)=='table' and M.kinds[o.type]~=nil end
+function M.is(o) return type(o)=='table' and (M.kinds[o.type]~=nil or gadgets.is(o.type)) end
+function M.gadget(o) return type(o)=='table' and gadgets.is(o.type) end
+function M.any_gadget(e) for _,o in ipairs(e.objects or {}) do if M.gadget(o) then return true end end;return false end
+-- Loose bodies that can press a plate, next to the vehicle.
+function M.loose(o) return type(o)=='table' and (o.type=='crate' or gadgets.loose(o.type)) end
 -- Source fields of a mechanism object: O1 settings plus the editor metadata. Anything else is an unknown
 -- future field and stays protected (third result true, like an unknown mechanism field in O1).
 function M.source_fields(o)
     local allowed={id=true,type=true,position=true,name=true,hidden=true,locked=true}
-    for _,key in ipairs(FIELDS[o.type]) do allowed[key]=true end
+    if M.gadget(o) then for _,f in ipairs(gadgets.KINDS[o.type].fields) do allowed[f.key]=true end
+    else for _,key in ipairs(FIELDS[o.type]) do allowed[key]=true end end
     for key in pairs(o) do if not allowed[key] then return nil,'Unsupported '..o.type..' setting '..tostring(key)..': '..tostring(o.id),true end end
     return true
 end
@@ -35,7 +44,11 @@ function M.runtime(e)
     local links=e.mechanism_links
     local d={version=1,crates={},plates={},gates={},links=links==nil and {} or copy(links)}
     local any=links~=nil and (type(links)~='table' or next(links)~=nil)
-    for _,o in ipairs(e.objects or {}) do if M.is(o) then
+    for _,o in ipairs(e.objects or {}) do if M.gadget(o) then
+        local v={id=o.id,kind=o.type,position=copy(o.position)}
+        for _,f in ipairs(gadgets.KINDS[o.type].fields) do v[f.key]=copy(o[f.key]) end
+        d.version=2;d.gadgets=d.gadgets or {};d.gadgets[#d.gadgets+1]=v;any=true
+    elseif M.is(o) then
         local v={id=o.id,position=copy(o.position)}
         for _,k in ipairs(FIELDS[o.type]) do v[k]=copy(o[k]) end
         local list=d[M.kinds[o.type]];list[#list+1]=v;any=true
@@ -56,12 +69,20 @@ end
 function M.count(e,kind) local n=0;for _,o in ipairs(e.objects) do if o.type==kind then n=n+1 end end;return n end
 -- A new object of kind at the clicked point p with every O1 setting explicit. A plate accepts the vehicle.
 function M.defaults(kind,id,p)
+    if gadgets.is(kind) then return M.new_gadget({kind=kind},id,p) end
     local o={id=id,type=kind,position={p[1],p[2]+LIFT[kind]}}
     for _,k in ipairs(FIELDS[kind]) do o[k]=copy(DEFAULTS[k]) end
     if kind=='plate' then o.actors={'vehicle'} end
     if kind=='gate' then o.travel,o.speed=4.5,1.8 end
     return o
 end
+-- A library tile: a kind, perhaps with other settings than its defaults.
+function M.tile(id) for _,t in ipairs(gadgets.TILES) do if t.id==id then return t end end end
+function M.new_gadget(tile,id,p)
+    local o=gadgets.defaults(tile.kind,tile.set);o.id,o.type=id,tile.kind;o.position={p[1],p[2]+gadgets.lift(o)}
+    return o
+end
+function M.gadget_count(e) local n=0;for _,o in ipairs(e.objects) do if M.gadget(o) then n=n+1 end end;return n end
 -- Half extents of the body box (the O1 convex shapes) and the rotation; gates are drawn at their initial pose.
 local function half(o)
     if o.type=='crate' then return data.CRATE_HALF,data.CRATE_HALF end
@@ -71,6 +92,7 @@ end
 local function centre(o) return o.position[1],o.position[2]+(o.type=='gate' and o.initial_open and o.travel or 0) end
 -- Closed counter-clockwise outline in metres.
 function M.outline(o)
+    if M.gadget(o) then return gadgets.outline(o) end
     local w,h=half(o);local a=o.type=='crate' and (o.angle or 0) or 0
     local c,s=math.cos(a),math.sin(a);local x,y=centre(o)
     local pts={}
@@ -79,6 +101,20 @@ function M.outline(o)
 end
 -- Distance from p to the drawn body box (0 inside): picking treats a mechanism like a small solid.
 function M.distance(o,p)
+    if M.gadget(o) then
+        -- A zone is picked at its rim or its middle, so things that stand inside it stay easy to click.
+        local pts=gadgets.outline(o);local zone=not gadgets.KINDS[o.type].body
+        local best,inside=math.huge,true
+        for i,a in ipairs(pts) do
+            local b=pts[i%#pts+1];local dx,dy=b[1]-a[1],b[2]-a[2]
+            if dx*(p[2]-a[2])-dy*(p[1]-a[1])<0 then inside=false end
+            local t=math.max(0,math.min(1,((p[1]-a[1])*dx+(p[2]-a[2])*dy)/math.max(1e-9,dx*dx+dy*dy)))
+            best=math.min(best,math.sqrt((a[1]+dx*t-p[1])^2+(a[2]+dy*t-p[2])^2))
+        end
+        if not inside then return best end
+        if not zone then return 0 end
+        return math.min(best,math.max(0,math.sqrt((p[1]-o.position[1])^2+(p[2]-o.position[2])^2)-.7))
+    end
     local w,h=half(o);local a=o.type=='crate' and (o.angle or 0) or 0
     local x,y=centre(o);local dx,dy=p[1]-x,p[2]-y
     local c,s=math.cos(a),math.sin(a)
@@ -97,10 +133,11 @@ function M.travel(o)
 end
 -- Property rows (editor_props format): only O1-supported settings with their validator bounds.
 local function number(key,label,min,max,unit) return {key=key,label=label,min=min,max=max,unit=unit or ''} end
-local function crate_label(o) return o.name and o.name~='' and o.name..' ('..o.id..')' or 'crate '..o.id end
+local function crate_label(o) return o.name and o.name~='' and o.name..' ('..o.id..')' or (gadgets.is(o.type) and gadgets.KINDS[o.type].name:lower() or 'crate')..' '..o.id end
 function M.rows(o,e)
     local list={number('x','Position X',-data.MAX_COORD,data.MAX_COORD,'m'),number('y','Position Y',-data.MAX_COORD,data.MAX_COORD,'m')}
     local function add(f) list[#list+1]=f end
+    if M.gadget(o) then for _,f in ipairs(gadgets.KINDS[o.type].fields) do add(f) end;return list end
     if o.type=='crate' then
         add(number('angle','Rotation',-180,180,'deg'));add(number('mass','Mass',1,40,'kg'));add(number('friction','Friction',0,1.5));add(number('restitution','Bounce',0,.5))
     elseif o.type=='plate' then
@@ -108,7 +145,7 @@ function M.rows(o,e)
         if o.mode=='pulse' then add(number('pulse_seconds','Button time',.1,30,'s')) end
         if o.mode=='toggle' then add({key='initial_on',label='Starts ON',choices={false,true}}) end
         add({key='actor:vehicle',label='Vehicle presses',choices={false,true}})
-        for _,c in ipairs(e.objects) do if c.type=='crate' then add({key='actor:'..c.id,label=crate_label(c)..' presses',choices={false,true}}) end end
+        for _,c in ipairs(e.objects) do if M.loose(c) then add({key='actor:'..c.id,label=crate_label(c)..' presses',choices={false,true}}) end end
     else
         add(number('travel','Lift height',3.5,6,'m'));add(number('speed','Speed',.25,2,'m/s'));add({key='initial_open',label='Starts open',choices={false,true}});add({key='condition',label='Opens when',choices={'any','all'}})
     end
@@ -117,6 +154,7 @@ end
 function M.row(o,e,key) for _,r in ipairs(M.rows(o,e)) do if r.key==key then return r end end end
 function M.value(o,key)
     if key=='x' or key=='y' then return o.position[key=='x' and 1 or 2] end
+    if M.gadget(o) then local v=gadgets.get(o,key);return gadgets.field(o.type,key).degrees and math.deg(v) or v end
     if key=='angle' then return (o.angle or 0)*180/math.pi end
     if key:sub(1,6)=='actor:' then for _,id in ipairs(o.actors) do if id==key:sub(7) then return true end end;return false end
     if o[key]~=nil then return o[key] end
@@ -126,6 +164,9 @@ local NAMES={hold='Hold',pulse='Button',toggle='Switch',any='Any plate',all='All
 function M.display(o,key)
     local v=M.value(o,key)
     if type(v)=='boolean' then return v and 'ON' or 'OFF' end
+    local f=M.gadget(o) and gadgets.field(o.type,key)
+    if f and f.names then return f.names[v] or tostring(v) end
+    if f then return string.format(f.degrees and '%.1f' or '%.2f',v) end
     if NAMES[v] then return NAMES[v] end
     if key=='angle' then return string.format('%.1f',v) end
     return type(v)=='number' and string.format('%.2f',v) or tostring(v)
@@ -135,7 +176,7 @@ local function bound(n) return (string.format('%.2f',n):gsub('0+$',''):gsub('%.$
 -- takes a number or its text. Returns true, or nil and an actionable reason (nothing changed).
 function M.set(e,id,key,value)
     local o;for _,v in ipairs(e.objects) do if v.id==id then o=v end end
-    if not M.is(o) then return nil,'Select a crate, plate or gate first' end
+    if not M.is(o) then return nil,'Select an object first' end
     local fd=M.row(o,e,key);if not fd then return nil,'This setting is not available for '..o.type..' '..id end
     if fd.choices then
         if value==nil then
@@ -152,6 +193,7 @@ function M.set(e,id,key,value)
         end
     end
     if key=='x' or key=='y' then o.position[key=='x' and 1 or 2]=value
+    elseif M.gadget(o) then o[key]=fd.degrees and math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,math.rad(value))) or value
     elseif key=='angle' then o.angle=math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,value*math.pi/180))
     elseif key:sub(1,6)=='actor:' then
         local actor=key:sub(7);local list={}
@@ -179,6 +221,16 @@ function M.unlink(e,from,to)
         if l.from==from and l.to==to then table.remove(e.mechanism_links,i);return true end
     end
     return nil,'No connection from plate '..tostring(from)..' to gate '..tostring(to)
+end
+-- The mirror image of a copied object: tilts turn over, a turbo and a conveyor push the other way.
+function M.mirror(o)
+    if o.type=='crate' then o.angle=-(o.angle or 0) end
+    if not M.gadget(o) then return end
+    if o.type=='turbo' then
+        local a=math.pi-gadgets.get(o,'angle');if a>math.pi then a=a-2*math.pi end
+        o.angle=math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,a))
+    elseif gadgets.field(o.type,'angle') then o.angle=-gadgets.get(o,'angle') end
+    if o.type=='conveyor' then o.speed=-gadgets.get(o,'speed') end
 end
 -- Links touching id, in document order.
 function M.links_of(e,id)
@@ -229,7 +281,7 @@ function M.paste(e,clip,map,ids,foreign)
             for _,a in ipairs(o.actors) do
                 if a=='vehicle' then list[#list+1]=a
                 elseif map[a] then list[#list+1]=map[a]
-                elseif kind(a)=='crate' then list[#list+1]=a;kept=kept+1
+                elseif M.loose({type=kind(a)}) then list[#list+1]=a;kept=kept+1
                 else dropped=dropped+1 end
             end
             if #list==0 then list={'vehicle'} end
