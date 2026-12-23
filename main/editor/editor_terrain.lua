@@ -99,6 +99,26 @@ function M.plan(e,previews,selected,hover,old)
             end
         end
     end
+    -- Obstacles of a level with a material are drawn as solid pieces, as in Play.
+    if require("main.terrain_perspective.material").spec_for({editor=e}) then
+        for _,o in ipairs(effective.objects) do
+            local outline=doc.outline(o)
+            local top,floor=nil,nil
+            if outline then top,floor=geometry.slab(outline) end
+            if top then
+                local prep=geometry.prepare(top,floor);preps[#preps+1]=prep
+                local styles,color={},{}
+                for i=1,#prep.p-1 do styles[i]=styles_by[o.id];color[i]=styles[i] end
+                local sig=signature(prep,1,#prep.p,styles);sig[#sig+1]=floor;sig[#sig+1]="slab"
+                local entry
+                for _,k in ipairs(candidates[point_key(prep.p[1])] or {}) do
+                    if not used[k] and k.signature[#k.signature]=="slab" and matches(k,prep.p,1) then entry=k;used[k]=true;break end
+                end
+                plans[#plans+1]={entry=entry,prep=prep,first=1,last=#prep.p,signature=sig,color=color,points=prep.p,styles=styles,
+                    changed=not entry or not same(entry.signature,sig),restyled=not entry or not same(entry.color or {},color),phase=prep.u[1],lower=floor}
+            end
+        end
+    end
     -- Safe fallback for still-invalid drafts; configured engine capacity is not raised.
     local vertices=0
     for _,p in ipairs(plans) do vertices=vertices+(p.last-p.first)*18+(p.first==1 and 6 or 0)+(p.last==#p.prep.p and 6 or 0) end

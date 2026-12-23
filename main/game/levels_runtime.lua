@@ -6,6 +6,9 @@ local medals=require 'main.game.medals'
 local stations=require 'main.game.stations'
 local custom=require 'main.game.custom'
 local M={view={open=false,courses={}}}
+-- Developer mode (?dev=1) opens every course. Progress, records and the next level still follow what was finished.
+local dev=html5 and html5.run("new URLSearchParams(location.search).has('dev')")=='true'
+local function unlocked(t,id) return dev or catalog.unlocked(t.progress.completed,id) end
 function M.new()
  local t={progress=progress.new(),levels={},records={},refresh=true}
  -- #480: an unreadable course is left out (logged loudly) instead of stopping the loader for every course.
@@ -39,7 +42,7 @@ function M.poll(t,self,dt)
    for n=0,19 do local p=chain[1+math.floor(n*(#chain-1)/19)];preview[#preview+1]={p[1],p[2]} end
    local i=catalog.index(id);local prev=i>1 and catalog.ids[i-1] or nil
    -- number and requires follow the catalogue, not the list position, so a left-out course cannot shift them (#480).
-   courses[#courses+1]={id=id,number=i,requires=prev and (t.levels[prev] and t.levels[prev].name or prev) or false,name=d.name,unlocked=catalog.unlocked(t.progress.completed,id) and not t.progress.checking,completed=t.progress.completed[id]==true,best=r.best or 0,medal=r.medal,gems=gems,total_gems=total,record_status=r.status,preview=preview}
+   courses[#courses+1]={id=id,number=i,requires=prev and (t.levels[prev] and t.levels[prev].name or prev) or false,name=d.name,unlocked=unlocked(t,id) and not t.progress.checking,completed=t.progress.completed[id]==true,best=r.best or 0,medal=r.medal,gems=gems,total_gems=total,record_status=r.status,preview=preview}
   end
  end
  local next=catalog.next(self.station)
@@ -49,6 +52,6 @@ function M.poll(t,self,dt)
  local encoded=json.encode(M.view)
  if html5 and encoded~=t.published then t.published=encoded;html5.run('window.riderLevels='..encoded..';window.riderLevelMenu?.render(window.riderLevels)') end
 end
-function M.allowed(t,id) return not t.progress.checking and catalog.unlocked(t.progress.completed,id) end
+function M.allowed(t,id) return not t.progress.checking and unlocked(t,id) end
 function M.finish(t,id,official) t.refresh=true;return progress.offer(t.progress,id,official) end
 return M

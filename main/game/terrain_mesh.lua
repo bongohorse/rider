@@ -111,12 +111,17 @@ function M.build(self,d)
     local look=require "main.terrain_perspective.look"
     local material=require("main.terrain_perspective.material");material.select(d)
     local state={perspective=require("main.terrain_perspective.runtime").enabled(d),params=look.params(d),baked=look.has_sections(d),material_key=material.key()};self.terrain_mesh=state
-    local entries,stats=geometry.describe(d);if state.perspective then stats.buffer_bytes=stats.vertices*require("main.terrain_perspective.projection").stride() end;stats.budget=require("main.game.terrain_budget").measure(d);state.entries,state.stats,state.source=entries,stats,d
+    local solid=state.perspective and material.spec_for(d)~=nil
+    local entries,stats=geometry.describe(d,solid);if state.perspective then stats.buffer_bytes=stats.vertices*require("main.terrain_perspective.projection").stride() end;stats.budget=require("main.game.terrain_budget").measure(d);state.entries,state.stats,state.source=entries,stats,d
     local mapping=look.mapping(d);if mapping then for _,e in ipairs(entries) do e.looks=mapping[e.chain] end end
     if not state.perspective and html5 and sys.get_engine_info().is_debug then html5.run('window.riderRoadProjection=null') end
     M.update(self)
     -- Only the decoration copy omits terrain strokes; the physical station stays untouched.
     local decor={};for k,v in pairs(d) do decor[k]=v end;decor.chains={}
+    if solid then
+        decor.hulls={}
+        for _,h in ipairs(d.hulls or {}) do if not geometry.slab(h.vertices) then decor.hulls[#decor.hulls+1]=h end end
+    end
     local sprites,labels=stations.decorate(decor)
     stats.decoration_sprites,stats.labels=sprites,labels
     stats.build_ms=(socket.gettime()-started)*1000

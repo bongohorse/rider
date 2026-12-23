@@ -1,0 +1,93 @@
+-- Builds main/game/stations/<course>.json from tools/gameplay/courses.lua through the editor's own functions.
+-- Run from the repository root:
+--   env -i LUA_PATH='./?.lua' .cache/g1/luajit -joff tools/gameplay/build_courses.lua [course ...]
+local J=require 'tests.gameplay.lib.json'
+local function enc(v)
+    if type(v)=='string' then return (string.format('%q',v):gsub('\\\n','\\n')) end
+    -- Shortest text that reads back as the same number.
+    if type(v)=='number' then for n=14,17 do local s=string.format('%.'..n..'g',v);if tonumber(s)==v then return s end end end
+    if type(v)~='table' then return tostring(v) end
+    if #v>0 then local o={};for i,x in ipairs(v) do o[i]=enc(x) end;return '['..table.concat(o,',')..']' end
+    local keys={};for k in pairs(v) do keys[#keys+1]=k end;table.sort(keys,function(a,b) return tostring(a)<tostring(b) end)
+    local o={};for i,k in ipairs(keys) do o[i]=string.format('%q',tostring(k))..':'..enc(v[k]) end
+    return '{'..table.concat(o,',')..'}'
+end
+json={decode=J.decode,encode=enc}
+sys={get_config_number=function(_,d) return d end,get_engine_info=function() return {is_debug=false} end,get_config_int=function(_,d) return d end,get_config_string=function(_,d) return d end}
+local doc_lib=require 'main.editor.editor_doc'
+local populate=require 'main.decorations.populate'
+local backgrounds=require 'main.backgrounds.source'
+local station=require 'main.game.station_data'
+local source=require 'tools.gameplay.courses'
+local WORLDS={
+    meadow={
+        {assets={'tree-oak','tree-pine','bush-round'},placement='behind',tilt=false,density=1.6,spacing=3,size_min=.8,size_max=1.35,slope=35,seed=7},
+        {assets={'grass-tuft','grass-tall','flowers','mushrooms'},placement='behind',tilt=true,density=4,spacing=1.2,size_min=.7,size_max=1.1,slope=40,seed=21}},
+    quarry={
+        {assets={'rock-large','rock-small','stump'},placement='behind',tilt=true,density=1.8,spacing=2.5,size_min=.7,size_max=1.4,slope=40,seed=11},
+        {assets={'grass-tuft'},placement='behind',tilt=true,density=1.5,spacing=2,size_min=.7,size_max=1,slope=40,seed=5}},
+    volcano={
+        {assets={'rock-large','rock-small'},placement='behind',tilt=true,density=2.2,spacing=2,size_min=.6,size_max=1.5,slope=45,seed=13}}}
+local CLIFF=4 -- m: height of the solid face at a jump gap
+local function round(v) return math.floor(v*1000+.5)/1000 end
+-- Anchors {x, y, slope in, slope out}; the tangents reach a third of the way to the neighbour.
+local function anchors(run)
+    local out={}
+    for i,a in ipairs(run) do
+        local before,after=run[i-1],run[i+1]
+        local s_in,s_out=math.tan(math.rad(a[3] or 0)),math.tan(math.rad(a[4] or a[3] or 0))
+        local l=before and (a[1]-before[1])/3 or 0
+        local r=after and (after[1]-a[1])/3 or 0
+        out[i]={p={a[1],a[2]},['in']={round(-l),round(-l*s_in)},out={round(r),round(r*s_out)},mode=a[4] and 'free' or 'smooth'}
+    end
+    return out
+end
+local function build(id)
+    local c=assert(source.courses[id],id)
+    local doc=doc_lib.blank(id,c.name)
+    local e=doc.editor
+    local function add(o) o.id='o'..e.next_id;e.next_id=e.next_id+1;e.objects[#e.objects+1]=o;return o end
+    -- A jump gap has solid faces: without them a wheel that lands short slips under the road and the car sits on its belly.
+    local function wall(from,to)
+        return add({type='line',name='Cliff',points={from,to}})
+    end
+    local function connect(a,b) e.connections[#e.connections+1]={from=a.id,to=b.id} end
+    for i,run in ipairs(c.runs) do
+        local a,b=run[1],run[#run]
+        local first=i>1 and wall({a[1],a[2]-CLIFF},{a[1],a[2]}) or nil
+        local road=add({type='curve',name='Road '..i,anchors=anchors(run)})
+        if first then connect(first,road) end
+        if i<#c.runs then connect(road,wall({b[1],b[2]},{b[1],b[2]-CLIFF})) end
+    end
+    for _,p in ipairs(c.platforms or {}) do add({type='prefab',kind='platform',name=p.name,at={p[1],p[2]},params={width=p[3],height=p[4]}}) end
+    local function pickup(p,kind) local o=add({type='coin',kind=kind,position={round(p[1]),round(p[2])}});o.pickup_id='coin-'..o.id end
+    for _,p in ipairs(c.coins or {}) do pickup(p) end
+    for _,p in ipairs(c.gems or {}) do pickup(p,'gem') end
+    for _,p in ipairs(c.fuel_cans or {}) do pickup(p,'fuel') end
+    for _,s in ipairs(c.signs or {}) do add({type='label',position={s[1],s[2]},text=s[3]}) end
+    e.start={position={c.start[1],c.start[2]},speed=0}
+    e.finish={position={c.finish[1],c.finish[2]},direction=1}
+    e.fuel=c.fuel;e.medal_times=c.medals;e.revision=1
+    assert(doc_lib.set_material(e,{version=1,preset=c.preset}))
+    local layers=backgrounds.defaults(c.preset)
+    -- Every foreground is tall enough to hide the road and pickups ahead on a downhill.
+    layers.layers[6].visible=false
+    assert(doc_lib.set_backgrounds(e,layers))
+    local pieces={}
+    for _,o in ipairs(e.objects) do if doc_lib.terrain(o) then pieces[#pieces+1]={id=o.id,parts=doc_lib.parts(o)} end end
+    local block={version=1,next_id=1,items={}}
+    for _,pass in ipairs(WORLDS[c.preset]) do
+        -- Earlier passes stay: populate replaces only items marked generated.
+        for _,o in ipairs(block.items) do o.generated=nil end
+        block=assert(populate.run(block,pieces,pass,nil,{e.start.position,e.finish.position}))
+    end
+    assert(doc_lib.set_decorations(e,block))
+    local d=assert(doc_lib.compile(doc))
+    d.race_revision=c.revision
+    local text=enc(d)
+    assert(station.validate(J.decode(text)))
+    local f=assert(io.open('main/game/stations/'..id..'.json','w'));f:write(text,'\n');f:close()
+    local n=0;for _,chain in ipairs(d.chains) do n=n+#chain end
+    print(id,c.preset,#d.chains..' runs',n..' points',#block.items..' decorations')
+end
+for _,id in ipairs(arg[1] and arg or source.order) do build(id) end

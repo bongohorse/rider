@@ -7,6 +7,7 @@ components { id: "chassis" component: "/main/game/chassis.factory" }
 components { id: "wheel" component: "/main/game/wheel.factory" }
 components { id: "wheel26" component: "/main/game/wheel26.factory" }
 components { id: "wheel30" component: "/main/game/wheel30.factory" }
+components { id: "wheel28" component: "/main/game/wheel28.factory" }
 components { id: "rider" component: "/main/game/rider.factory" }
 components { id: "marker" component: "/main/game/marker.factory" }
 components { id: "engine" component: "/main/game/engine.sound" }

@@ -69,7 +69,8 @@ function M.select(d,index)
     return true
 end
 function M.query()
-    local first=require("main.game.course_catalog").ids[1]
+    -- A Gym case that names no station measures on Straight; a player starts in the first course.
+    local first=sys.get_config_string("rider.gym_test","")=="" and require("main.game.course_catalog").ids[1] or "straight"
     local id=sys.get_config_string("rider.station",first)
     local speed=sys.get_config_string("rider.start_speed","")
     if html5 then

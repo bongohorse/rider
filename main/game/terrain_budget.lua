@@ -18,7 +18,11 @@ function M.measure(d)
         r.physics_vertices=r.physics_vertices+#c*sides;r.physics_chains=r.physics_chains+sides
         if n>r.largest_segments then r.largest_chain,r.largest_segments=i,n end
     end
-    for _,h in ipairs(d.hulls or {}) do r.hull_vertices=r.hull_vertices+#h.vertices end
+    for _,h in ipairs(d.hulls or {}) do
+        r.hull_vertices=r.hull_vertices+#h.vertices
+        -- Drawn as a solid piece of the level material (terrain_geometry.slab): at most one interval per hull edge.
+        if textured then r.sections=r.sections+1;r.vertices=r.vertices+(#h.vertices-1)*18+12 end
+    end
     local mech=require('main.game.mechanism_data').cost(d.mechanisms)
     r.mechanism_bodies=mech.bodies;r.mechanism_shapes=mech.shapes;r.mechanism_joints=mech.joints
     r.physics_vertices=r.physics_vertices+r.hull_vertices+mech.vertices

@@ -24,6 +24,6 @@
     "ground_rate_max": 2.5,
     "coast_torque": 400,
     "rolling_resistance": 0.15,
-    "air_pitch_damping": 21
+    "air_pitch_damping": 60.5
   }
 }

@@ -17,6 +17,7 @@ local function loader()
         ['main.editor.editor']=editor,['main.editor.editor_doc']={},
         ['main.game.time_scale']={apply=function() end,state=function() return {} end},
         ['main.game.course_catalog']={index=function() end},
+        ['main.game.vehicle_preset']={},
         ['main.game.levels_runtime']={poll=function() end},
         ['main.game.player_settings']={},['main.game.fps_counter']={},
         ['main.game.camera_settings']={copy=function() return {} end},

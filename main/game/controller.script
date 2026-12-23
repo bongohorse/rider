@@ -338,7 +338,7 @@ function init(self)
         assert(sys.get_engine_info().is_debug,"Air trial requires debug engine")
         self.air_trial=require "main.gym.air_trial"
     end
-    local requested=sys.get_config_string("rider.preset","a")
+    local requested=sys.get_config_string("rider.preset",feel.default())
     if html5 then
         local query=html5.run("new URLSearchParams(location.search).get('preset') || ''")
         if query~="" then requested=query end
@@ -866,7 +866,7 @@ function on_message(self,id,data,sender)
         self.station,self.station_note=stations.load(data.id,data.speed,nil,data.snapshot)
         show_backgrounds(self)
         if not self.station and data.note then self.station_note=data.note end
-        self.preset=feel.preset(data.preset or self.preset or "a") -- no loader preset yet: keep the URL preset
+        self.preset=feel.preset(data.preset or self.preset or feel.default()) -- no loader preset yet: keep the URL preset
         if data.preset then self.preset_refused=data.preset_refused end -- a refused file stays visible across reloads (#199)
         self.session_generation=data.generation or 1
         self.load={requested=data.requested,parse_ms=data.parse_ms}
