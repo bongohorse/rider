@@ -150,6 +150,12 @@ function M.apply(v,command,dt)
         b2d.body.apply_torque(v.chassis,feel.body_torque(-c.air_pitch_damping*omega))
         v.damped_ticks=(v.damped_ticks or 0)+1
     end
+    -- #740: wheelie brake. Under power, on the rear wheel alone and without any lean, the chassis gets the nose-down
+    -- torque (N m) a driver would give by leaning forward, until the nose comes down by itself. Leaning switches it off,
+    -- so a held lean-back still wheelies and flips. Preset key absent = 0 = no torque at all.
+    v.wheelie=command.lean==0 and drive and c.wheelie_brake>0 and omega>-0.5
+        and #b2d.body.get_contact_data(v.wheels[1])>0 and #b2d.body.get_contact_data(v.wheels[2])==0
+    if v.wheelie then b2d.body.apply_torque(v.chassis,feel.body_torque(-c.wheelie_brake)) end
     if command.lean~=0 then
         local airborne=true
         for _,wheel in ipairs(v.wheels) do if #b2d.body.get_contact_data(wheel)>0 then airborne=false end end
