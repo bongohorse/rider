@@ -461,6 +461,11 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def generator():
+    """This file and the painting helpers it imports."""
+    return hashlib.sha256(Path(__file__).read_bytes()+Path(__file__).with_name('landscape.py').read_bytes()).hexdigest()
+
+
 def lua_catalog():
     rows = ''.join(f"    ['{a}']={{name='{n}',width={w},height={h},sink={s}}},\n" for a, (n, w, h, s) in ASSETS.items())
     order = ','.join(f"'{a}'" for a in ASSETS if a not in LEGACY)
@@ -497,7 +502,7 @@ def write(out=OUT):
         f'fixed seed {SEED}. No archive, external image, reference still or third-party asset is an input. `--write` reproduces the set; '
         '`--check` verifies committed files without any source archive. Kenney test assets are not part of this set. '
         'Claudio approves art direction in #560.\n')
-    manifest = {'version': 1, 'license': LICENSE, 'seed': SEED, 'ppm': PPM, 'generator_sha256': digest(__file__), 'assets': files}
+    manifest = {'version': 1, 'license': LICENSE, 'seed': SEED, 'ppm': PPM, 'generator_sha256': generator(), 'assets': files}
     (out/'manifest.json').write_text(json.dumps(manifest, indent=1, sort_keys=True)+'\n')
     if out == OUT:
         LUA.write_text(lua_catalog())
@@ -510,7 +515,7 @@ def check(out=OUT):
         manifest = json.loads((out/'manifest.json').read_text())
         if manifest.get('license') != LICENSE or (out/'License.txt').read_text().strip() != LICENSE:
             errors.append('license differs')
-        if manifest.get('generator_sha256') != digest(__file__):
+        if manifest.get('generator_sha256') != generator():
             errors.append('generator differs')
         if manifest.get('version') != 1 or manifest.get('seed') != SEED or manifest.get('ppm') != PPM:
             errors.append('layout differs')

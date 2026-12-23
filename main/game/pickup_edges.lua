@@ -7,7 +7,6 @@
 local fps_place=require 'main.game.fps_place'
 local M={}
 M.KINDS={'fuel','coin','gem'}
-M.LABELS={fuel='Fuel',coin='Coins',gem='Gem'}
 function M.kind(p) return (p.kind=='gem' or p.kind=='fuel') and p.kind or 'coin' end
 local function inside(r,x,y) return x>=r.x0 and x<=r.x1 and y>=r.y0 and y<=r.y1 end
 -- items: authored pickups ({id, position={x,y}, kind}); taken: id -> true; vehicle: {x,y}; view: the camera view
@@ -84,5 +83,4 @@ function M.place(area,screen,targets,w,h,blocked,gap)
     end
     return out
 end
-function M.text(t) return string.format('%s %d m',M.LABELS[t.kind] or t.kind,t.metres) end
 return M

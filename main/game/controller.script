@@ -41,6 +41,8 @@ local function clear_time_input(self)
 end
 -- Authored recovery proposal, deliberately inside the chain ends. No inactivity rule.
 local function request_reset(self,reason)
+    -- #742: a finished course run rolls out before the loader stops the world; nothing but the player ends that.
+    if (reason=="bounds" or reason=="head") and race.rolling(self) then return end
     if (reason=="head" or reason=="bounds") and race.failed(self,reason) then return end
     if self.vehicle and self.vehicle.ready and not self.pending_reset then
         self.pending_reset = {generation=self.generation,reason=reason,requested=socket.gettime()}

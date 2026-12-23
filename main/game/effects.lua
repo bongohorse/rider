@@ -44,6 +44,7 @@ function M.stop(self)
         for _,name in ipairs({'dust','land'}) do particlefx.stop(part(w.id,name),{clear=true}) end
         w.on,w.air,w.vy=false,0,0
     end
+    if self.finish_gate then particlefx.stop(part(self.finish_gate,'confetti'),{clear=true}) end
 end
 function M.update(self,dt)
     local v=self.vehicle

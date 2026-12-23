@@ -45,11 +45,11 @@ emitters {
     key: EMITTER_KEY_PARTICLE_LIFE_TIME
     points {
       x: 0.000
-      y: 2.400
+      y: 2.000
       t_x: 1.00000
       t_y: 0.00000
     }
-    spread: 0.700
+    spread: 0.500
   }
   properties {
     key: EMITTER_KEY_PARTICLE_SPEED
@@ -270,11 +270,11 @@ emitters {
     key: EMITTER_KEY_PARTICLE_LIFE_TIME
     points {
       x: 0.000
-      y: 2.400
+      y: 2.000
       t_x: 1.00000
       t_y: 0.00000
     }
-    spread: 0.700
+    spread: 0.500
   }
   properties {
     key: EMITTER_KEY_PARTICLE_SPEED
@@ -495,11 +495,11 @@ emitters {
     key: EMITTER_KEY_PARTICLE_LIFE_TIME
     points {
       x: 0.000
-      y: 2.400
+      y: 2.000
       t_x: 1.00000
       t_y: 0.00000
     }
-    spread: 0.700
+    spread: 0.500
   }
   properties {
     key: EMITTER_KEY_PARTICLE_SPEED
@@ -720,11 +720,11 @@ emitters {
     key: EMITTER_KEY_PARTICLE_LIFE_TIME
     points {
       x: 0.000
-      y: 2.400
+      y: 2.000
       t_x: 1.00000
       t_y: 0.00000
     }
-    spread: 0.700
+    spread: 0.500
   }
   properties {
     key: EMITTER_KEY_PARTICLE_SPEED

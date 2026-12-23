@@ -164,7 +164,7 @@ FILES = {
     # A landing: everything at once, wide and flat.
     'land.particlefx': lambda: emitter('cloud', 'puff', 'ONCE', .08, 24, 220, 190, (.9, .25), (60, 45), (78, 26), spin=60, modifiers=push('DRAG', 1.5), **CLOUD)
     + emitter('crumbs', 'clod', 'ONCE', .06, 18, 260, 170, (.5, .15), (300, 110), (10, 5), spin=400, modifiers=FALL, **CRUMB),
-    'confetti.particlefx': lambda: ''.join(emitter(name, 'paper', 'ONCE', .5, 40, 70, 360, (2.4, .7), (420, 170), (15, 4), spin=520, colour=colour, cone=40,
+    'confetti.particlefx': lambda: ''.join(emitter(name, 'paper', 'ONCE', .5, 40, 70, 360, (2, .5), (420, 170), (15, 4), spin=520, colour=colour, cone=40,
                                                    modifiers=push('ACCELERATION', 330, True)+push('DRAG', .9), **CRUMB)
                                            for name, colour in (('gold', (1, .80, .22)), ('red', (.95, .30, .27)), ('blue', (.30, .62, .98)), ('white', (1, 1, 1)))),
     'finish.sprite': lambda: 'default_animation: "finish"\nmaterial: "/main/decorations/behind.material"\ntextures {\n  sampler: "texture_sampler"\n  texture: "/main/effects/effects.atlas"\n}\n',
