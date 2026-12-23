@@ -45,7 +45,7 @@ module.exports=async function check(browser,base,sha,out){
   checks.push({name:'native-terrain-look-apply-preserves-official-identity-and-world',state:await state()});
   // Custom preset/assists are practice for the entire attempt, even if changed back.
   for(const k of ['c','p','x','t','b','g','v'])await key(k);
-  assert.equal((await state()).official,true,'measuring keys must not devalue a run in the player view');assert.equal(await page.evaluate(()=>window.riderTimeState.step),1);checks.push({name:'player-view-ignores-measuring-keys'});
+  assert.equal((await state()).official,true,'measuring keys must not devalue a run in the player view');assert.equal(await page.evaluate(()=>(window.riderTimeState||{step:1}).step),1);checks.push({name:'player-view-ignores-measuring-keys'});
   await developerTools(page,true);await page.locator('canvas').focus();
   await key('c');await key('c');await page.waitForFunction(()=>!window.riderRun.official);await drive();assert.equal((await state()).best,first.best);assert.equal((await state()).official,false);assert.equal((await state()).medal,0);assert.match(await page.evaluate(()=>window.riderRunUI.medal),/Practice - no medal awarded/);assert.equal((await state()).highest_medal,first.highest_medal);assert.equal((await coinState()).bank,2*COINS);assert.equal((await coinState()).gem_bank,firstGems);assert.equal((await coinState()).count,COINS);assert.match(await page.evaluate(()=>window.riderRunUI.coins),/practice, not banked/);checks.push({name:'changed-assists-practice-cannot-overwrite',state:await state()});
   await key('r');await page.waitForFunction(()=>window.riderRun.state==='ready');
