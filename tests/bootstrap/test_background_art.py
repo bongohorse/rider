@@ -46,7 +46,7 @@ class BackgroundArt(unittest.TestCase):
             return ' '.join(art.check(out))
 
     def test_seam_with_updated_hash_is_rejected(self):
-        self.assertIn('repeat seam', self.mutate(lambda image: image.putpixel((1023,300),(255,0,0,255))))
+        self.assertIn('repeat seam', self.mutate(lambda image: image.putpixel((2047,300),(255,0,0,255))))
 
     def test_opaque_overlay_top_with_updated_hash_is_rejected(self):
         self.assertIn('overlay alpha', self.mutate(lambda image: image.putpixel((400,0),(255,0,0,255))))

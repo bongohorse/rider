@@ -2,7 +2,7 @@
 -- Hand-written next to the generated assets.lua, so the art generator and its manifest stay unchanged.
 -- tests/bootstrap/test_decoration_library.py checks that every preset and fence has a tag.
 return {
-    WORLDS={{id='meadow',name='Meadow'}},
+    WORLDS={{id='meadow',name='Meadow'},{id='quarry',name='Quarry'},{id='volcano',name='Volcano'},{id='city',name='City'}},
     CATEGORIES={{id='trees',name='Trees',icon='tree'},{id='plants',name='Plants',icon='flower'},{id='rocks',name='Rocks',icon='rock'},
         {id='props',name='Props',icon='sign'},{id='fences',name='Fences',icon='fence'}},
     TAGS={
@@ -18,7 +18,19 @@ return {
         ['rock-large']={world='meadow',category='rocks'},
         ['rock-small']={world='meadow',category='rocks'},
         ['sign']={world='meadow',category='props'},
-        ['cone']={world='meadow',category='props'},
+        ['arrow']={world='meadow',category='props'},
+        ['hay']={world='meadow',category='props'},
+        ['cactus']={world='quarry',category='plants'},
+        ['dry-bush']={world='quarry',category='plants'},
+        ['rock-red']={world='quarry',category='rocks'},
+        ['tree-dead']={world='volcano',category='trees'},
+        ['rock-lava']={world='volcano',category='rocks'},
+        ['spire-lava']={world='volcano',category='rocks'},
+        ['tree-city']={world='city',category='trees'},
+        ['lamp']={world='city',category='props'},
+        ['barrier']={world='city',category='props'},
+        ['cone']={world='city',category='props'},
+        ['tyres']={world='city',category='props'},
         ['fence-wood']={world='meadow',category='fences'},
     },
 }
