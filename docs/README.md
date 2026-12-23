@@ -6,16 +6,16 @@ Index of every active document. Live project state is on GitHub, not in these fi
 
 ## Current state
 
-Progress, GOs, owners, blockers and open drive tests change with every merge, so they live only on GitHub ([AGENTS.md](../AGENTS.md#project-state)); these links always show the current state.
+What is open, in progress or waiting for a drive test changes with every merge, so it lives only on GitHub ([AGENTS.md](../AGENTS.md#project-state)); these links always show the current state.
 
 | Question | Where |
 | --- | --- |
-| What may be worked on (GO recorded, dependencies done) | [`status: ready`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+ready%22) |
+| What Claudio wants next | [`status: ready`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+ready%22) |
 | What is in progress | [`status: in progress`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+in+progress%22) · [open PRs](https://github.com/bongohorse/rider/pulls) |
 | What Claudio has to drive or test | [`status: needs drive test`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+needs+drive+test%22) |
-| What waits for a GO | [`status: needs go`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+needs+go%22) |
+| What needs an answer from Claudio | [`status: needs go`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+needs+go%22) |
 | What is blocked and why | [`status: blocked`](https://github.com/bongohorse/rider/issues?q=is%3Aissue+is%3Aopen+label%3A%22status%3A+blocked%22) |
-| Order of work | [milestones (waves)](https://github.com/bongohorse/rider/milestones?direction=asc&sort=title) and each epic's sub-issue panel; reasons in [PLAN.md](PLAN.md#work-order) |
+| Direction | [PLAN.md](PLAN.md#direction) |
 | What is deployed | [HTML5 preview](https://bongohorse.github.io/rider/) · [build.json](https://bongohorse.github.io/rider/build.json) |
 
 ## By task
@@ -24,7 +24,7 @@ Progress, GOs, owners, blockers and open drive tests change with every merge, so
 | --- | --- |
 | What is next, what is open | [Current state](#current-state) (GitHub) |
 | Open maintainer drive tests | [`status: needs drive test` issues](#current-state); sessions of 2026-11-02 in [ACCEPTANCE.md](ACCEPTANCE.md) |
-| Decisions, work order, roadmap, stop points | [PLAN.md](PLAN.md) |
+| Goal, direction, decisions | [PLAN.md](PLAN.md) |
 | Writing, labelling, ordering or closing issues | [issue guide](ISSUES.md), [templates](../.github/ISSUE_TEMPLATE/); migrated issue-planning references in [ideas](ideas/README.md), with compatibility pointers under [issue-archive/](issue-archive/) |
 | Engineering skills: tracker, triage and domain exploration | [Issue tracker](agents/issue-tracker.md) · [triage roles](agents/triage-labels.md) · [domain docs](agents/domain.md) |
 | Gameplay intent, open design choices | [GAME_DESIGN.md](GAME_DESIGN.md), [vehicle contract](contracts/vehicle.md) |
@@ -54,13 +54,13 @@ Progress, GOs, owners, blockers and open drive tests change with every merge, so
 
 | Document | Purpose | Sections |
 | --- | --- | --- |
-| [AGENTS.md](../AGENTS.md) | Rules for every AI agent; [CLAUDE.md](../CLAUDE.md) and [GEMINI.md](../GEMINI.md) only import it | Start · Project state · Workflow · Technical boundaries · Verification · Agent skills |
+| [AGENTS.md](../AGENTS.md) | Rules for every AI agent; [CLAUDE.md](../CLAUDE.md) and [GEMINI.md](../GEMINI.md) only import it | Project state · Work · Never · Technical boundaries · Agent skills |
 | [agents/issue-tracker.md](agents/issue-tracker.md) | GitHub tracker operations for engineering skills; issue-guide authority and PR purpose | — |
 | [agents/triage-labels.md](agents/triage-labels.md) | Skill triage roles mapped to Rider's existing labels and workflow | — |
 | [agents/domain.md](agents/domain.md) | Single-context domain documentation consumer rules; create files only when needed | — |
 | [ACCEPTANCE.md](ACCEPTANCE.md) | Record of the 2026-11-02 drive-test sessions (#404); open items are issues | How to run a session · Results 2026-11-02 · Session 1: desktop editor · Session 2: desktop driving and stations · Session 3: phone · Session 4: vehicle feel (deferred) · Recording results |
-| [PLAN.md](PLAN.md) | Goal, decisions D1–D13, work order, roadmap | Goal · Decisions · Work order · Roadmap · Stop points · Later phases |
-| [ISSUES.md](ISSUES.md) | Issue kinds, sub-issues, required sections, length, labels, waves, GO/owner/status | Kinds and hierarchy · Required sections · Length · Labels · Milestones and order · GO, owner and status · Titles · Updating and closing · Checklist |
+| [PLAN.md](PLAN.md) | Goal, direction and decisions D1–D13 | Goal · Direction · Decisions · Later |
+| [ISSUES.md](ISSUES.md) | How to write, label and close issues | Writing · Labels · Life of an issue |
 | [issue-archive/](issue-archive/) | Legacy link compatibility; eight long briefs now live under [ideas](ideas/README.md), while #120/#198 are separately consolidated in PRs [#488](https://github.com/bongohorse/rider/pull/488) / [#489](https://github.com/bongohorse/rider/pull/489) | Historical only; use the live issue for status and scope |
 | [GAME_DESIGN.md](GAME_DESIGN.md) | Design brief | Core loop and duration · Controls and feel trials · Crash, recovery and checkpoints · Identity and fun acceptance |
 | [feel/buggy-baseline.md](feel/buggy-baseline.md) | Historical vs missing feel evidence, preset A–F, two reproducible protocols (#339) | System and preset inventory · Evidence and gaps · Two reproducible protocols · Candidate hypotheses and stop points · Verification and limitations |

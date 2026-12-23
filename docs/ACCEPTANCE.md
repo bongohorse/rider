@@ -69,4 +69,4 @@ Vehicle feel and tuning are deferred until after the current mobile/FPS/CI prior
 
 ## Recording results
 
-Claudio answers in a comment on the drive-test issue (for these sessions: [#404](https://github.com/bongohorse/rider/issues/404)). An agent quotes the answer with its date on the issue and closes it for OK or obsolete; every FAIL becomes a new bug issue linked from there. A FAIL is a new bug report, not a reason to reopen merged work silently.
+Claudio answers in a comment on the drive-test issue (for these sessions: [#404](https://github.com/bongohorse/rider/issues/404)). An agent quotes the answer with its date on the issue and closes it for OK or obsolete; every FAIL becomes a new bug issue linked from there. This applies to these 2026-11-02 sessions; newer drive tests follow the [issue guide](ISSUES.md#life-of-an-issue). A FAIL is a new bug report, not a reason to reopen merged work silently.

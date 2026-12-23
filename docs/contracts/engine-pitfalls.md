@@ -6,7 +6,7 @@
 2. It can recur elsewhere (other vehicles, objects, stations, platforms).
 3. It is not obvious from the code or the official docs.
 
-Prefer a regression test, then a comment at the code spot, then an entry here. If a test already enforces it, keep only one line with the test name. Entry format: **what happens · why · how to avoid** · PR/test link; at most three lines. No logs, narratives or routine bugs (typos, a first red test, flaky CI). Review at every milestone end and remove obsolete or redundant entries.
+Prefer a regression test, then a comment at the code spot, then an entry here. If a test already enforces it, keep only one line with the test name. Entry format: **what happens · why · how to avoid** · PR/test link; at most three lines. No logs, narratives or routine bugs (typos, a first red test, flaky CI). When you add an entry, remove obsolete or redundant ones.
 
 Short list for pinned Defold 1.14.0 / Box2D 3.1.0. Recheck on engine updates; historical evidence is not a promise about other versions.
 
