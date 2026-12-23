@@ -46,8 +46,8 @@ for _,id in ipairs({'first-run','rolling-hills','ridge-run'}) do
     e.fuel=e.fuel or old.fuel;e.medal_times=e.medal_times or old.medal_times
     assert(doc_lib.set_material(e,{version=1,preset=world.preset}))
     local layers=backgrounds.defaults(world.preset)
-    -- The quarry and volcano foregrounds are tall enough to hide the road ahead.
-    layers.layers[6].visible=world.preset=='meadow'
+    -- Every foreground is tall enough to hide the road and pickups ahead on a downhill.
+    layers.layers[6].visible=false
     assert(doc_lib.set_backgrounds(e,layers))
     local pieces={}
     for _,o in ipairs(e.objects) do if doc_lib.terrain(o) then pieces[#pieces+1]={id=o.id,parts=doc_lib.parts(o)} end end
