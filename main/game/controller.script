@@ -601,6 +601,7 @@ function update(self, dt)
     if self.vehicle and self.vehicle.ready then
         audio.update(self)
         sfx.update(self)
+        require("main.game.effects").update(self,dt)
         rider.animate(self.vehicle,dt)
         rider.paint(self.vehicle,self.head_contact)
         juice.update(self)
@@ -861,7 +862,7 @@ function final(self)
     -- Body/chain lifetime belongs to Defold's world. Drop session references;
     -- do not destroy a chain again while its world is being unloaded.
     self.terrain, self.chain, self.segments, self.probe, self.vehicle = nil, nil, nil, nil, nil
-    self.seesaw = nil;self.mechanisms=nil;self.decorations=nil
+    self.seesaw = nil;self.mechanisms=nil;self.decorations=nil;self.effects=nil;self.finish_gate=nil
 end
 function on_message(self,id,data,sender)
     if id==hash("configure_station") and not self.ready and data.edit then
