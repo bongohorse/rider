@@ -69,10 +69,11 @@ function M.select(d,index)
     return true
 end
 function M.query()
-    local id=sys.get_config_string("rider.station","straight")
+    local first=require("main.game.course_catalog").ids[1]
+    local id=sys.get_config_string("rider.station",first)
     local speed=sys.get_config_string("rider.start_speed","")
     if html5 then
-        id=html5.run("new URLSearchParams(location.search).get('station') || 'straight'")
+        id=html5.run("new URLSearchParams(location.search).get('station') || ''");if id=="" then id=first end
         speed=html5.run("new URLSearchParams(location.search).get('speed') || ''")
     end
     local section=html5 and html5.run("new URLSearchParams(location.search).get('section') || ''") or sys.get_config_string("rider.section","")

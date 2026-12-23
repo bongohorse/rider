@@ -250,6 +250,13 @@ local function setup(self)
     emit(self, "ready", {chain_segments = #self.segments, tiles = 48, floor_y = 80})
     if self.scenario then self.scenario.setup(self) end
 end
+-- The level's own backgrounds, for the first world (init) and every later one (configure_station).
+local function show_backgrounds(self)
+    if self.background_probe then return end
+    local resolved,warning=require('main.backgrounds.source').resolve(self.station and self.station.backgrounds)
+    backgrounds.set(self.backgrounds,resolved);self.background_warning=warning
+    if warning then self.station_note=(self.station_note and self.station_note~='' and self.station_note..'; ' or '')..warning end
+end
 function init(self)
     self.backgrounds=backgrounds.new(sys.get_config_number("physics.scale",0.01))
     self.station,self.station_note=stations.initial()
@@ -262,6 +269,7 @@ function init(self)
         self.background_probe=require "main.gym.background_probe546"
         self.background_probe.init(self)
     end
+    show_backgrounds(self)
     self.background_report=html5 and sys.get_engine_info().is_debug and (self.testcase=="bg548" or self.testcase=="bg549")
     -- #356/#372: debug-only observer; the runtime experiment uses the same read-only fixed-step probe.
     -- #417 (fps417): the same read-only observer measures fixed ticks while the player cap is switched by taps.
@@ -854,11 +862,7 @@ function on_message(self,id,data,sender)
         self.session_generation=data.generation or 1
     elseif id==hash("configure_station") and not self.ready then
         self.station,self.station_note=stations.load(data.id,data.speed,nil,data.snapshot)
-        if not self.background_probe then
-            local resolved,warning=require('main.backgrounds.source').resolve(self.station and self.station.backgrounds)
-            backgrounds.set(self.backgrounds,resolved);self.background_warning=warning
-            if warning then self.station_note=(self.station_note and self.station_note~='' and self.station_note..'; ' or '')..warning end
-        end
+        show_backgrounds(self)
         if not self.station and data.note then self.station_note=data.note end
         self.preset=feel.preset(data.preset or self.preset or "a") -- no loader preset yet: keep the URL preset
         if data.preset then self.preset_refused=data.preset_refused end -- a refused file stays visible across reloads (#199)

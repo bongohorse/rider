@@ -8,6 +8,17 @@ const UI = window.riderUI;
 const queue = [];
 let root, menuOpen = false, key = '';
 const touch = () => !!window.riderMobile?.enabled;
+// Player view: on a shipped course only what a player needs is shown. Gym stations, own levels and ?dev=1 keep every
+// tool; the More menu switches (the choice stays in the URL, so a reload keeps it).
+let dev = new URLSearchParams(location.search).has('dev');
+const player = () => !dev && !document.body.classList.contains('rider-editing') && (window.riderLevels?.courses || []).some(c => c.id === window.riderLevels.station);
+function setDev(on) {
+  dev = on;
+  const u = new URL(location.href); if (on) u.searchParams.set('dev', '1'); else u.searchParams.delete('dev');
+  history.replaceState(null, '', u.href);
+  if (!on) { if (window.riderTuning) queue.push('tuning'); if (window.riderLook3D) lookQueue.push('look_close'); if (camState()?.open) queue.push('cam:close'); if (window.riderFreeCam?.on) window.riderFreeCam.set(false); }
+  key = '';
+}
 const canvasFocus = () => document.querySelector('canvas')?.focus();
 function mount() {
   UI.install();
@@ -115,6 +126,7 @@ function mount() {
 #rider-playbar .pb-tunepanel .tr i{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent);border:2px solid var(--ink);box-sizing:border-box;pointer-events:none}
 body.rider-playbar-desktop #rider-freecam-button{display:none!important}
 body.rider-editing #rider-playbar{display:none}
+body.rider-player :is(#rider-playbar .pb-debug,#rider-playbar .pb-left,#rider-freecam-button,#rider-mobile .readout){display:none!important}
 body.rider-portrait #rider-playbar{visibility:hidden}
 body.rider-playbar:not(.rider-editing) #page-tools{display:none}
 body.rider-playbar #rider-level-actions>button:first-child{display:none}
@@ -259,6 +271,7 @@ function lookPanel() {
 }
 function run(act) {
   const m = window.riderMobile;
+  if (act === 'dev') { setDev(!dev); canvasFocus(); return; }
   if (act === 'retry' || act === 'pause') { m?.request(act); canvasFocus(); return; }
   // Touch tuning toggles the adapter's details at once, as its toolbar did (desktop goes through ui.gui_script).
   if (act === 'tuning' && touch()) { m.toggleDetails(); key = ''; return; }
@@ -278,6 +291,8 @@ function run(act) {
 }
 function render() {
   if (!root) mount();
+  const play = player();
+  if (document.body.classList.contains('rider-player') !== play) { document.body.classList.toggle('rider-player', play); stripKey = ''; }
   strip(); debugGroup(); card(); camPanel(); lookPanel(); tunePanel();
   const run = window.riderRun || {}, paused = !!window.riderTimeState?.paused || run.state === 'paused';
   const terminal = run.state === 'finished' || run.state === 'failed';
@@ -287,16 +302,16 @@ function render() {
   const row = root.querySelector('.pb-row');
   const cs = camState(), camOpen = !!cs?.open;
   const look3d = !!window.riderLook3D;
-  const k = JSON.stringify([paused, terminal && run.state, menuOpen, quality, touch(), tuning, row.style.right, menuOpen && innerWidth, menuOpen && innerHeight, !!cs && !cs.forced, camOpen, look3d]);
+  const k = JSON.stringify([play, paused, terminal && run.state, menuOpen, quality, touch(), tuning, row.style.right, menuOpen && innerWidth, menuOpen && innerHeight, !!cs && !cs.forced, camOpen, look3d]);
   if (k === key) return; key = k;
   const btn = (act, icon, title, extra = {}) => UI.button(Object.assign({icon, title, d: {act}}, extra));
   root.querySelector('.pb-row').innerHTML =
     btn('retry', 'retry', 'Retry')
     + UI.button({icon: paused ? 'play' : 'pause', title: terminal ? (run.state === 'finished' ? 'Finished' : 'Attempt ended') : paused ? 'Resume' : 'Pause', disabled: terminal, d: {act: 'pause'}}).replace('class="b', 'class="b ' + (paused ? 'resume' : 'pause'))
-    + btn('tuning', 'speed', tuning ? 'Close tuning' : 'Tuning', {on: tuning})
+    + (play ? '' : btn('tuning', 'speed', tuning ? 'Close tuning' : 'Tuning', {on: tuning})
     + (camState() && !camState().forced ? btn('camera', 'camera', camOpen ? 'Close camera' : 'Camera', {on: camOpen}) : '')
     + btn('3d', 'cube', look3d ? 'Close 3D look' : '3D look', {on: look3d})
-    + btn('edit', 'pencil', 'Edit level')
+    + btn('edit', 'pencil', 'Edit level'))
     + btn('levels', 'flag', 'Levels')
     + btn('more', 'menu', 'More', {on: menuOpen}).replace('<button', `<button aria-expanded="${menuOpen}" aria-haspopup="true"`);
   const menu = root.querySelector('.pb-menu');
@@ -315,7 +330,8 @@ function render() {
   const tools = document.getElementById('rider-mobile-more');
   if (tools && tools.parentNode !== menu) tools.classList.add('touch-tools');
   // Touch: the adapter's tools already hold Import, Quality and Fullscreen, so only Help is added.
-  menu.innerHTML = btn('help', 'help', 'Help [H]', {label: 'Help'}) + (tools ? '' : btn('import', 'upload', 'Import level', {label: 'Import level'})
+  menu.innerHTML = btn('help', 'help', 'Help [H]', {label: 'Help'}) + (play ? btn('edit', 'pencil', 'Edit level', {label: 'Edit level'}) : '')
+    + btn('dev', 'magic', play ? 'Show developer tools' : 'Back to the player view', {label: play ? 'Developer tools' : 'Player view'}) + (tools ? '' : btn('import', 'upload', 'Import level', {label: 'Import level'})
     + btn('quality', 'sparkle', quality, {label: quality}) + btn('fullscreen', 'fit', 'Fullscreen', {label: 'Fullscreen'}));
   if (tools) {
     menu.append(tools); tools.hidden = !menuOpen;
@@ -354,7 +370,9 @@ function strip() {
       if (fuel.low || fuel.empty) parts.push(fuel.text);
       if (fuel.collected) parts.push('Refills ' + fuel.collected + (gain ? ' (+' + Number(gain).toFixed(1) + '%)' : ''));
     }
-    set('.pb-best', parts.filter(Boolean).join(' · '));
+    // Player view: the course, the best time and fuel warnings; banks, medals and save notes stay in the tools view.
+    const simple = run ? [state, run.best > 0 ? 'Best ' + run.best.toFixed(2) + ' s' : '', hasFuel && (fuel.low || fuel.empty) ? fuel.text : ''] : [];
+    set('.pb-best', (document.body.classList.contains('rider-player') ? simple : parts).filter(Boolean).join(' · '));
     const c = s.querySelector('.pb-coins'), g = s.querySelector('.pb-gems'), f = s.querySelector('.pb-fuel');
     c.hidden = !hasCoins; g.hidden = !(hasCoins && coins.gem_total);
     if (hasCoins) { set('.pb-coins b', coins.count + '/' + coins.total); set('.pb-flash', coins.flash ? '+' + coins.flash : ''); }
