@@ -121,17 +121,18 @@
   const style=document.createElement('style');
   style.textContent=`
     #rider-mobile{position:fixed;inset:0;z-index:1000;pointer-events:none;font:14px system-ui;color:#ecfff8}
-    #rider-mobile button,#rider-mobile select{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-height:44px;border:1px solid #78cdb9;border-radius:9px;background:#142e38ed;color:#ecfff8;font:inherit;padding:6px 10px}
-    #rider-mobile .toolbar button{min-height:44px;min-width:44px;font-size:12px;padding:6px 8px}
+    #rider-mobile button,#rider-mobile select{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;min-height:44px;border:2px solid #0d0f13;border-radius:12px;background:#393e4aed linear-gradient(#ffffff1c,#ffffff00 55%);color:#f6f3ee;font:800 14px "Baloo 2",system-ui,sans-serif;padding:6px 10px}
+    #rider-mobile .toolbar button{min-height:44px;min-width:44px;font-size:13px;padding:6px 8px}
     #rider-mobile .toolbar-more{position:absolute;top:calc(100% + 6px);right:0;width:min(340px,calc(100vw - 16px));box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:8px;border:1px solid #78cdb9;border-radius:10px;background:#10252bf5;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;z-index:2}
     #rider-mobile .toolbar-more[hidden]{display:none}
     #rider-mobile .toolbar-more button{width:100%;min-width:0}
-    #rider-mobile button.held{background:#277b67}
+    #rider-mobile button.held{background:#ffd23f;color:#0d0f13}
     #rider-mobile .toolbar{position:absolute;top:max(6px,env(safe-area-inset-top));left:240px;right:max(8px,env(safe-area-inset-right));display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;align-items:center}
     #rider-mobile .zones{position:absolute;bottom:max(8px,env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));display:flex;justify-content:space-between;gap:24px}
     #rider-mobile .pair{display:flex;gap:8px}
-    #rider-mobile .zones button{width:clamp(62px,12vw,130px);height:clamp(64px,18vh,100px);font-weight:bold;background:#142e38ce}
-    #rider-mobile .zones button.held{background:#277b67}
+    #rider-mobile .zones button{width:clamp(62px,12vw,130px);height:clamp(64px,18vh,100px);box-sizing:border-box;border-radius:20px;font-size:16px;line-height:1.1;background-color:#22252cb8;box-shadow:0 4px 0 #0d0f13b0}
+    #rider-mobile .zones [data-command=throttle]{color:#4fe08a}#rider-mobile .zones [data-command=brake]{color:#ff8a78}
+    #rider-mobile .zones button.held{background:#ffd23fe0;color:#0d0f13;box-shadow:none}
     #rider-mobile .readout{position:absolute;right:10px;top:60px;max-width:calc(100% - 230px);background:#10252bdb;padding:5px;pointer-events:none;font-size:12px}
     #rider-mobile .course-progress{display:flex;align-items:center;gap:8px;min-width:0;width:250px;max-width:100%;margin-top:6px;font-size:12px}
     #rider-mobile .progress-track{height:4px;min-width:24px;flex:1;position:relative;background:#486963}

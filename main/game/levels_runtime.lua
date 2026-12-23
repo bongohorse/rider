@@ -54,13 +54,19 @@ function M.poll(t,self,dt)
    local preview=M.preview(d.chains)
    local i=catalog.index(id);local prev=i>1 and catalog.ids[i-1] or nil
    -- number and requires follow the catalogue, not the list position, so a left-out course cannot shift them (#480).
-   courses[#courses+1]={id=id,number=i,requires=prev and (t.levels[prev] and t.levels[prev].name or prev) or false,name=d.name,unlocked=unlocked(t,id) and not t.progress.checking,completed=t.progress.completed[id]==true,best=r.best or 0,medal=r.medal,gems=gems,total_gems=total,record_status=r.status,preview=preview}
+   courses[#courses+1]={id=id,number=i,requires=prev and (t.levels[prev] and t.levels[prev].name or prev) or false,name=d.name,unlocked=unlocked(t,id) and not t.progress.checking,completed=t.progress.completed[id]==true,best=r.best or 0,medal=r.medal,gems=gems,total_gems=total,record_status=r.status,preview=preview,world=d.backgrounds and d.backgrounds.preset or ''}
   end
  end
  local next=catalog.next(self.station)
  if next and not t.levels[next] then next=nil end
  M.view={open=self.levels_open or false,courses=courses,status=t.progress.status,station=self.station,loading=self.loading,
   next_id=next or '',next_enabled=not self.loading and self.level_finished==true and next~=nil and catalog.unlocked(t.progress.completed,next) and not t.progress.checking or false}
+ -- The pictures for the level cards, once and only when somebody opens the menu (#742).
+ if html5 and self.levels_open and not t.worlds then
+  t.worlds=true;local pictures={}
+  for _,p in ipairs(require('main.editor.editor_background').presets()) do pictures[p.id]=p.thumb end
+  html5.run('window.riderWorlds='..json.encode(pictures));t.published=nil
+ end
  local encoded=json.encode(M.view)
  if html5 and encoded~=t.published then t.published=encoded;html5.run('window.riderLevels='..encoded..';window.riderLevelMenu?.render(window.riderLevels)') end
 end

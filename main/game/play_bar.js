@@ -134,7 +134,7 @@ function mount() {
 #rider-playbar .pb-tunepanel .tr{position:relative;height:22px;cursor:pointer;touch-action:none}
 #rider-playbar .pb-tunepanel .tr::before{content:'';position:absolute;left:0;right:0;top:8px;height:6px;border-radius:3px;background:var(--field);border:2px solid var(--ink);box-sizing:border-box}
 #rider-playbar .pb-tunepanel .tr i{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent);border:2px solid var(--ink);box-sizing:border-box;pointer-events:none}
-#rider-playbar .pb-outcome{position:fixed;z-index:1100;left:50%;top:54%;width:min(430px,calc(100vw - 24px));box-sizing:border-box;padding:48px 22px 20px;
+#rider-playbar .pb-outcome{position:fixed;z-index:1100;left:50%;top:54%;width:min(500px,calc(100vw - 24px));box-sizing:border-box;padding:48px 18px 20px;
  transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px;text-align:center;color:var(--text);background:linear-gradient(#343844,#1d2028);border:var(--ol) solid var(--ink);border-radius:26px;box-shadow:0 7px 0 var(--ink),0 22px 50px #0009;animation:pb-pop .32s cubic-bezier(.2,1.5,.5,1)}
 #rider-playbar .pb-outcome[hidden]{display:none}
 @keyframes pb-pop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}
@@ -455,7 +455,8 @@ function resultCard() {
   const id = done ? run.id + run.state : '';
   if (id !== resultRun) { resultRun = id; resultAt = performance.now(); }
   const shown = done && performance.now() - resultAt > 650;
-  document.body.classList.toggle('rider-result', shown);
+  // The card replaces the separate Next Level button, also in the moment before it opens.
+  document.body.classList.toggle('rider-result', !!done);
   const coins = window.riderCoins, next = !!window.riderLevels?.next_enabled, low = innerHeight < 520;
   const k = shown ? JSON.stringify([run, next, low, coins && [coins.count, coins.total, coins.gems, coins.gem_total, coins.save, coins.practice], window.riderProgress?.fraction]) : '';
   if (k === resultKey) return; resultKey = k;
