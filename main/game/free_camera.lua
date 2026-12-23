@@ -1,4 +1,4 @@
--- Free camera (#574; release too since #723): O or a button toggles it; WASD, arrows or a right-drag move, the wheel or Q and E zoom,
+-- Free camera (#574; release too since #723; off in the player view, #740): O or a button toggles it; WASD, arrows or a right-drag move, the wheel or Q and E zoom,
 -- Shift is faster. It replaces only the view each frame, never physics, source or the follow state. Release builds too (#723).
 local M={}
 local FREE_CAM=[==[(()=>{if(window.riderFreeCam)return;const k={},moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','ShiftLeft','ShiftRight'];
@@ -8,7 +8,7 @@ let step;const set=v=>{on=v;b.textContent=on?'Free cam ON [O]':'Free cam [O]';b.
 b.onclick=()=>{set(!on);document.querySelector('canvas')?.focus();};document.body.append(b);
 const cancel=e=>{e.stopImmediatePropagation();e.preventDefault();};
 const typing=e=>{const t=e.target;return !!(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable));};
-const skip=e=>window.riderEditing||typing(e)||e.ctrlKey||e.metaKey||e.altKey;
+const skip=e=>window.riderEditing||document.body.classList.contains('rider-player')||typing(e)||e.ctrlKey||e.metaKey||e.altKey;
 addEventListener('keydown',e=>{if(skip(e))return;if(e.code==='KeyO'){if(!e.repeat)set(!on);cancel(e);return;}if(on&&moves.includes(e.code)){k[e.code]=1;cancel(e);}},true);
 addEventListener('blur',()=>{for(const m of moves)k[m]=0;});
 addEventListener('keyup',e=>{if(on&&k[e.code]){k[e.code]=0;cancel(e);}},true);

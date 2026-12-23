@@ -105,13 +105,31 @@ assert(budget.preview(1,20165,0,0,{road_profile='authored-v1'}))
 material.select(nil)
 -- Obstacles are drawn as solid pieces while the mesh budget allows it; a level full of them keeps its outlines
 -- and still loads, as it did before solid pieces existed.
-local function platforms(n)
+local function source(n)
     local x=fresh();assert(D.set_material(x.editor,{version=1,preset='quarry'}))
     for i=1,n do x.editor.objects[#x.editor.objects+1]={id='o'..(i+1),type='prefab',kind='platform',at={i*4,5},params={width=2,height=.5}} end
     x.editor.next_id=n+2
-    return assert(D.compile(x))
+    return x
 end
+local function platforms(n) return assert(D.compile(source(n))) end
 local some,many=platforms(5),platforms(64)
 assert(#budget.solids(some)==5 and budget.measure(some).sections==6)
 assert(#many.hulls==64 and #budget.solids(many)==0 and budget.measure(many).sections==1 and budget.check(many),'64 platforms still load')
+-- Payload and object limits fall back in the same way: whatever loads with outlines still loads.
+local function long(n,count)
+    local x=course(n,true);x.hulls=x.hulls or {}
+    for i=1,count do x.hulls[#x.hulls+1]={vertices=some.hulls[1].vertices} end
+    return x
+end
+assert(#budget.solids(long(300,5))==5)
+for _,case in ipairs({{1119,1},{1110,6},{1100,20},{1060,60}}) do
+    assert(#budget.solids(long(case[1],case[2]))==0 and budget.check(long(case[1],case[2])),'long road with platforms refused: '..case[1])
+end
+local crowded=platforms(10);crowded.decorations={items={}};for i=1,910 do crowded.decorations.items[i]={} end
+assert(#budget.solids(crowded)==0 and budget.check(crowded),'platforms and many decorations refused')
+-- The editor's mesh preview falls back in the same way: 64 platforms keep the road's mesh.
+local editor_terrain=require 'main.editor.editor_terrain'
+local function planned(x) local plans,why=editor_terrain.plan(x.editor,nil,{},nil);return assert(plans,why) end
+local road=#planned(source(0));assert(#planned(source(5))==road+5)
+assert(#planned(source(64))==road,'mesh preview with 64 platforms')
 print('PASS #542 level material: round trip, schema 6, Undo copy, refusal, legacy unchanged, per-document admission')

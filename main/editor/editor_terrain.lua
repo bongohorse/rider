@@ -100,6 +100,7 @@ function M.plan(e,previews,selected,hover,old)
         end
     end
     -- Obstacles of a level with a material are drawn as solid pieces, as in Play.
+    local roads,road_preps=#plans,#preps
     if require("main.terrain_perspective.material").spec_for({editor=e}) then
         for _,o in ipairs(effective.objects) do
             local outline=doc.outline(o)
@@ -120,9 +121,17 @@ function M.plan(e,previews,selected,hover,old)
         end
     end
     -- Safe fallback for still-invalid drafts; configured engine capacity is not raised.
-    local vertices=0
-    for _,p in ipairs(plans) do vertices=vertices+(p.last-p.first)*18+(p.first==1 and 6 or 0)+(p.last==#p.prep.p and 6 or 0) end
-    if not require("main.game.terrain_budget").preview(#plans,vertices,0,0,e) then
+    local function fits()
+        local vertices=0
+        for _,p in ipairs(plans) do vertices=vertices+(p.last-p.first)*18+(p.first==1 and 6 or 0)+(p.last==#p.prep.p and 6 or 0) end
+        return require("main.game.terrain_budget").preview(#plans,vertices,0,0,e)
+    end
+    -- Too much with the solid pieces: the road keeps its mesh and the obstacles their outlines.
+    if #plans>roads and not fits() then
+        for i=#plans,roads+1,-1 do plans[i]=nil end
+        for i=#preps,road_preps+1,-1 do preps[i]=nil end
+    end
+    if not fits() then
         return nil,"Mesh preview exceeds component or Fit payload budget; shorten terrain. Line preview retained."
     end
     geometry.assign_layers(preps)

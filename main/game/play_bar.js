@@ -136,6 +136,7 @@ function mount() {
 body.rider-playbar-desktop #rider-freecam-button{display:none!important}
 body.rider-editing #rider-playbar{display:none}
 body.rider-player :is(#rider-playbar .pb-debug,#rider-playbar .pb-left,#rider-freecam-button,#rider-mobile .readout,#rider-mobile-more [data-tool]){display:none!important}
+body.rider-player #rider-levels .level-fps{display:none}
 body.rider-portrait #rider-playbar{visibility:hidden}
 body.rider-playbar:not(.rider-editing) #page-tools{display:none}
 body.rider-playbar #rider-level-actions>button:first-child{display:none}
@@ -280,7 +281,13 @@ function lookPanel() {
 }
 function run(act) {
   const m = window.riderMobile;
-  if (act === 'dev') { setDev(!dev); canvasFocus(); return; }
+  if (act === 'dev') {
+    setDev(!dev); canvasFocus();
+    // Slow motion, another preset or tuned values would stay on without a button to undo them: the course starts afresh.
+    const id = window.riderLevels?.station;
+    if (!dev && id && window.riderRun && !window.riderRun.official) window.riderLevelsRequest = {action: 'play', id};
+    return;
+  }
   if (act === 'retry' || act === 'pause') { m?.request(act); canvasFocus(); return; }
   // Touch tuning toggles the adapter's details at once, as its toolbar did (desktop goes through ui.gui_script).
   if (act === 'tuning' && touch()) { m.toggleDetails(); key = ''; return; }

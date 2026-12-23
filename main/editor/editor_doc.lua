@@ -37,6 +37,8 @@ M.MODES={free=true,smooth=true,symmetric=true,corner=true}
 -- Explicit document limits (R16): drafts may be incomplete, never unbounded.
 M.MAX_OBJECTS,M.MAX_POINTS,M.MAX_TOTAL_POINTS=256,2048,8192
 -- Upright vehicle box around the spawn (chassis 1.08 x 0.28 m, wheels r 0.22 at +-0.46/-0.30, head top 0.68).
+-- The player buggy's wheels (r 0.28) reach 0.66 m down. The box keeps the old depth so saved levels stay playable;
+-- "Start on surface" leaves room for both.
 M.VEHICLE={-0.68,0.68,-0.52,0.68}
 -- Start on surface: the spawn sits 0.9 m above the ground like the built-in stations.
 M.CLEARANCE=0.9
