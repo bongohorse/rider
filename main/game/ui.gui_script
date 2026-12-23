@@ -215,10 +215,11 @@ local function cancel_drag(self)
     end
 end
 local function hud_textures()
-    for _,name in ipairs({"speaker","copy"}) do
+    for _,name in ipairs({"dot","speaker","copy"}) do
         local pixels={}
         for y=0,15 do for x=0,15 do
-            local on=name=="speaker" and ((x>=2 and x<=5 and y>=5 and y<=10) or (x>=6 and x<=10 and math.abs(y-7.5)<=x-3) or (x>=13 and x<=14 and y>=4 and y<=11))
+            local on=name=="dot" and ((x-7.5)^2+(y-7.5)^2<42)
+                or name=="speaker" and ((x>=2 and x<=5 and y>=5 and y<=10) or (x>=6 and x<=10 and math.abs(y-7.5)<=x-3) or (x>=13 and x<=14 and y>=4 and y<=11))
                 or name=="copy" and (((x==3 or x==10) and y>=2 and y<=11) or ((y==2 or y==11) and x>=3 and x<=10) or (x==13 and y>=5 and y<=14) or (y==14 and x>=6 and x<=13))
             pixels[#pixels+1]=on and string.char(255,255,255,255) or string.char(0,0,0,0)
         end end
