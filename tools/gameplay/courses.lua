@@ -64,7 +64,8 @@ M.courses['rolling-hills']={
         {{272,-.6,-14},{284,-3,0},{298,.2,14},{308,1.4,0},{345,1.4,0}}
     },
     platforms={{107,.7,20,.5,name='High shelf'}},
-    coins={},fuel_cans={{88,-.4},{190,-.9}},gems={{122,2.1}},signs={}
+    coins={},fuel_cans={{88,-.4},{190,-.9}},gems={{122,2.1}},signs={},
+    scenes={{92.5,'arrow',{tilt=true}},{164,'arrow',{tilt=true}},{256,'arrow',{tilt=true}}}
 }
 -- Volcano: steep climbs that lift the nose, short islands and one long jump at the end.
 M.courses['ridge-run']={
@@ -83,7 +84,8 @@ M.courses['ridge-run']={
         {{317,.3,-14},{330,-2,0},{342,.8,26}},
         {{350.5,.6,-14},{362,-.6,0},{390,-.6,0}}
     },
-    coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={}
+    coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={},
+    scenes={{76,'arrow',{tilt=true}},{201,'arrow',{tilt=true}},{335,'arrow',{tilt=true}}}
 }
 -- City: every course object once, to drive and to copy from in the editor. `things` are {library tile, x, ground y,
 -- settings}; `links` name a plate and the gate it opens by their place in `things`.
@@ -106,7 +108,8 @@ M.courses['playground']={
         {'plate',288,-2,{mode='toggle'}},{'gate',314,-2,{speed=2,travel=3.5}},{'ball',324,-2,{radius=1.1}}
     },
     links={{18,19}},
-    coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={}
+    coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={},
+    scenes={{97,'arrow',{tilt=true}}}
 }
 local function coins(id,list) for _,p in ipairs(list) do table.insert(M.courses[id].coins,p) end end
 coins('first-run',arc(59,2.2,11,24,4,.17));coins('first-run',arc(113,1.9,11,16,3,.15))
