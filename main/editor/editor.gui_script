@@ -2167,8 +2167,11 @@ end
 local function object_slide(self,name)
     local ok,v=pcall(json.decode,name:match("^[%a_]+:(.*)$"))
     local o=ok and type(v)=="table" and type(v.key)=="string" and v.id==editor.selection and #editor.selected_ids()==1 and find(v.id)
-    if not o or self.drag or not mui.is(o) then return end
-    if name:sub(5,8)=="drop" then editor.set_preview(nil);mui.apply(self,o,v.key,v.value)
+    if self.drag then return end
+    -- Letting go ends the preview, also when the object is no longer selected.
+    if name:sub(5,8)=="drop" then editor.set_preview(nil) end
+    if not o or not mui.is(o) then return end
+    if name:sub(5,8)=="drop" then mui.apply(self,o,v.key,v.value)
     else local shown=mui.preview(o,v.key,v.value);if shown then editor.set_preview({[o.id]=shown}) end end
 end
 local function look_press(self,name)
@@ -3268,9 +3271,13 @@ function update(self,dt)
                 elseif self.field then
                     -- Same rule as a Defold press with a focused field: steppers step that field (or confirm and
                     -- then act), any other press only confirms the field.
+                    -- A slider of an object is already being moved: it goes on once the field is confirmed.
                     if name:match("^[di][en]c_") or name=="plus" or name=="minus" or name=="zoom_in" or name=="zoom_out" or name=="drop_to_track" or name:match("^auto_") then
                         if not step_focused(self,name) then confirm_name(self);if not self.field then on_button(self,name) end end
-                    else confirm_name(self,true) end
+                    else
+                        confirm_name(self,true)
+                        if not self.field and name:match("^obj_") then object_slide(self,name) end
+                    end
                 elseif name:match("^decor_asset_") then
                     -- #705: a Decor tile arms that preset (or fence) in the Decor tool, opening the tool if needed.
                     if editor.tool~="decoration" then set_tool(self,"decoration") end

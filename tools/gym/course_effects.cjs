@@ -18,10 +18,18 @@ module.exports=async function(h){
  await page.mouse.move(x(.2),y);await page.mouse.down();for(const k of [.4,.6,.8]){await page.mouse.move(x(k),y);await pointer.frames(page);}
  assert.equal((await find(fire.id)).size,fire.size,'a drag only previews');await page.screenshot({path:path.join(out,'effect-slider.png')});
  await page.mouse.up();await settle();const size=(await find(fire.id)).size;assert.ok(size>3&&size<5,'the slider stores '+size);assert.equal((await ed()).undo,undo+1);
- await control('color').fill('#2060ff');await settle();assert.equal((await find(fire.id)).color,'#2060ff');
+ // A press on the color opens the picker of the browser, which needs its field to stay; choosing one color is one step.
+ const color=await control('color').elementHandle();await color.click();await page.waitForTimeout(400);
+ assert.ok(await color.evaluate(e=>e.isConnected&&document.activeElement===e),'the color field stays while its picker is open');
+ await color.fill('#2060ff');await settle();assert.equal((await find(fire.id)).color,'#2060ff');assert.equal((await ed()).undo,undo+2);
+ // A press on the knob without moving it stores nothing; an angle moved once is one step.
+ const spread=async()=>{await control('spread').scrollIntoViewIfNeeded();const b=await control('spread').boundingBox(),v=await control('spread').evaluate(e=>(e.value-e.min)/(e.max-e.min));return {x:b.x+8+(b.width-16)*v,y:b.y+b.height/2,w:b.width};};
+ let k=await spread();await page.mouse.move(k.x,k.y);await page.mouse.down();await page.waitForTimeout(90);await page.mouse.up();await settle();assert.equal((await ed()).undo,undo+2,'nothing moved, nothing stored');
+ k=await spread();await page.mouse.move(k.x,k.y);await page.mouse.down();await page.mouse.move(k.x+k.w*.6,k.y,{steps:4});await pointer.frames(page);await page.mouse.up();await settle();
+ assert.ok((await find(fire.id)).spread>Math.PI,'a spread of more than half a turn');assert.equal((await ed()).undo,undo+3,'one release, one step');
  await control('shape').selectOption('star');await settle();assert.equal((await find(fire.id)).shape,'star');
- await page.locator('canvas').focus();for(let i=0;i<3;i++){await key('z',['Control']);await settle();}
- assert.deepEqual(await find(fire.id),fire,'three changes, three Undo steps');
+ await page.locator('canvas').focus();for(let i=0;i<4;i++){await key('z',['Control']);await settle();}
+ assert.deepEqual(await find(fire.id),fire,'four changes, four Undo steps');
  cases.push('effect_placed_and_changed_live');
 
  await key('e');await page.waitForFunction(()=>window.riderTelemetry?.sequence>2&&window.riderEffects===1,null,{timeout:20000}); // the fire at the start

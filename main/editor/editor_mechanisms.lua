@@ -27,6 +27,8 @@ function M.is(o) return type(o)=='table' and (M.kinds[o.type]~=nil or gadgets.is
 function M.gadget(o) return type(o)=='table' and gadgets.is(o.type) end
 function M.kind_name(o) return gadgets.KINDS[o.type].name end
 function M.any_gadget(e) for _,o in ipairs(e.objects or {}) do if M.gadget(o) then return true end end;return false end
+-- Kinds that came after editor version 19 was out: a level with one gets version 20, so that an older build keeps the file.
+function M.any_later(e) for _,o in ipairs(e.objects or {}) do if o.type=='chain' or o.type=='effect' then return true end end;return false end
 -- Loose bodies that can press a plate, next to the vehicle.
 function M.loose(o) return type(o)=='table' and (o.type=='crate' or gadgets.loose(o.type)) end
 -- Source fields of a mechanism object: O1 settings plus the editor metadata. Anything else is an unknown
@@ -167,6 +169,12 @@ function M.value(o,key)
     if o[key]~=nil then return o[key] end
     return DEFAULTS[key]
 end
+-- Whether a value from the page is the one the object has. Angles are stored in radians, so they come back a little off.
+function M.same(o,key,value)
+    local v=M.value(o,key)
+    if type(v)=='number' and type(value)=='number' then return math.abs(v-value)<1e-6 end
+    return v==value
+end
 local NAMES={hold='Hold',pulse='Button',toggle='Switch',any='Any plate',all='All plates'}
 function M.display(o,key)
     local v=M.value(o,key)
@@ -210,7 +218,8 @@ function M.set(e,id,key,value)
         -- A new size keeps the object standing where it stands: its lowest point stays. A seesaw's foot grows with
         -- its angles as well; everything else turns about its middle. A hanging weight keeps its hook.
         local before=(key~='angle' or o.type=='seesaw') and o.type~='pendulum' and gadgets.lift(o)
-        o[key]=fd.degrees and math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,math.rad(value))) or value
+        -- A slope ends just before 180 degrees; a spread or a turning speed goes further.
+        o[key]=fd.degrees and (fd.max>180 and math.rad(value) or math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,math.rad(value)))) or value
         if before then o.position[2]=o.position[2]+gadgets.lift(o)-before end
     elseif key=='angle' then o.angle=math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,value*math.pi/180))
     elseif key:sub(1,6)=='actor:' then

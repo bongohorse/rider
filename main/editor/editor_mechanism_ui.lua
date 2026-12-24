@@ -126,7 +126,7 @@ function M.confirm(self,closing)
 end
 -- Letting go of a slider, a color or a list: one Undo step.
 function M.apply(self,o,key,value)
-    if mech.gadget(o) and mech.value(o,key)==value then return end
+    if mech.gadget(o) and mech.same(o,key,value) then return end
     local lost=0;local ok,err=editor.commit(function(e) local done,why,n=mech.set(e,o.id,key,value);lost=n or 0;return done,why end,true)
     if ok then self.ui_error=nil;editor.message=lost>0 and mech.let_go(lost) or '' else editor.message=kept(err) end
 end

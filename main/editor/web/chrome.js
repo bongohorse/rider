@@ -231,7 +231,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   });
   // A drag always ends with a commit, also when it returns to its start value (no change event); Lua
   // stores nothing for an unchanged value, so it adds no Undo step.
-  root.addEventListener('pointerdown', e => { if (e.target.matches?.('.lib-range,.insp-range') && !e.target.disabled) sliding = e.target; }, true);
+  root.addEventListener('pointerdown', e => { if (e.target.matches?.('.lib-range,.insp-range:not(.insp-color)') && !e.target.disabled) sliding = e.target; }, true);
   const release = () => {
     const s = sliding; if (!s) return; sliding = null;
     if (s.matches('.insp-range')) { lookDrop(s); return; }
@@ -519,13 +519,17 @@ function lookSlide(input) {
 // The same for a setting of a course object: its slider, its color or its list.
 function objValue(input) { return JSON.stringify({id: input.dataset.id, key: input.dataset.key, value: input.type === 'range' ? Number(input.value) : input.value}); }
 function objSlide(input) {
-  const text = 'obj_drag:' + objValue(input), last = queue[queue.length - 1];
+  const text = 'obj_drag:' + objValue(input), last = queue[queue.length - 1]; input.dataset.moved = '1';
   if (last && last.startsWith('obj_drag:')) queue[queue.length - 1] = text; else queue.push(text);
   const field = input.parentNode.querySelector('.b.field'); if (field) field.textContent = input.value;
 }
 // The release stores the look (one Undo step); the keyboard returns to the canvas and the dock catches up.
 function lookDrop(input) {
-  if (input.matches('.obj')) { while (queue.length && queue[queue.length - 1].startsWith('obj_drag:')) queue.pop(); queue.push('obj_drop:' + objValue(input)); }
+  if (input.matches('.obj')) {
+    // Only what moved is stored: a press alone changes nothing, and the change event after a release comes too late.
+    if (input.dataset.moved || input.matches('select')) { while (queue.length && queue[queue.length - 1].startsWith('obj_drag:')) queue.pop(); queue.push('obj_drop:' + objValue(input)); }
+    delete input.dataset.moved;
+  }
   else queue.push('look_drop:' + JSON.stringify({key: input.dataset.key}));
   document.querySelector('canvas')?.focus();
   inspKey = ''; setTimeout(() => inspector(state));

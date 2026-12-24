@@ -40,6 +40,8 @@ function M.reach(o)
 end
 -- How long one burst shows.
 function M.length(o) return get(o,'life')+M.BURST end
+local function scale() return sys.get_config_number('physics.scale',.01) end
+local function place(o) local k=scale();return vmath.vector3(o.position[1]/k,o.position[2]/k,M.LAYER[get(o,'layer')]) end
 local function vector(c) return vmath.vector4(c[1],c[2],c[3],c[4]) end
 local function drop(e) if e.id then go.delete(e.id);e.id,e.url=nil,nil end end
 -- Draws one effect. e: what is kept of it between frames; o: its settings; key: changes with them; time: its age, or nil
@@ -48,13 +50,12 @@ local function show(e,o,key,time,view)
     if e.key~=key then e.key,e.values,e.reach,e.new,e.off=key,M.constants(o),M.reach(o),true,false end
     local x,y,r=o.position[1],o.position[2],e.reach
     if e.off or not time or x+r<view[1] or x-r>view[3] or y+r<view[2] or y-r>view[4] then drop(e);return end
-    local k=1/sys.get_config_number('physics.scale',.01);local at=vmath.vector3(x*k,y*k,M.LAYER[get(o,'layer')])
     if not e.id then
         -- A picture only: without room for one more mesh the course plays on without it.
-        local ok,id=pcall(factory.create,'#gadget_effect',at,nil,nil,vmath.vector3(k,k,1))
+        local k=1/scale();local ok,id=pcall(factory.create,'#gadget_effect',place(o),nil,nil,vmath.vector3(k,k,1))
         if not ok then e.off=true;print('COURSE_EFFECT_OFF '..tostring(id));return end
         e.id=id;e.url=msg.url(nil,id,'mesh');e.new=true
-    elseif e.new or e.x~=x or e.y~=y then go.set_position(at,e.id) end
+    elseif e.new or e.x~=x or e.y~=y then go.set_position(place(o),e.id) end
     if e.new then for name,value in pairs(e.values) do go.set(e.url,name,vector(value)) end end
     e.x,e.y,e.new=x,y,false
     e.beat=e.beat or vmath.vector4();local b=e.values.beat;e.beat.x,e.beat.y,e.beat.z,e.beat.w=time,b[2],b[3],b[4]
@@ -69,14 +70,17 @@ function M.update(self,view)
     local d=self.station and self.station.mechanisms
     if not (d and d.gadgets) then return end
     local s=self.course_effects
-    if not s or s.data~=d or s.resets~=self.reset_count then
+    if s and s.data==d and s.resets~=self.reset_count then
+        -- Retry: from the beginning, with the meshes that are there.
+        s.resets,s.clock=self.reset_count,0;for _,e in ipairs(s.list) do e.began,e.near,e.off=nil,nil,nil end
+    elseif not s or s.data~=d then
         M.final(self,true);s={data=d,resets=self.reset_count,clock=0,list={}};self.course_effects=s
         for _,o in ipairs(d.gadgets) do if o.kind=='effect' then s.list[#s.list+1]={o=o} end end
     end
     if #s.list==0 then return end
     tick(self,s)
     local v,x,y=self.vehicle,nil,nil
-    if v and v.ready then local p=go.get_position(v.ids.chassis);local k=sys.get_config_number('physics.scale',.01);x,y=p.x*k,p.y*k end
+    if v and v.ready then local p=go.get_position(v.ids.chassis);local k=scale();x,y=p.x*k,p.y*k end
     for _,e in ipairs(s.list) do
         local o,time=e.o
         if get(o,'plays')=='pass' then
@@ -92,12 +96,13 @@ function M.update(self,view)
         if s.shown~=n then s.shown=n;html5.run('window.riderEffects='..n) end
     end
 end
--- Edit: records of editor_view.lua. One that waits for the buggy plays again and again, so one sees what it does.
+-- Edit: records of editor_view.lua. One that waits for the buggy plays again and again, so one sees what it does; with
+-- less motion it is a still picture.
 function M.edit(self,records,view)
     local s=self.course_effects or {list={},clock=0,frame=0};self.course_effects=s;tick(self,s);s.frame=s.frame+1
     for id,r in pairs(records) do if r.type=='effect' then
         local e=s.list[id] or {};s.list[id]=e;e.seen=s.frame
-        local o=r.shown;local time=not r.hidden and (get(o,'plays')=='pass' and s.clock%(M.length(o)+M.WAIT) or steady(o,s.clock)) or nil
+        local o=r.shown;local time=not r.hidden and (get(o,'plays')~='pass' and steady(o,s.clock) or motion.calm() and .4*get(o,'life') or s.clock%(M.length(o)+M.WAIT)) or nil
         show(e,o,r.key,time,view)
     end end
     for id,e in pairs(s.list) do if e.seen~=s.frame then drop(e);s.list[id]=nil end end

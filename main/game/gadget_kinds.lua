@@ -323,7 +323,7 @@ function M.validate(list,ids,bounds)
             local ok,err,future=M.check(o.kind,f,v);if not ok then return nil,err..' ('..o.id..')',future end
         end end
         bodies=bodies+M.count(o);if bodies>M.MAX_BODIES then return nil,'Course objects need more than '..M.MAX_BODIES..' moving parts (a bridge counts its planks)' end
-        if bounds then local b=M.extents(o);if b[1]<=bounds[1] or b[2]>=bounds[2] or b[3]<=bounds[3] or b[4]>=bounds[4] then return nil,M.KINDS[o.kind].name..' '..o.id..' exceeds the safety bounds' end end
+        if bounds and o.kind~='effect' then local b=M.extents(o);if b[1]<=bounds[1] or b[2]>=bounds[2] or b[3]<=bounds[3] or b[4]>=bounds[4] then return nil,M.KINDS[o.kind].name..' '..o.id..' exceeds the safety bounds' end end
     end
     return true
 end
