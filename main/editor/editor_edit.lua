@@ -58,9 +58,11 @@ function M.closure(e,ids)
     return list,set
 end
 function M.translate(e,ids,d)
-    local list=M.closure(e,ids)
+    local list,set=M.closure(e,ids)
+    -- The ends of chains stay on what moves.
+    local ties=mechanisms.ties(e)
     for _,id in ipairs(list) do translate_object(find(e,id),d) end
-    return list
+    return list,mechanisms.retie(e,ties,set)
 end
 function M.downstream(e,id)
     local next=doc_lib.links(e)

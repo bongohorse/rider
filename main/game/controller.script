@@ -564,7 +564,7 @@ function update(self, dt)
         local placed,err=pcall(function()
             vehicle.attach(self.vehicle)
             if self.seesaw then seesaw.attach(self.seesaw,self.terrain) end
-            if self.mechanisms then mechanisms.attach(self.mechanisms,self.terrain,self.vehicle) end
+            if self.mechanisms then mechanisms.attach(self.mechanisms,self.terrain,self.vehicle,self.station.chains) end
             -- Factories can receive an engine step before attach. Use Retry's
             -- canonical pose before the very first authored speed start too.
             vehicle.reset(self.vehicle)

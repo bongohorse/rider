@@ -2050,6 +2050,7 @@ local function canvas_move(self,action)
                 local t=doc_lib.copy(o);edit.translate_object(t,d)
                 preview[id]=t
             end
+            for id,o in pairs(mui.carry(drag.base,d)) do preview[id]=o end
             editor.set_preview(preview)
         end
     elseif self.box then self.box.to={p[1],p[2]}
@@ -2140,7 +2141,10 @@ local function canvas_release(self)
         if d[1]~=0 or d[2]~=0 then editor.commit(function(e) local m,err=edit.move_points(e,drag.points,d);if not m then return nil,err end end,true) end
     else
         local d=drag.delta
-        if d[1]~=0 or d[2]~=0 then editor.commit(function(e) edit.translate(e,drag.ids,d) end,true) end
+        if d[1]~=0 or d[2]~=0 then
+            local lost=0;local ok=editor.commit(function(e) local _;_,lost=edit.translate(e,drag.ids,d) end,true)
+            if ok and lost>0 then editor.message=mui.let_go(lost) end
+        end
     end
 end
 -- A press on a 3D look control (Defold panel or the inspector dock, #686). A pending typed value is confirmed

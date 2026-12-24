@@ -39,7 +39,8 @@ local function joint(s,o)
   enable_limit=true,lower_translation=0,upper_translation=o.spec.travel/k,enable_motor=true,motor_speed=0,max_motor_force=data.FORCE/k,enable_spring=false,collide_connected=true})
  assert(b2d.joint.is_valid(o.joint),'Gate joint unavailable');assert(#b2d.body.get_joints(o.body)==1,'Gate joint leak')
 end
-function M.attach(s,terrain,vehicle)
+-- lines: the driving lines of the course.
+function M.attach(s,terrain,vehicle,lines)
  s.terrain=terrain;s.vehicle=vehicle
  for _,kind in ipairs({'crates','plates','gates'}) do for _,o in ipairs(s[kind]) do
   o.body=b2d.get_body(msg.url(nil,o.id,'body'));assert(b2d.body.is_valid(o.body),'Mechanism body unavailable')
@@ -59,10 +60,11 @@ function M.attach(s,terrain,vehicle)
   o.guard=rect(carrier and carrier.body or terrain,o.spec.position[1]-origin[1],o.spec.position[2]+o.spec.travel/2-origin[2],data.GUARD,(data.GATE_HEIGHT+o.spec.travel)/2+.15)
   if not carrier then s.terrain_sensors=s.terrain_sensors+1;s.terrain_guards[#s.terrain_guards+1]=o.guard end
  end
- if s.gadgets then gadgets.attach(s.gadgets,terrain,vehicle,s.crates) end
+ if s.gadgets then gadgets.attach(s.gadgets,terrain,vehicle,s.crates,lines) end
  s.ready=true
 end
 function M.reset(s)
+ if s.gadgets then gadgets.release(s.gadgets) end
  for _,o in ipairs(s.gates) do if o.joint then local old=o.joint;b2d.joint.destroy(old);assert(not b2d.joint.is_valid(old),'Stale gate joint survived');o.joint=nil end end
  for _,id in ipairs(s.all) do local o;for _,v in pairs(s.objects) do if v.id==id then o=v;break end end
   b2d.body.set_active(o.body,false)
