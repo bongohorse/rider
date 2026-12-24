@@ -25,6 +25,7 @@ M.MAX_ANGLE=3.1415926535897
 local function copy(v) if type(v)~='table' then return v end;local t={};for k,x in pairs(v) do t[k]=copy(x) end;return t end
 function M.is(o) return type(o)=='table' and (M.kinds[o.type]~=nil or gadgets.is(o.type)) end
 function M.gadget(o) return type(o)=='table' and gadgets.is(o.type) end
+function M.kind_name(o) return gadgets.KINDS[o.type].name end
 function M.any_gadget(e) for _,o in ipairs(e.objects or {}) do if M.gadget(o) then return true end end;return false end
 -- Loose bodies that can press a plate, next to the vehicle.
 function M.loose(o) return type(o)=='table' and (o.type=='crate' or gadgets.loose(o.type)) end

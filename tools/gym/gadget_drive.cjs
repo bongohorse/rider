@@ -46,16 +46,23 @@ module.exports=async function(h){
  const again=await state();for(const id of ['rock','tall','weight'])assert.ok(Math.abs(gadget(again,id).x-given.find(g=>g.id===id).position[0])<.3,id+' is back');assert.ok(gadget(again,'tilt').angle>.25,'the seesaw is back');
  cases.push('course_objects_move_loose_things');
 
- // 3. A run through the motor zone and the turbo, recorded and replayed twice: no drive inside the zone, and the
- // same commands give the same way both times.
+ // 3. A run through the motor zone and the turbo, recorded and replayed twice: no drive inside the zone, a strong
+ // push in the turbo, and the same commands give the same way both times.
  await press('b',()=>window.riderReplay.recording?.active&&window.riderReplay.recording.ticks>0);
  let off=false,on=false;
+ // Speed along the way, measured from the position and the tick count of every frame.
+ await page.evaluate(()=>{const way=window.riderWay=[];(function look(){const r=window.riderReplay;if(r&&r.ticks!==way.at(-1)?.t)way.push({x:r.x,t:r.ticks,off:window.riderMechanisms?.gadgets?.motor_off});if(way.length<2000)requestAnimationFrame(look);})();});
  await page.keyboard.down('ArrowUp');
  try{
   await wait(()=>window.riderMechanisms.gadgets.motor_off);off=true;await wait(()=>!window.riderMechanisms.gadgets.motor_off);on=true;
   await wait(()=>window.riderReplay.x>30);
  }finally{await page.keyboard.up('ArrowUp');}
  await press('b',()=>!window.riderReplay.recording.active);assert.ok(off&&on);
+ const way=await page.evaluate(()=>window.riderWay),speed=x=>{const i=way.findIndex(p=>p.x>=x);return (way[i+3].x-way[i-3].x)*60/(way[i+3].t-way[i-3].t);};
+ const drive=measurements.objects_speed={before:[speed(3),speed(8.5)],inside:[speed(9.5),speed(14.5)],after:[speed(15.5),speed(20.5)],turbo:[speed(21.5),speed(26.5)]};
+ console.log(JSON.stringify(drive));const gain=([a,b])=>b-a;
+ assert.ok(gain(drive.before)>1,'drives up to the zone');assert.ok(gain(drive.inside)<=.05,'no drive inside the zone');assert.ok(gain(drive.after)>.5,'drives again behind it');
+ assert.ok(gain(drive.turbo)>4,'the turbo pushes');
  const runs=[];
  for(let i=0;i<2;i++){
   const r=await replay();await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,r.resets);

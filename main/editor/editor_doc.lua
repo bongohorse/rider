@@ -152,7 +152,7 @@ end
 function M.entry(o) return o.type=="line" and o.points[1] or o.type=="curve" and o.anchors[1].p or o.at end
 function M.exit(o) local p=M.path(o);return p[#p] end
 -- Display name for messages: "Line o3", "Ramp o5".
-function M.label(o) if o.name and o.name~="" then return o.name.." ("..o.id..")" end;if o.type=="coin" and o.kind=="fuel" then return "Fuel canister "..o.id end;return o.type=="prefab" and prefab.name(o.kind).." "..o.id or (o.type:sub(1,1):upper()..o.type:sub(2)).." "..o.id end
+function M.label(o) if o.name and o.name~="" then return o.name.." ("..o.id..")" end;if o.type=="coin" and o.kind=="fuel" then return "Fuel canister "..o.id end;if mechanisms.gadget(o) then return mechanisms.kind_name(o).." "..o.id end;return o.type=="prefab" and prefab.name(o.kind).." "..o.id or (o.type:sub(1,1):upper()..o.type:sub(2)).." "..o.id end
 
 -- A2 protection at the document boundary, including indirect connected-run edits. Visibility and
 -- unlocking remain available on locked objects; their source/name and incident connections are protected.

@@ -86,6 +86,7 @@ assert(M.set(e,belt.id,'length',12));near(belt.position[2],0,'a pad stays in the
 assert(M.set(e,seesaw.id,'limit',10));near(seesaw.position[2],kinds.lift(seesaw),'the foot fits the new limit')
 assert(M.set(e,seesaw.id,'length',10));near(seesaw.position[2],kinds.lift(seesaw),'the foot fits the new length')
 assert(D.validate(s))
+local zone=add(s,'motor',120);assert(D.label(zone)=='Motor zone '..zone.id and D.label(ball)=='Ball '..ball.id)
 -- A zone is picked at its rim and its middle, not anywhere inside.
 assert(M.distance(turbo,{turbo.position[1]+1.6,turbo.position[2]})>.5 and M.distance(turbo,{turbo.position[1]+2.5,turbo.position[2]})<1e-9)
 -- A ball can press a plate; removing it takes it off the plate.
