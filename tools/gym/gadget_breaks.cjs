@@ -116,7 +116,7 @@ module.exports=async function(h){
   runs.push({before,ticks_before:at.ticks,broken_before:at.gadgets.broken,ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m});
  }
  console.log(JSON.stringify(runs));
- for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH','after '+r.ticks_before+' ticks: apart by '+r.max_position_m);}
+ for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH','after '+r.ticks_before+' ticks: '+JSON.stringify(r));}
  assert.ok(runs.filter(r=>r.max_position_m<.001).length>=2,'at least two are the same run: '+runs.map(r=>r.max_position_m));
  cases.push('bridge_and_breaking_replay_the_same');
  await key('e');await edit();
