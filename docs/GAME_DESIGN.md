@@ -2,7 +2,7 @@
 
 **Purpose:** a 2D mobile driving game about mastering a lively buggy on readable obstacle tracks. Precise control, adjustable arcade assists and quick retries matter more than realism. Claudio read v0 and supplied the direction below on 2026-10-15. Feel and fairness are decided through playable tests, not an upfront questionnaire.
 
-**Contents:** [Core loop and duration](#core-loop-and-duration) · [Controls and feel trials](#controls-and-feel-trials) · [Crash, recovery and checkpoints](#crash-recovery-and-checkpoints) · [Tricks](#tricks) · [Identity and fun acceptance](#identity-and-fun-acceptance)
+**Contents:** [Core loop and duration](#core-loop-and-duration) · [Controls and feel trials](#controls-and-feel-trials) · [Crash, recovery and checkpoints](#crash-recovery-and-checkpoints) · [Tricks](#tricks) · [Start](#start) · [Identity and fun acceptance](#identity-and-fun-acceptance)
 
 ## Core loop and duration
 
@@ -33,6 +33,15 @@ Tricks bring a bonus ([#667](https://github.com/bongohorse/rider/issues/667)); w
 - **Airtime:** 0.8 s without a wheel or the body on the ground, from 1.8 s a big one. **Flip:** a turn in the air of 360° less 40°, because take-off and landing slope differently; it is called at once. **Wheelie:** 1.2 s forwards on the rear wheel with the nose 8° above the ground. **Clean landing:** both wheels down within 0.2 s, no bounce, no body contact.
 - A trick counts once both wheels stand for 0.25 s. A crash, a reset or 2 s on the roof lose it; at the finish line whatever is going on counts as it stands.
 - The bonus stands in the strip while driving, on the result card and in `window.riderRun.tricks`; `window.riderTricks` holds the details. It works on own levels too.
+
+## Start
+
+An official run begins with 3, 2, 1, GO! ([#668](https://github.com/bongohorse/rider/issues/668)): three beats of half a second, on every start and Retry. `main/game/start.lua` holds the numbers.
+
+- Until GO the buggy stands, whatever is held; the clock starts at GO by itself. A course that has just been opened waits for the first touch of a control before it counts.
+- Stepping on the gas from 0.1 s before to 0.2 s after GO is a perfect start: a push of 6 m/s² for half a second and a callout. Gas held from earlier, or a press in the last beat before the window, brings nothing and costs nothing.
+- The countdown and the push come from the presses of each physics step alone, so the same presses give the same start. The push is part of the drive command (`command.push`) and acts on chassis and wheels alike.
+- Practice, own levels, replays and Gym stations start at once, as before.
 
 ## Identity and fun acceptance
 
