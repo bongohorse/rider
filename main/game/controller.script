@@ -100,9 +100,7 @@ local function reset(self)
     self.resetting = true
     self.held = {}
     self.mobile={}
-    local again=request.reason=="manual" and self.race~=nil and self.race.official
-    if again then for id in pairs(self.down) do self.held[id]=true end end
-    mobile.clear(false,again)
+    mobile.clear()
     self.head_contact,self.sensor_skip=false,2
     self.finish_prev,self.finish_done,self.attempt_time=nil,false,0
     self.track=nil
@@ -131,6 +129,8 @@ local function reset(self)
     self.reset_count = self.reset_count+1
     self.last_reset_reason = request.reason
     race.ready(self)
+    -- An official Retry takes up the pedals that are really held: they work at GO without a second press (#668).
+    if request.reason=="manual" and self.race and self.race.official then for id in pairs(self.down) do self.held[id]=true end;mobile.hold() end
     require('main.game.coin_runtime').reset(self)
     require('main.game.trick_runtime').reset(self)
     progress.reset(self)
@@ -542,12 +542,12 @@ function update(self, dt)
         -- Paused: touch drive, Retry and section requests are dropped; a station switch leaves the pause.
         local m=self.mobile
         if m.retry or m.next_section or m.throttle or m.brake or m.left or m.right or m.record or m.replay then self.time_dropped=self.time_dropped+1 end
-        self.mobile={station=m.station,clear=m.clear,started=m.started,retry=self.race and require("main.game.run").terminal(self.race) and m.retry or nil}
+        self.mobile={station=m.station,clear=m.clear,soft=m.soft,started=m.started,retry=self.race and require("main.game.run").terminal(self.race) and m.retry or nil}
     end
     if (self.mobile.station or self.mobile.next_section or self.mobile.record or self.mobile.replay) and player_view() then
         self.mobile.station,self.mobile.next_section,self.mobile.record,self.mobile.replay=nil,nil,nil,nil
     end
-    if self.mobile.clear then self.held,self.down={},{};msg.post("main:/loader#ui","cancel_drag") end
+    if self.mobile.clear then self.held={};if not self.mobile.soft then self.down={} end;msg.post("main:/loader#ui","cancel_drag") end
     if self.mobile.started then audio.start(self) end
     if self.mobile.retry then manual_retry(self) end
     if self.mobile.next_section then self.pending_section=true end

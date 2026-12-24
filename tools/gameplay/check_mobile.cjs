@@ -124,6 +124,10 @@ module.exports=async function check(browser,base,sha,out){
   await drive();await page.waitForFunction(()=>window.riderRun.state==='running'&&window.riderRun.time>1);const old=await page.evaluate(()=>window.riderRun.id);await page.getByRole('button',{name:'Retry',exact:true}).dispatchEvent('pointerdown',{button:0});
   await page.waitForFunction(old=>window.riderRun.id!==old&&window.riderRun.counting,old);await page.waitForFunction(()=>window.riderRun.state==='running'&&window.riderRun.time>.8);const held=await page.evaluate(()=>window.riderTelemetry.speed_mps);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});assert.ok(held>2,'the held finger drives after GO: '+held);checks.push({name:'finger-held-over-retry-drives-at-go',held});
+  // The same with a key on a device that has both: Retry on the screen, the gas on the keyboard.
+  await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderRun.state==='running'&&window.riderRun.time>1.2);const last=await page.evaluate(()=>window.riderRun.id);await page.getByRole('button',{name:'Retry',exact:true}).dispatchEvent('pointerdown',{button:0});
+  await page.waitForFunction(last=>window.riderRun.id!==last&&window.riderRun.counting,last);await page.waitForFunction(()=>window.riderRun.state==='running'&&window.riderRun.time>.8);const key=await page.evaluate(()=>window.riderTelemetry.speed_mps);
+  await page.keyboard.up('ArrowUp');assert.ok(key>2,'the held key drives after GO: '+key);checks.push({name:'key-held-over-touch-retry-drives-at-go',held:key});
   assert.deepEqual(errors,[]);r.status='PASS';return r;
  }catch(e){r.status='FAIL';r.failure=e.stack;r.state=await page.evaluate(()=>window.riderRun).catch(()=>null);await page.screenshot({path:path.join(out,'run-phone-failure.png')}).catch(()=>{});throw e;
  }finally{fs.writeFileSync(path.join(out,'run-phone-results.json'),JSON.stringify(r,null,2));await context.close();}
