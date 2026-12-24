@@ -115,9 +115,9 @@ function M.ground(e,p,within,side)
     if not best then return nil end
     -- The end of the ground, or the edge of a wall.
     local function steep(k) local a,b=best.pts[k-1],best.pts[k];return not best.own[k] or math.abs(b[2]-a[2])>=math.abs(b[1]-a[1])*3 end
-    local near,corner=M.CORNER
+    local near,corner,from=M.CORNER,nil,best.q
     for k=1,#best.pts do
-        local a=best.pts[k];local d=math.sqrt((a[1]-best.q[1])^2+(a[2]-best.q[2])^2)
+        local a=best.pts[k];local d=math.sqrt((a[1]-from[1])^2+(a[2]-from[2])^2)
         if d<near and (k==1 or k==#best.pts or steep(k)~=steep(k+1)) then best.q,near,corner={a[1],a[2]},d,k end
     end
     -- At a point of the line the slopes left and right of it differ; between two pieces that point is there twice.
@@ -202,10 +202,10 @@ end
 -- those whose ground is one of `mine`, the ground closest to their foot and not above them. A gap in a road counts as ground
 -- of the piece behind it, as high as its lower side: what hangs over a jump or bridges it goes with the road that lands there,
 -- however close another road is below. A gap lies between the end of a road and the start of the one nearest to it, each
--- with one partner; where a road is only cut there is none. A shape that reaches into ground from above or is sunk into it
+-- with one partner; where a road is only cut there is none; a stretch that is cut out (whole) keeps its own jumps first. A shape that reaches into ground from above or is sunk into it
 -- touches that ground as well: it counts as at most a metre from its foot, so what it really stands on comes first.
 -- q: `mine` begins there. Returns belongs(x, foot, top, skip), skip: the id if the thing is a shape itself.
-local function owner(e,mine,other,q)
+local function owner(e,mine,other,q,whole)
     local units,ends={},{}
     local function unit(pts,id)
         local u={pts=pts,id=id,x0=math.huge,x1=-math.huge}
@@ -226,16 +226,16 @@ local function owner(e,mine,other,q)
             for _,p in ipairs(all) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
             for i,p in ipairs(all) do
                 if p[1]<=x0+.05 then c.left=math.max(c.left,p[2]);c.id=chain.owner[i] end
-                if p[1]>=x1-.05 then c.right=math.max(c.right,p[2]) end
+                if p[1]>=x1-.05 then c.right=math.max(c.right,p[2]);c.last=chain.owner[i] end
             end
             c.x0,c.x1=x0,x1;ends[#ends+1]=c
         end
     end end
     local gaps={}
     for i,a in ipairs(ends) do for j,b in ipairs(ends) do if a~=b and b.x0>=a.x1 and b.x0-a.x1<=M.ACROSS then
-        gaps[#gaps+1]={a=a,b=b,far=b.x0-a.x1+3*math.abs(b.left-a.right),i=i,j=j}
+        gaps[#gaps+1]={a=a,b=b,far=b.x0-a.x1+3*math.abs(b.left-a.right),i=i,j=j,own=whole and mine[a.last] and mine[b.id] or false}
     end end end
-    table.sort(gaps,function(u,v) if u.far~=v.far then return u.far<v.far elseif u.i~=v.i then return u.i<v.i end;return u.j<v.j end)
+    table.sort(gaps,function(u,v) if u.own~=v.own then return u.own elseif u.far~=v.far then return u.far<v.far elseif u.i~=v.i then return u.i<v.i end;return u.j<v.j end)
     -- Each end has one partner, the nearest pair first. Roads lead across to about the same height, so height counts three times.
     for _,g in ipairs(gaps) do local a,b=g.a,g.b
         if not a.to and not b.from then
@@ -250,7 +250,7 @@ local function owner(e,mine,other,q)
             local side=u.side
             if u.id and u.id~=skip then if mine[u.id] then side=true elseif other[u.id] then side=false end end
             if side~=nil then
-                local function stand(y) local d=math.abs(y-foot);if skip and y>foot then d=math.min(d,1) end;if y<=top+.3 and (not best[side] or d<best[side]) then best[side]=d end end
+                local function stand(y) local d=math.abs(y-foot);if skip and y>foot then d=math.min(d,1+d*1e-3) end;if y<=top+.3 and (not best[side] or d<best[side]) then best[side]=d end end
                 local surface
                 for i=2,#u.pts do
                     local a,b=u.pts[i-1],u.pts[i];if a[1]>b[1] then a,b=b,a end
@@ -451,7 +451,7 @@ function M.cut(e,p,q,within)
         for _,id in ipairs(run) do if taken[id] or find(c,id).hidden or not within_range(id) then inside=false end end
         for _,id in ipairs(run) do if inside then take(id) elseif not taken[id] then rest[id]=true end end
     end
-    local belongs=owner(c,taken,rest)
+    local belongs=owner(c,taken,rest,nil,true)
     for _,o in ipairs(c.objects) do if doc.outline(o) then
         local u,v=reach(o);local foot,top=height(o)
         if not o.hidden and within_range(o.id) and belongs((u+v)/2,foot,top,o.id) then take(o.id) else rest[o.id]=true end

@@ -194,6 +194,12 @@ do
         assert(P.insert(e,ready.hill,{20,0},1));valid(d);assert(E.find(e,'o3').position[1]==78)
     end
     d,e=level({{id='o1',type='line',points={{0,0},{48,0},{51,-.6},{54,0},{100,0}}},line('o2',10,6,90,6),hull('o3',{49.5,0},{52.5,0},{52.5,6},{49.5,6})});assert(types(assert(P.cut(e,{30,0},{70,0},2))).hull==1 and not types(assert(P.cut(e,{30,6},{70,6},2))).hull)
+    d,e=level({line('o1',0,0,100,0),line('o2',10,8,90,8),hull('o3',{50,-1.5},{52,-1.5},{52,8},{50,8})});assert(P.insert(e,ready.climb,{20,8},1));valid(d);assert(E.find(e,'o3').vertices[1][1]==50 and E.find(e,'o3').vertices[1][2]==-1.5,'a pillar sunk into its road stays on it')
+    -- One lip, two landings: the coins of the jump go with the way that was dragged.
+    d,e=level({line('o1',0,0,30,0),line('o2',34,3,120,3),line('o3',40,0,120,0),coin('o4',32,3.4),coin('o5',33,3.8)});assert(types(assert(P.cut(e,{10,0},{60,3},1))).coin==2)
+    d,e=level({line('o1',0,0,30,0),line('o2',34,3,120,3),line('o3',40,0,120,0),coin('o4',32,1.4),coin('o5',36,1.8)});assert(types(assert(P.cut(e,{10,0},{60,0},1))).coin==2)
+    -- A click on the upper edge of a small step means the upper edge.
+    d,e=level({line('o1',0,0,20,0),line('o2',20,0,20,-.3),line('o3',20,-.3,60,-.3)},{{from='o1',to='o2'},{from='o2',to='o3'}});assert(P.ground(e,{20,.1},4).q[2]==0 and P.ground(e,{20.02,-.35},4).q[2]==-.3)
     -- Decorations: the same places on a line drawn right to left, none on a wall that is left out, no marks, no hidden ones.
     d,e=level({line('o1',60,0,0,0)});decor(e,{item('d1','o1',10)});e.decorations.items[1].locked=true;c=assert(P.from(e,{'o1'}));local x=deco.resolve(D.parts(c.objects[1]),c.decorations[1].distance,0,false);assert(math.abs(x-50)<1e-6 and not c.decorations[1].locked and P.usable(c))
     e.decorations.items[1].hidden=true;assert(not assert(P.cut(e,{10,0},{55,0},4)).decorations)
