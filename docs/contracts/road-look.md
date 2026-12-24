@@ -1,6 +1,6 @@
 # Road look comparison contract (#290)
 
-**Contents:** [Scope and activation](#scope-and-activation) · [Parameter set v1](#parameter-set-v1) · [Projection and spaces](#projection-and-spaces) · [Geometry and resources](#geometry-and-resources) · [Controls and retention](#controls-and-retention) · [Production compatibility](#production-compatibility) · [Editor authoring](#editor-authoring) · [Consumer boundary](#consumer-boundary)
+**Contents:** [Scope and activation](#scope-and-activation) · [Parameter set v1](#parameter-set-v1) · [Projection and spaces](#projection-and-spaces) · [Geometry and resources](#geometry-and-resources) · [Controls and retention](#controls-and-retention) · [Production compatibility](#production-compatibility) · [Editor authoring](#editor-authoring) · [Course objects](#course-objects) · [Consumer boundary](#consumer-boundary)
 
 ## Scope and activation
 
@@ -104,6 +104,19 @@ Projected bounds for local styles conservatively cover the full permitted width 
 The same native **3D** menu is also available in normal Gym Play (Claudio extension GO after his successful Editor test). Opening it prepares the current source document without entering Edit, switching/reloading the world or resetting the vehicle. The renderer accepts only look candidates with the same chain samples as the current running station. A differing unplayed editor geometry is refused with a request to Play that design first. The draft belongs to one document instance and running-world generation; station switches cannot carry its look into another station. Retry retains the current visual preview in the same world. Close retains the draft/live appearance; Apply alone commits through the same editor Undo/autosave pipeline, and E opens that same document. A built-in station is edited as its ordinary source/template copy; the shipped station is not overwritten. Unplayed saved edits reopen in the Editor using existing recovery rules. Selected sections use the Editor's retained selection; no Play-mode selection tool or second authoring UI is introduced.
 
 In Edit the menu lies over the working editor (#590): it takes presses and the wheel on the panel, its open field, a slider drag and Esc; everything else reaches the editor, and a retained preview follows edits. In Play it still captures all input. Gym menu inputs use the existing top input-stack owner and an independent capture flag, so closing it cannot release a simultaneously open feedback/import capture. Opening/closing clears held vehicle controls; commands typed into the menu are not replayed when it closes. Physics continues normally with neutral user controls; the follow camera is unchanged. Parameter changes update existing mesh constants or the affected baked buffers in place. Camera motion never recompiles source or marks meshes dirty. Legacy material/layout switches retire the old visuals with unique resource names and retain the existing replacement budget.
+
+## Course objects
+
+Experiment #698; Claudio decides whether it stays. Crates, boxes, planks, platforms, barrels, conveyors, seesaws, rope bridges and gates get tops and sides behind their flat picture (`main/game/gadget_depth.lua`). Balls, boulders, plates, pads and zones stay pictures.
+
+- **Same depth as the road.** Every back edge comes from `projection.project` with the look values and the camera of the frame, 0.5 m deep. On a course without a perspective look the objects stay flat.
+- **Pictures only.** The front stays exactly where the body is; no body, joint, distance or time reads anything from here.
+- **What shows:** a face appears only when its back edge comes out on the side it looks to, so a rolling barrel shows one closed strip and a turning crate changes its faces without a jump. A conveyor shows only its top, because it lies in the road; the planks of a bridge show no ends, because they meet. Light comes from the upper left as in every other picture. A broken thing loses its depth.
+- **Order:** all depths run to one vanishing point (`M.vanishing`). Of two neighbours the one on its side of the line between them hides the other (`M.before`); the hidden one is drawn first. When things hide each other in a ring, only those whose ways into the depth really meet in the picture count (`clear`). The unit test follows the look into the picture place by place and compares.
+- **Layers:** ground, bridge planks and posts, turbo and motor zones and the coils of springs, then this mesh, then the pictures of all other objects, the buggy and the coins.
+- **Glass sides are not see-through.** Sprites leave another blending behind (#632), so a half transparent mesh would change its brightness with whatever was drawn before it.
+- **Cost:** one mesh and one instance per course with objects. Its buffer has room for 24, 96 or 320 faces and is rewritten only when the camera or a thing moved, and for up to 60 still frames before it shrinks; above 320 the nearest things lose their sides. The engine has room for 160 meshes (`game.project`), the road may use 128 of them (`terrain_budget.lua`), so the depth takes no place from it. When the engine refuses the mesh all the same, the course is played without depth.
+- **Pictures of the sides:** `main/gadgets/depth/sides.png`, one row per material, made by `tools/art/gadgets.py`.
 
 ## Consumer boundary
 

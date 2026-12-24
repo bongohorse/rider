@@ -626,6 +626,7 @@ function update(self, dt)
     require("main.game.free_camera").update()
     require('main.game.coin_runtime').edges(self)
     require("main.game.terrain_mesh").update(self)
+    require("main.game.gadget_depth").update(self,require("main.game.terrain_residency").viewport())
     require("main.terrain_perspective.vehicle_shadow").update(self)
     if self.vehicle and self.vehicle.ready then
         audio.update(self)
@@ -887,6 +888,7 @@ function final(self)
     if self.fps356runtime then self.fps356runtime.restore(self) end
     editor_view.final(self)
     if self.terrain_compare then require("main.terrain_compare.renderer").final(self) end
+    require("main.game.gadget_depth").final(self)
     require("main.game.terrain_mesh").final(self)
     mobile.final()
     audio.stop(self)
