@@ -22,6 +22,9 @@ local feel = require "main.game.feel"
 local camera_settings=require "main.game.camera_settings"
 local telemetry = require "main.game.telemetry"
 local editor_view = require "main.editor.editor_view"
+-- #179: the way of this run, shown in the editor afterwards.
+local trail=require "main.game.drive_trail"
+local path_view=require "main.editor.editor_trail"
 -- Car Feel 3 struts: render-only visuals on the chassis; never touches bodies or the fixed tick.
 local juice = require "main.game.juice"
 -- A21 record and replay: one more command source in this tick owner; the recording lives on self.replay.
@@ -108,6 +111,7 @@ local function reset(self)
     local before = vehicle.state(self.vehicle)
     local started = socket.gettime()
     replay.before_reset(self)
+    trail.start(self.station)
     vehicle.reset(self.vehicle)
     if self.seesaw then seesaw.reset(self.seesaw) end
     if self.mechanisms then mechanisms.reset(self.mechanisms) end
@@ -255,6 +259,7 @@ local function setup(self)
     if self.testcase ~= "a1" then
         local spawned,spawn_err=pcall(function()
             self.vehicle = vehicle.spawn();self.spawned_ticks=self.fixed_ticks
+            trail.start(self.station)
             if self.station.seesaw then self.seesaw=seesaw.spawn(self.station.seesaw) end
             if self.station.mechanisms and not mechanisms.idle(self.station.mechanisms) then self.mechanisms=mechanisms.spawn(self.station.mechanisms) end
         end)
@@ -507,7 +512,7 @@ function update(self, dt)
     if self.fps356 then self.fps356.update(self.fps356_state,self,dt) end
     if not self.ready then setup(self); return end
     update_wind(self)
-    if self.edit then editor_view.update(self);update_backgrounds(self);return end
+    if self.edit then editor_view.update(self);path_view.update(self);update_backgrounds(self);return end
     require('main.game.coin_runtime').update(self,dt)
     race.update(self,dt)
     progress.update(self,dt)
@@ -785,7 +790,8 @@ function fixed_update(self, dt)
         if self.scenario then self.scenario.check_pose(self,state) end
         race.observe(self,dt)
         require('main.game.fuel_runtime').observe(self)
-        require('main.game.trick_runtime').observe(self,state,dt)
+        local touch=require('main.game.trick_runtime').sample(self,state)
+        require('main.game.trick_runtime').observe(self,state,dt,touch)
         if self.race then
             if stations.outside(self.station,state) then race.failed(self,"bounds") end
             if self.sensor_skip==0 and self.crash_enabled and rider.contact(self.vehicle) then race.failed(self,"head") end
@@ -830,6 +836,10 @@ function fixed_update(self, dt)
         if stations.outside(self.station,state) then request_reset(self,"bounds") end
         if self.sensor_skip>0 then self.sensor_skip=self.sensor_skip-1; self.head_contact=false
         else self.head_contact=rider.contact(self.vehicle) end
+        do
+            local v=b2d.body.get_linear_velocity(self.vehicle.chassis)
+            trail.observe(feel.metres(state.x),feel.metres(state.y),feel.metres(math.sqrt(v.x*v.x+v.y*v.y)),touch.rear or touch.front or touch.body,self.head_contact and self.crash_enabled,dt)
+        end
         if self.head_contact then
             self.head_seen=true
             if self.crash_enabled then request_reset(self,"head") end
@@ -887,7 +897,7 @@ function final(self)
     require("main.decorations.renderer").final(self.decorations)
     backgrounds.final(self.backgrounds)
     if self.fps356runtime then self.fps356runtime.restore(self) end
-    editor_view.final(self)
+    editor_view.final(self);path_view.final(self)
     if self.terrain_compare then require("main.terrain_compare.renderer").final(self) end
     require("main.game.gadget_depth").final(self)
     require("main.game.course_effects").final(self)

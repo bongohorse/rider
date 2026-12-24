@@ -1,0 +1,68 @@
+-- #179: the recorder of the last run (main/game/drive_trail.lua) on made-up motion, and when an editor document may show it.
+package.path='./?.lua;'..package.path
+local T=require 'main.game.drive_trail'
+local DT=1/60
+local LEVEL={name='driven'}
+local function near(a,b,eps) assert(math.abs(a-b)<=(eps or 1e-6),a..' is not '..b) end
+-- Drives phases of {seconds, vx, vy at the start, ground}; a flight falls with 10 m/s2.
+local function drive(phases,x,y)
+    x,y=x or 0,y or 1
+    for _,p in ipairs(phases) do
+        local vy=p[3]
+        for _=1,math.floor(p[1]/DT+.5) do
+            x,y=x+p[2]*DT,y+vy*DT;if not p[4] then vy=vy-10*DT end
+            T.observe(x,y,math.sqrt(p[2]^2+vy^2),p[4],false,DT)
+        end
+    end
+    return x,y
+end
+local same=function(a,b) return a.name~=b.name end
+local function shown(instance,course) T.hand_over(instance or 1,course or LEVEL,same);return T.of(instance or 1,course or LEVEL,same) end
+-- A jump: from the first step in the air to the first on the ground, with its length, height, time and speed.
+do
+    T.start(LEVEL);drive({{1,10,0,true},{1,10,5,false},{1,10,0,true}})
+    local a,stale=shown();assert(a and not stale and #a.jumps==1)
+    local j=a.jumps[1];near(j.length,10,.01);near(j.time,1,.02);near(j.height,1.25,.1);near(j.speed,math.sqrt(100+25),.2);near(j.from[1],10+10*DT,.01);near(j.to[1],20+10*DT,.01)
+    local road,air=0,0
+    for i=1,#a.x do
+        if i>1 then assert(math.abs(a.x[i]-a.x[i-1])<=T.STEP+10*DT+1e-9,'a gap in the line') end
+        if a.air[i] then air=air+1;assert(a.jump[i]==1 and a.x[i]>=j.from[1]-1e-9 and a.x[i]<=j.to[1]+1e-9) else road=road+1;assert(not a.jump[i]) end
+    end
+    assert(road>40 and air>30)
+    assert(T.describe(a,T.near(a,15,2.2,.5))==string.format('Jump: %.1f m long, %.1f m high, %.1f s, lands at %.1f m/s',j.length,j.height,j.time,j.speed))
+    assert(T.describe(a,T.near(a,5,1,.5))=='Last run: 10.0 m/s here');assert(T.near(a,5,9,.5)==nil)
+end
+-- A bump is road; a start in the air has a landing and no take-off; a run left in the air has neither.
+do
+    T.start(LEVEL);drive({{1,8,0,true},{.2,8,1,false},{1,8,0,true}})
+    local a=shown();assert(#a.jumps==0);for i=1,#a.x do assert(not a.air[i]) end
+    T.start(LEVEL);drive({{.8,8,0,false},{1,8,0,true}});a=shown();assert(#a.jumps==1 and not a.jumps[1].from and a.jumps[1].to)
+    T.start(LEVEL);drive({{.5,8,0,false},{1,8,0,true}});a=shown();assert(#a.jumps==0,'the buggy settles at the start')
+    T.start(LEVEL);drive({{1,8,0,true},{1,8,3,false}});a=shown();assert(#a.jumps==0 and a.air[#a.x])
+end
+-- Retry and straight back keeps the run before; a real new run replaces it. A crash ends the run.
+do
+    T.start(LEVEL);drive({{1,8,0,true}});T.observe(8.1,1,8,true,true,DT);drive({{1,8,0,true}},8.1);T.start(LEVEL);drive({{.2,8,0,true}})
+    local a=shown();near(a.crash[1],8.1);assert(a.length>7.9 and a.length<8.1,'nothing after the crash')
+    T.start(LEVEL);drive({{1,8,0,true}});T.start(LEVEL);drive({{2,8,0,true}},100);a=shown();assert(a.x[1]>=100 and not a.crash)
+    -- Play and straight back: the picture of the last real run stays.
+    T.start(LEVEL);drive({{.2,8,0,true}});assert(shown()==a)
+end
+-- Only the document of the driven course shows it; after a change it is old, after Undo it is current again.
+do
+    T.shown=nil;T.start(LEVEL);drive({{1,8,0,true}});T.hand_over(3,{name='another'},same);assert(T.of(3,{name='another'},same)==nil)
+    T.start(LEVEL);drive({{1,8,0,true}});T.hand_over(3,{name='driven'},same)
+    local a,stale=T.of(3,{name='driven'},same);assert(a and not stale);assert(T.of(4,{name='driven'},same)==nil)
+    a,stale=T.of(3,{name='changed'},same);assert(a and stale);a,stale=T.of(3,nil,same);assert(a and stale,'a course with an error')
+    a,stale=T.of(3,{name='driven'},same);assert(a and not stale)
+end
+-- A very long run stays within its limit, from its first to its last point, with its jumps.
+do
+    T.start(LEVEL);drive({{1,10,0,true},{1,10,5,false},{400,10,0,true}})
+    local a=shown();assert(#a.x<=T.LIMIT and #a.x>T.LIMIT/4);near(a.x[1],10*DT);near(a.x[#a.x],4020,2);assert(#a.jumps==1)
+    for _,k in ipairs({'y','speed','air','jump'}) do assert(#a[k]==#a.x,k) end
+    assert(a.jump[T.near(a,15,2.2,2)]==1)
+end
+-- Nothing is recorded in the editor.
+T.live=nil;T.observe(1,1,1,true,false,DT);assert(T.live==nil)
+print('PASS drive trail: jumps, bumps, Retry, crash, other and changed courses, very long runs')

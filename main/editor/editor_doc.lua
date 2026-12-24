@@ -323,6 +323,21 @@ function M.compare(doc,d)
     end
 end
 
+-- Whether two compiled courses drive differently (#179): road, solid blocks and course objects. Pictures, texts, coins, START
+-- and FINISH do not change the way of a run.
+local function drives(d)
+    local t=compiled(d);local m=t.mechanisms
+    if m and m.gadgets then
+        local copied={};for k,v in pairs(m) do copied[k]=v end
+        copied.gadgets={};for _,g in ipairs(m.gadgets) do if g.kind~='effect' then copied.gadgets[#copied.gadgets+1]=g end end
+        m=mechanism_block(copied)
+    end
+    return {chains=t.chains,two_sided=t.two_sided,hulls=t.hulls,mechanisms=m}
+end
+function M.course_changed(a,b)
+    return a~=b and differ(drives(a),drives(b),"course")~=nil
+end
+
 -- R16 source-document validator: structure, versions, finite/bounded input, unique stable ids.
 -- Returns nil, message, unsupported (true when only the version is unknown: keep the data untouched).
 function M.validate(doc)

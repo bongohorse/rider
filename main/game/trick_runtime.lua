@@ -15,7 +15,8 @@ local function ground(body)
     end
     return false
 end
-local function sample(self,state)
+-- What the vehicle touches in this step, its angle and speed.
+function M.sample(self,state)
     local v=self.vehicle;local rear,slope=ground(v.wheels[1])
     return {rear=rear,slope=slope,front=ground(v.wheels[2]),body=ground(v.chassis),angle=state.angle,vx=feel.metres(state.vx)}
 end
@@ -25,12 +26,12 @@ local function publish(self,events)
     msg.post('main:/loader#ui','trick_state',{generation=self.session_generation,bonus=t.bonus,count=t.count,flips=t.flips,air=t.air,wheelie=t.wheelie,last_air=t.last_air,last_turn=t.last_turn,last_gap=t.last_gap})
 end
 function M.reset(self) self.tricks=tricks.new();publish(self) end
-function M.observe(self,state,dt)
+function M.observe(self,state,dt,s)
     local t=self.tricks
     if not t or self.race and self.race.state~='running' and self.race.state~='ready' then return end
-    local air=t.last_air;local events=tricks.step(t,sample(self,state),dt)
+    local air=t.last_air;local events=tricks.step(t,s,dt)
     if events[1] or t.last_air~=air then publish(self,events) end
 end
 -- Called at the finish line, before the result is made.
-function M.finish(self,state) if self.tricks then publish(self,tricks.finish(self.tricks,sample(self,state))) end end
+function M.finish(self,state) if self.tricks then publish(self,tricks.finish(self.tricks,M.sample(self,state))) end end
 return M

@@ -225,6 +225,7 @@ const ICONS = {
   bounce:'<path d="M4 20c2-8 4-8 6 0M10 20c1.5-5 3-5 4.5 0M14.5 20c1-3 2-3 3 0"/><circle cx="18" cy="6" r="2.5"/>',
   friction:'<path d="M3 18h18M5 14l3-3M10 14l3-3M15 14l3-3"/>',
   power:'<path d="M12 3v9M6.3 6.3a8 8 0 1011.4 0"/>',
+  route:'<path d="M3 19c5 0 4-13 10-13 4 0 4 5 7 5" stroke-dasharray="3.5 3"/><circle cx="3.5" cy="19" r="1.5"/><path d="M17 14l4-3-4-3"/>',
   link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
   anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13a7 7 0 0014 0M9 10h6"/>',
 };

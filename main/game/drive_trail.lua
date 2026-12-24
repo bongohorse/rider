@@ -1,0 +1,93 @@
+-- #179: the way of the last run, for the editor. The game world adds what the vehicle did after each step (read-only: no body,
+-- command or recording sees it); the edit world draws it (main/editor/editor_trail.lua). It lives in the shared Lua context,
+-- so the world change between Play and Edit cannot lose it, and it is never saved.
+-- Lengths in metres, speeds in m/s, times in s.
+local M={STEP=.25,LIMIT=3000,ENOUGH=5,AIR=.3,DROP=2}
+-- STEP: metres between two points; LIMIT: points kept, then every second one goes and STEP doubles for this run;
+-- ENOUGH: a run shorter than this does not replace the one before (Retry, then straight back to the editor);
+-- AIR: a shorter flight is a bump of the road, not a jump; DROP: the buggy always settles at the start, only a deeper fall
+-- there (a test start in the air) is a landing.
+local function attempt(level) return {level=level,step=M.STEP,length=0,x={},y={},speed={},air={},jump={},jumps={}} end
+local function enough(a) return a and a.length>=M.ENOUGH end
+-- A new world or a Retry: a new run begins.
+function M.start(level)
+    if enough(M.live) then M.last=M.live end
+    M.live=attempt(level)
+end
+local function thin(a)
+    local n=#a.x
+    for _,key in ipairs({'x','y','speed','air','jump'}) do
+        local list,kept=a[key],{}
+        for i=1,n,2 do kept[#kept+1]=list[i] end
+        a[key]=kept
+    end
+    a.step=a.step*2
+end
+local function add(a,x,y,speed,air)
+    local n=#a.x+1
+    a.x[n],a.y[n],a.speed[n],a.air[n],a.jump[n]=x,y,speed,air,false
+end
+local function land(a,f)
+    a.flight=nil
+    -- The points of the flight are the last ones; a bump turns back into road.
+    local jump=f.time>=M.AIR and (not f.first or f.y-a.py>=M.DROP) and #a.jumps+1 or false
+    if jump then a.jumps[jump]={from=not f.first and {f.x,f.y} or nil,to={a.px,a.py},top={f.tx,f.top},length=math.abs(a.px-f.x),height=f.top-f.y,time=f.time,speed=f.speed} end
+    for i=#a.x,1,-1 do
+        if not a.air[i] then break end
+        a.air[i],a.jump[i]=jump and true or false,jump
+    end
+end
+-- One completed step: chassis centre, its speed, whether the vehicle touches anything, whether it crashed.
+function M.observe(x,y,speed,ground,crashed,dt)
+    local a=M.live
+    if not a or a.crash then return end
+    local first=a.px==nil
+    if not first then a.length=a.length+math.sqrt((x-a.px)^2+(y-a.py)^2) end
+    a.px,a.py=x,y
+    local f=a.flight
+    if ground and f then
+        add(a,x,y,f.speed,true);land(a,f)
+    elseif not ground then
+        if not f then f={x=x,y=y,tx=x,top=y,time=0,first=first};a.flight=f;add(a,x,y,speed,true) end
+        if y>f.top then f.tx,f.top=x,y end
+        f.time,f.speed=f.time+dt,speed
+    end
+    local n=#a.x
+    if n==0 or (x-a.x[n])^2+(y-a.y[n])^2>=a.step^2 then add(a,x,y,speed,not ground) end
+    if crashed then add(a,x,y,speed,not ground);a.crash={x,y} end
+    if #a.x>M.LIMIT then thin(a) end
+end
+-- Back to the editor: the run belongs to the open document when that is the course it was driven on. changed: tells whether
+-- two courses drive differently (editor_doc.course_changed); course: the open document, compiled.
+function M.hand_over(instance,course,changed)
+    local a=enough(M.live) and M.live or M.last
+    if a and course and not changed(a.level,course) then
+        a.instance,a.level=instance,course
+        M.shown=a
+    end
+    M.live,M.last=nil,nil
+end
+-- The run to show for a document instance, and whether its course was changed since.
+function M.of(instance,course,changed)
+    local a=M.shown
+    if not a or a.instance~=instance then return nil end
+    -- The compiled course is a new table after every edit.
+    if a.compared~=course or a.stale==nil then a.compared,a.stale=course,not course or changed(a.level,course) end
+    return a,a.stale
+end
+-- The nearest point within reach, or nil.
+function M.near(a,x,y,reach)
+    local best,at=reach*reach,nil
+    for i=1,#a.x do
+        local d=(a.x[i]-x)^2+(a.y[i]-y)^2
+        if d<=best then best,at=d,i end
+    end
+    return at
+end
+-- brief: only what a jump was like, nothing about the road.
+function M.describe(a,i,brief)
+    local j=a.jump[i] and a.jumps[a.jump[i]]
+    if j then return string.format('Jump: %.1f m long, %s%.1f s, lands at %.1f m/s',j.length,j.height>=.1 and string.format('%.1f m high, ',j.height) or '',j.time,j.speed) end
+    return not brief and string.format('Last run: %.1f m/s here',a.speed[i]) or nil
+end
+return M

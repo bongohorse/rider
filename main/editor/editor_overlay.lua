@@ -27,7 +27,9 @@ function M.init()
     for i=1,M.BOUNDS do o.bounds[i]=box(o) end
     o.snap=box(o)
     o.readout=gui.new_text_node(vmath.vector3(0,0,0),"");o.nodes=o.nodes+1
-    gui.set_font(o.readout,"default");gui.set_pivot(o.readout,gui.PIVOT_SW);gui.set_scale(o.readout,vmath.vector3(0.42,0.42,1))
+    gui.set_font(o.readout,"readout");gui.set_pivot(o.readout,gui.PIVOT_SW);gui.set_scale(o.readout,vmath.vector3(0.42,0.42,1))
+    -- A dark rim keeps it readable on a bright sky.
+    gui.set_outline(o.readout,vmath.vector4(0.03,0.05,0.08,1))
     gui.set_enabled(o.readout,false)
     -- Two fixed probes measure canvas pixels per GUI unit (adjust mode and window size included).
     o.probe0=box(o,vmath.vector4(0,0,0,0));o.probe1=box(o,vmath.vector4(0,0,0,0))
@@ -95,8 +97,8 @@ function M.readout(o,p,text,area)
     gui.set_enabled(o.readout,p~=nil and text~="")
     if not p then return end
     gui.set_text(o.readout,text)
-    local width=math.max(32,math.min(#text*8*o.s,area.x1-area.x0-16*o.s))
-    local height=math.max(20,math.ceil(#text*8*o.s/width)*20)*o.s
+    local width=math.max(32,math.min(#text*9*o.s,area.x1-area.x0-16*o.s))
+    local height=math.max(20,math.ceil(#text*9*o.s/width)*20)*o.s
     gui.set_line_break(o.readout,true)
     gui.set_size(o.readout,vmath.vector3(width/o.s,height/o.s,0))
     local x=math.max(area.x0+8*o.s,math.min(p[1]+14*o.s,area.x1-width-8*o.s))

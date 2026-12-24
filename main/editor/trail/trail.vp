@@ -1,0 +1,19 @@
+#version 140
+in highp vec3 position; // z: half width in pixels
+in lowp vec4 color; // a: 1 for a ring
+in highp vec2 texcoord0; // offset in pixels
+out lowp vec4 var_color;
+out mediump vec3 var_place; // offset and half width in pixels
+out lowp float var_alpha;
+uniform vs_uniforms {
+    highp mat4 world_view_proj;
+    highp vec4 trail; // engine units per pixel, opacity
+};
+void main() {
+    // One pixel more than the shape, for its soft edge.
+    vec2 offset=texcoord0*(position.z+1.0)/position.z;
+    gl_Position=world_view_proj*vec4(position.xy+offset*trail.x,0.0,1.0);
+    var_color=color;
+    var_place=vec3(offset,position.z);
+    var_alpha=trail.y;
+}
