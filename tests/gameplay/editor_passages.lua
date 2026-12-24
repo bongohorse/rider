@@ -137,6 +137,25 @@ do
     d,e=level({line('o1',0,0,20,0),line('o2',32,0,80,0),line('o3',-5,-12,90,-12),coin('o4',26,1),coin('o5',26,-11)});local bridge=assert(require('main.editor.editor_mechanisms').new_gadget({kind='bridge',set={length=12}},'o6',{20,0}));e.objects[6],e.next_id=bridge,7;valid(d)
     c=assert(P.cut(e,{10,0},{50,0},4));assert(#c.objects==4 and types(c).bridge==1 and types(c).coin==1)
     assert(P.insert(e,ready.hill,{20,0},4));valid(d);assert(E.find(e,'o6').position[1]==48 and E.find(e,'o4').position[1]==54 and E.find(e,'o5').position[1]==26 and E.find(e,'o3').points[1][1]==-5)
+    -- A road that dives below the place and comes up behind the opened road stays, with its coin and FINISH.
+    for _,at in ipairs({20,60}) do
+        d,e=level({line('o1',0,0,60,0),{id='o2',type='line',points={{10,-6},{60,-6},{75,0},{140,0}}},coin('o3',120,1)});e.finish={position={135,0},direction=1};assert(P.insert(e,ready.hill,{at,0},4));valid(d)
+        assert(E.find(e,'o2').points[1][1]==10 and E.find(e,'o3').position[1]==120 and e.finish.position[1]==135,'placed at '..at)
+    end
+    -- Shapes sunk into the ground, lying on a slope or flush across a gap belong to it, however low a road runs below.
+    local function hull(id,...) return {id=id,type='hull',vertices={...}} end
+    for i,case in ipairs({{{line('o1',0,0,80,0)},hull('o2',{50,-.5},{54,-.5},{54,1},{50,1})},{{{id='o1',type='line',points={{0,0},{40,0},{80,10}}}},hull('o2',{50,2.5},{54,3.5},{54,4.5},{50,3.5})}}) do
+        d,e=level({case[1][1],line('o3',-5,-12,90,-12),case[2]});c=assert(P.cut(e,{45,1},{70,i==1 and 0 or 7.5},4));assert(types(c).hull==1,'cut '..i)
+        assert(P.insert(e,ready.hill,{20,0},4));valid(d);assert(E.find(e,'o2').vertices[1][1]==78,'shape '..i)
+    end
+    d,e=level({line('o1',0,0,20,0),line('o2',26,0,80,0),line('o3',-5,-12,90,-12),platform('o4',20,-1)});e.objects[4].params.width=6;e.objects[4].params.height=1
+    assert(P.insert(e,ready.hill,{10,0},4));valid(d);assert(E.find(e,'o4').at[1]==48 and E.find(e,'o2').points[1][1]==54)
+    -- What hangs over a jump of the road above belongs to that road.
+    d,e=level({line('o1',0,0,100,0),line('o2',5,8,30,8),line('o3',36,8,90,8),coin('o4',33,9.5),coin('o5',33,1)});c=assert(P.cut(e,{10,0},{60,0},4));assert(types(c).coin==1 and #c.objects==2)
+    d,e=level({line('o1',0,0,100,0),{id='o2',type='prefab',kind='kicker',at={10,8},params=require('main.editor.editor_prefab').defaults('kicker')}});local far=D.exit(e.objects[2]);local x0,x1=D.parts(e.objects[2])[1],D.parts(e.objects[2])[2];local mid=(x0[#x0][1]+x1[1][1])/2
+    e.objects[3],e.next_id=coin('o3',mid,11),4;valid(d);assert(far[1]>mid and P.insert(e,ready.hill,{mid-1,0},4));valid(d);assert(E.find(e,'o3').position[1]==mid,'the coin left its jump')
+    -- Two roads that only touch: a stretch up to that point is the left one, also if the right one was drawn first.
+    d,e=level({line('o1',30,0,60,0),line('o2',0,0,30,0)});s=P.shape(assert(P.cut(e,{10,0},{30,0},4)));assert(s.exit.p[1]==20);s=P.shape(assert(P.cut(e,{30,0},{50,0},4)));assert(s.exit.p[1]==20)
     -- Decorations: the same places on a line drawn right to left, none on a wall that is left out, no marks, no hidden ones.
     d,e=level({line('o1',60,0,0,0)});decor(e,{item('d1','o1',10)});e.decorations.items[1].locked=true;c=assert(P.from(e,{'o1'}));local x=deco.resolve(D.parts(c.objects[1]),c.decorations[1].distance,0,false);assert(math.abs(x-50)<1e-6 and not c.decorations[1].locked and P.usable(c))
     e.decorations.items[1].hidden=true;assert(not assert(P.cut(e,{10,0},{55,0},4)).decorations)
