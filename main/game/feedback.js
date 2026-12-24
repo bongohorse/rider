@@ -10,14 +10,14 @@
   };
   api.fallback = text => {
     if(panel)panel.remove();
-    panel=document.createElement('section');panel.id='rider-feedback-panel';
-    panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;width:min(480px,90vw);padding:12px;background:#18313b;color:white;border:1px solid #68cdbc;font:14px sans-serif';
+    panel=document.createElement('section');panel.id='rider-feedback-panel';panel.className='rider-box';
+    panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;box-sizing:border-box;width:min(520px,calc(100vw - 24px));padding:16px';
     const heading=document.createElement('p');heading.textContent='Clipboard unavailable. Select and copy this report:';
     const field=document.createElement('textarea');field.id='rider-feedback-text';field.value=text;field.readOnly=true;
     field.style.cssText='box-sizing:border-box;width:100%;height:230px;font:12px monospace';
     const retry=document.createElement('button');retry.textContent='Try copy again';retry.onclick=()=>api.copy();
     const close=document.createElement('button');close.textContent='Close';close.onclick=api.close;
-    panel.append(heading,field,retry,close);(document.getElementById('app-container')||document.body).append(panel);
+    retry.style.marginRight='8px';panel.append(heading,field,retry,close);(document.getElementById('app-container')||document.body).append(panel);
     api.visible=true;api.status='Select text to copy';field.focus();field.select();
     if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{api.status='Exit fullscreen to copy report';});
   };

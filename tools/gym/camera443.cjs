@@ -41,10 +41,11 @@ function measurementBudget(scn){
   required_hold_until_tick:scn.bOnlyUntil??null,hold_tick:null,step_tick:null,
   horizon_tick:scn.ticks,required_b_only_span:scn.b_lead?60:null,required_post_step_ticks:90,probe_capacity:480};
 }
+function inWindow(budget,phase){return phase==='toggle'?budget.toggle_tick<budget.required_hold_until_tick-60:budget.step_tick<budget.horizon_tick-90;}
 function verifyMeasurementWindow(budget,phase){
- if(phase==='toggle')assert(budget.toggle_tick<budget.required_hold_until_tick-60,
+ if(phase==='toggle')assert(inWindow(budget,phase),
   budget.scenario+': toggle too late for the B-only window; budget='+JSON.stringify(budget));
- else if(phase==='step')assert(budget.step_tick<budget.horizon_tick-90,
+ else if(phase==='step')assert(inWindow(budget,phase),
   budget.scenario+': taps took too long to leave a measured window ('+budget.step_tick+'); budget='+JSON.stringify(budget));
  else throw Error('Unknown camera measurement phase: '+phase);
 }
@@ -316,12 +317,18 @@ if(require.main===module){
     assert(sameValues(values(fresh),DEFAULTS)&&sameValues(await owner(a.p),DEFAULTS),label+': fresh settings are not the defaults');
     await waitTick(a.p,scn.ticks);const A=await traces(a.p);A.report=await result(a.p,scn);
     await a.p.screenshot({path:path.join(out,`cam443-${label}-a.png`)});await a.ctx.close();
-    const t=await open(label+'-switch',scn.query);
-    await panel(t.p,true,label+' open menu');
-    await waitTick(t.p,scn.toggleAt);
-    const toggled=await command(t.p,'toggle',null,label+' Cam A -> B',{mode:'b'});
-    const toggleSeq=toggled.settings_seq;
-    measurement.toggle_tick=await tick(t.p);
+    // A busy host can click too late for the B-only window. That says nothing about the camera, so the run starts again on
+    // a new page, at most twice; the window itself stays as long as it is.
+    let t,toggleSeq;
+    for(measurement.attempts=1;;measurement.attempts++){
+     t=await open(label+'-switch',scn.query);
+     await panel(t.p,true,label+' open menu');
+     await waitTick(t.p,scn.toggleAt);
+     toggleSeq=(await command(t.p,'toggle',null,label+' Cam A -> B',{mode:'b'})).settings_seq;
+     measurement.toggle_tick=await tick(t.p);
+     if(!scn.b_lead||measurement.attempts===3||inWindow(measurement,'toggle'))break;
+     await t.ctx.close();
+    }
     if(scn.b_lead){
      // #486: a fast host used to step the height after only ~28 B ticks. Give the
      // unmodified B camera a fixed vehicle-tick window to develop its downhill lead.
