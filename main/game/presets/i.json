@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "key": "i",
+  "values": {
+    "spring_hz": 2.4,
+    "damping": 0.45,
+    "motor_speed": -44,
+    "drive_torque": 3400,
+    "brake_torque": 4600,
+    "reverse_speed": 12,
+    "reverse_threshold": 60,
+    "reverse_delay": 0.15,
+    "lean_torque": 95,
+    "lean_rate_max": 7,
+    "camera_height": 250,
+    "camera_lift": 70,
+    "camera_response": 6,
+    "camera_look_seconds": 0.2,
+    "camera_look_max": 170,
+    "camera_zoom": 0.82,
+    "camera_zoom_min": 0.55,
+    "camera_zoom_speed": 1150,
+    "ground_lean_torque": 220,
+    "ground_rate_max": 3,
+    "coast_torque": 150,
+    "rolling_resistance": 0.08,
+    "air_pitch_damping": 55,
+    "tip_assist": 300,
+    "free_roll": 1
+  }
+}

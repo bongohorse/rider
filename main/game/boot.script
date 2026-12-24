@@ -57,7 +57,8 @@ local function switch(self,request)
     self.edit,self.play=request.edit,request.play
     -- Loop latency (R15): the world reports trigger -> drive-ready from this loader-side trigger time.
     self.requested,self.parse_ms=request.requested,request.parse_ms
-    self.preset=request.preset or self.preset
+    -- Another preset in the request is judged anew; station keys send the current one along, and its note stays.
+    if request.preset and request.preset~=self.preset then self.preset,self.preset_invalid=request.preset,nil end
     self.generation=self.generation+1
     self.loading,self.deadline=true,0
     -- A20: every new world (station, Edit/Play, import) starts running at 1.0, so measurements start comparable.
@@ -272,7 +273,9 @@ function update(self,dt)
     levels.poll(self.levels,self,dt)
     if self.initial_course and not self.loading and not self.levels.progress.checking then
         local id=self.initial_course;self.initial_course=nil
-        if levels.allowed(self.levels,id) then msg.post('#script','select_station',{id=id,preset=vehicle_preset.default()}) end
+        -- The address may name a setup too (?preset=h); the controller checks it like on the first course.
+        local preset=html5 and html5.run("(new URLSearchParams(location.search).get('preset') || '').slice(0,16)") or ''
+        if levels.allowed(self.levels,id) then msg.post('#script','select_station',{id=id,preset=preset~='' and preset or vehicle_preset.default()}) end
     end
     if html5 then
         local ok,r=pcall(json.decode,html5.run("(()=>{const r=window.riderLevelsRequest;window.riderLevelsRequest=null;return JSON.stringify(r||null)})()"))
@@ -413,7 +416,7 @@ function on_message(self,id,data,sender)
         msg.post("#ui","custom_status",{text="Use the terrain comparison controls; editor and saved levels are unchanged."})
         return
     end
-    if id==hash("preset_changed") then self.preset,self.preset_refused=data.key,data.refused
+    if id==hash("preset_changed") then self.preset,self.preset_refused,self.preset_invalid=data.key,data.refused,data.invalid
     -- A20 pause/slow motion: play worlds only. Pausing stops ticks at once; any running factor is set only after
     -- the controller acknowledged (time_ready) and cleared its input, so no tick runs with input from before.
     elseif id==hash("run_stop") and data.generation==self.generation and catalog.index(self.station)~=nil and not self.loading then
@@ -472,7 +475,7 @@ function on_message(self,id,data,sender)
         msg.post(sender,"init")
         time_scale.apply(self.time,sender,editor.mode=="edit")
         if self.world_loads>1 or self.station=="custom" or self.force_course then
-            msg.post("gym:/owner#script","configure_station",{id=self.station,speed=self.speed,preset=self.preset,preset_refused=self.preset_refused,generation=self.generation,
+            msg.post("gym:/owner#script","configure_station",{id=self.station,speed=self.speed,preset=self.preset,preset_refused=self.preset_refused,preset_invalid=self.preset_invalid,generation=self.generation,
                 snapshot=self.snapshot,note=self.note,requested=self.requested,parse_ms=self.parse_ms,edit=self.edit,
                 practice_only=self.levels and levels.dev_only(self.levels,self.station) or nil})
         end

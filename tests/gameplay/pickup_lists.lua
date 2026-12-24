@@ -144,6 +144,7 @@ for _,c in ipairs({
     -- #669: indicator=false needs coin version 4; any other value is refused.
     {level(items('[{"id":"coin-a","position":[5,1.5],"indicator":false}]'),FUEL),'Unsupported pickup indicator/version (unsupported)'},
     {level(items('[{"id":"coin-a","position":[5,1.5],"indicator":true}]',4),FUEL),'Unsupported pickup indicator/version (unsupported)'},
+    {level(items('[{"id":"coin-a","position":[5,1.5],"indicator":false}]',4),nil,3),'A pickup without indicator requires station schema 4 (unsupported)'},
     {level('[]',FUEL),'Unsupported coin pickup version (unsupported)'},
     {level('{"version":1,"items":[],"extra":1}',FUEL),'Unsupported coin pickup field extra (unsupported)'},
     {level(items('['..COIN..','..COIN..']'),FUEL),'Invalid/duplicate coin pickup ID or position'},
