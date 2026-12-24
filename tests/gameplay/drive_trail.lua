@@ -49,13 +49,21 @@ do
     T.start(LEVEL);drive({{.5,8,0,false},{1,8,0,true}});a=shown();assert(#a.jumps==0,'the buggy settles at the start')
     T.start(LEVEL);drive({{1,8,0,true},{1,8,3,false}});a=shown();assert(#a.jumps==0 and a.air[#a.x])
 end
--- Retry and straight back keeps the run before; a real new run replaces it. A crash ends the run.
+-- Retry and straight back keeps the run before, also when the next run starts fast by itself; a real new run replaces it. A
+-- crash ends the run, and a flight like a landing does.
 do
-    T.start(LEVEL);drive({{1,8,0,true}});T.observe(8.1,1,8,true,true,DT);drive({{1,8,0,true}},8.1);T.start(LEVEL);drive({{.2,8,0,true}})
-    local a=shown();near(a.crash[1],8.1);assert(a.length>7.9 and a.length<8.1,'nothing after the crash')
-    T.start(LEVEL);drive({{1,8,0,true}});T.start(LEVEL);drive({{2,8,0,true}},100);a=shown();assert(a.x[1]>=100 and not a.crash)
-    -- Play and straight back: the picture of the last real run stays.
-    T.start(LEVEL);drive({{.2,8,0,true}});assert(shown()==a)
+    T.start(LEVEL);local x=drive({{3,8,0,true}});T.observe(x,1,8,true,true,DT);drive({{1,8,0,true}},x);T.start(LEVEL);drive({{1,12,0,true}},50)
+    local a=shown();near(a.crash[1],x);assert(a.length>23 and a.length<24.1,'nothing after the crash')
+    T.start(LEVEL);drive({{3,8,0,true}});T.start(LEVEL);drive({{3,8,0,true}},100);a=shown();assert(a.x[1]>=100 and not a.crash)
+    -- Play and straight back: the picture of the last real run stays. A short test run shows when nothing better was driven.
+    T.start(LEVEL);drive({{.2,8,0,true}});assert(shown()==a);T.start(LEVEL);drive({{1,8,0,true}},200);assert(shown().x[1]>=200)
+    T.start(LEVEL);local px,py=drive({{1,10,0,true},{1,10,5,false}});T.observe(px+.1,py,11,false,true,DT);a=shown();assert(a.crash and #a.jumps==1 and a.air[#a.x] and a.jump[#a.x]==1)
+end
+-- The whole line answers, not only its points.
+do
+    T.start(LEVEL);drive({{3,13,0,true}});local a=shown()
+    for x=1,38,.01 do local i=T.near(a,x,1.02,.05);assert(i and math.abs(a.x[i]-x)<.23,x) end
+    assert(T.near(a,45,1,.5)==nil and T.near(a,20,1.6,.5)==nil)
 end
 -- Only the document of the driven course shows it; after a change it is old, after Undo it is current again.
 do
