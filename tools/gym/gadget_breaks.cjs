@@ -119,11 +119,10 @@ module.exports=async function(h){
  }
  for(const r of measurements.objects_bridge_replays=await repeats([0,20,100]))assert.ok(r.max_position_m<.001,'Retry after '+r.before+' ticks: apart by '+r.max_position_m);
  cases.push('bridge_and_breaking_replay_the_same');
- await key('e');await edit();
+ const session=(await state()).session_generation;await key('e');await edit();
 
  // 6. With a crate behind it, pushed along: within the tolerance declared in replay.lua (the verdict). Exact repeats are not
  // in the hands of the game there: the engine links contacts that begin together by ids it reuses (docs/contracts/physics.md).
- const session=(await state()).session_generation;
  await importText(JSON.stringify({...COURSE,id:'objects-crate',name:'Breaking things and a crate',mechanisms:{...COURSE.mechanisms,crates:[{id:'crate',position:[46,1.6]}]}}),'objects-crate.json');await settle();await key('e');
  await wait(g=>window.riderMechanisms?.session_generation>g&&window.riderMechanisms.gadgets&&window.riderMechanisms.sequence>=2,session);
  measurements.objects_crate_replays=await repeats([0,100]);
