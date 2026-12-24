@@ -1,25 +1,14 @@
 ---
 name: Decision
-about: A question only the maintainer can answer; close when the answer is recorded
-title: "[Area] Decide: "
+about: A question only Claudio can answer
+title: "[Area] The question"
 labels: ["decision", "status: needs go"]
 ---
 
-## Question
-One question, answerable with a choice.
-
-## Measured facts
-What is known (numbers, links to evidence); what is NOT RUN.
+The question in one line.
 
 ## Options
-1. … — consequence
-2. … — consequence
+1. … (what follows from it; name the recommended one)
+2. …
 
-## Out of scope
-- …
-
-## Decision needed by / blocks
-#… / nothing
-
-## Notes
-Record the answer here with date and quote, then close.
+Closed with Claudio's answer as a dated quote.

@@ -1,27 +1,14 @@
 ---
 name: Epic
-about: Outcome delivered by several sub-issues (never by its own PR)
-title: "[Area] … (epic)"
+about: A group of issues with one result
+title: "[Area] What is possible afterwards"
 labels: ["epic", "status: needs go"]
 ---
 
-## Outcome
-What the player/maintainer can do when this is done.
-
-## Why
-Reason and priority in one paragraph.
-
-## Order
-1. #… — one line
-2. #… — one line (after 1)
-
-Sub-issues are attached in this order; only issues with a recorded GO may start.
-
-## Out of scope
-- … (owned by #…)
+## Goal
+What the player or builder can do when all of it is done.
 
 ## Done when
 - [ ] …
 
-## Links
-Contracts, reports, research.
+The issues are attached as sub-issues, in the order in which they are built.
