@@ -1,6 +1,7 @@
 // #689-#693, part of Gym ea2: what the course objects do in the engine. The course comes as a plain station file
 // without editor data, so opening it as lines has to keep every object. Read-only state, keyboard input.
 const assert=require('node:assert/strict'),path=require('node:path');
+const pointer=require('./pointer.cjs');
 const O=(id,kind,x,y,set)=>({id,kind,position:[x,y],...set});
 const RAD=Math.PI/180;
 // START at x 2. Behind it a slope with a boulder, ahead a zone without drive, a turbo, two belts and a seesaw.
@@ -16,6 +17,10 @@ const COURSE={schema:5,units:'metres',id:'objects-drive',name:'Objects in motion
   O('idle','conveyor',84,0,{length:6,speed:0}),O('still','box',84,.6,{width:1,height:1}),
   O('lift','turbo',120,4,{length:8,height:3,angle:90*RAD,push:25,limit:15}),O('float','ball',120,.6,{radius:.5}),
   O('tilt','seesaw',100,1.2,{length:6,limit:20*RAD,angle:20*RAD}),O('weight','ball',102.4,4,{radius:.5,material:'metal'})]}};
+// A fast belt against the buggy, and one that carries a box up a slope.
+const AGAINST={...COURSE,id:'objects-against',name:'Against the belt',chains:[[[160,20],[60,0],[-30,0]]],hulls:[],
+ mechanisms:{...COURSE.mechanisms,crates:[],gadgets:[O('fast','conveyor',22,0,{length:12,speed:-10}),
+  O('up','conveyor',80,4.02,{length:14,speed:4,angle:Math.atan(.2)}),O('climber','box',76,3.9,{width:1,height:1})]}};
 module.exports=async function(h){
  const {page,ed,doc,key,settle,edit,importText,out,measurements}=h;const cases=[];
  const state=()=>page.evaluate(()=>window.riderMechanisms),replay=()=>page.evaluate(()=>window.riderReplay);
@@ -72,6 +77,44 @@ module.exports=async function(h){
  measurements.objects_replay=runs;console.log(JSON.stringify(runs));
  for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH');}
  cases.push('course_objects_replay_the_same_twice');
+ await key('e');await edit();
+
+ // 4. Against a belt of 10 m/s: it slows the buggy and pushes it back without throwing it into the air, also at the
+ // end the wheels meet first. The belts are where they were, and the box climbs its slope.
+ await importText(JSON.stringify(AGAINST),'objects-against.json');await settle();await key('e');
+ await wait(()=>window.riderMechanisms?.gadgets?.objects?.length===3&&window.riderMechanisms.sequence>=2);
+ await wait(()=>window.riderMechanisms.ticks>=60);const rest=(await replay()).y;
+ await page.evaluate(()=>{const way=window.riderWay=[];(function look(){const r=window.riderReplay;if(r&&r.ticks!==way.at(-1)?.t)way.push({x:r.x,y:r.y,t:r.ticks});if(way.length<4000)requestAnimationFrame(look);})();});
+ await page.keyboard.down('ArrowUp');try{await wait(()=>window.riderReplay.x>16.5);}finally{await page.keyboard.up('ArrowUp');}
+ await page.waitForTimeout(3500);
+ const met=await page.evaluate(()=>window.riderWay),after=await state();
+ measurements.objects_against={furthest:Math.max(...met.map(p=>p.x)),end:met.at(-1).x,hop:Math.max(...met.map(p=>p.y))-rest,belts:['fast','up'].map(id=>[gadget(after,id).x,gadget(after,id).y]),climbed:gadget(after,'climber').x-76};
+ console.log(JSON.stringify(measurements.objects_against));
+ const ran=measurements.objects_against;
+ assert.ok(ran.furthest>16.5&&ran.end<ran.furthest-5,'pushed back from '+ran.furthest+' to '+ran.end);assert.ok(ran.hop<.25,'thrown up '+ran.hop+' m');
+ // A step may have moved a belt by its speed for one tick when the state was read.
+ assert.ok(Math.abs(ran.belts[0][0]-22)<.2&&Math.abs(ran.belts[0][1])<.01&&Math.abs(ran.belts[1][0]-80)<.2&&Math.abs(ran.belts[1][1]-4.02)<.05,'belts moved to '+ran.belts);
+ assert.ok(ran.climbed>4,'climbed '+ran.climbed);
+ await key('e');await edit();
+ cases.push('course_objects_belt_against_the_buggy');
+
+ // 5. A fast screen: frames come without a physics step in between, also while a course loads. Every load has to
+ // wait for the first step before it gives the bodies their shapes (engine pitfall 12).
+ const last=(await replay()).generation;await key('e');
+ // The counter is tapped once this session's own HUD is up.
+ await wait(g=>window.riderReplay.generation>g&&window.riderReplay.ticks>60&&window.riderMechanisms?.sequence>=2&&window.riderFpsCounter,last);
+ await page.evaluate(()=>{const raf=window.requestAnimationFrame.bind(window);window.riderFast=true;window.requestAnimationFrame=cb=>window.riderFast?setTimeout(()=>cb(performance.now()),2):raf(cb);});
+ for(const cap of [90,120]){
+  await pointer.tap(page,await pointer.hudPoint(page,'fps'),{label:'cap '+cap});await wait(cap=>window.riderFpsCounter.cap===cap,cap);
+ }
+ await wait(()=>window.riderFpsCounter.fps>100);measurements.objects_fast_fps=(await page.evaluate(()=>window.riderFpsCounter)).fps;
+ for(let i=0;i<12;i++){
+  const before=(await state()).session_generation;await key('e');await edit();await key('e');
+  await wait(g=>window.riderMechanisms?.session_generation>g&&window.riderMechanisms.sequence>=2,before);
+ }
+ await page.evaluate(()=>{window.riderFast=false;});console.log('fast '+measurements.objects_fast_fps);
+ for(const cap of [144,0,30,60]){await pointer.tap(page,await pointer.hudPoint(page,'fps'),{label:'cap '+cap});await wait(cap=>window.riderFpsCounter.cap===cap,cap);}
+ cases.push('course_objects_load_on_fast_screens');
  await key('e');await edit();
  return cases;
 };

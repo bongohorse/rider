@@ -2,8 +2,8 @@
 -- module from the same places as crates, plates and gates: spawn in setup, attach once the terrain body
 -- exists, reset and fixed inside the owner's tick. The seed shape of the two templates is replaced by
 -- the shape the course declares, so one template serves every size.
--- A running belt has a kinematic template of its own: the engine reads the seed shape of a body that turns
--- from static to kinematic later, after it was replaced, and stops (engine pitfall 12).
+-- The engine reads the seed shape of every body that is not static in the first step after it was made, so
+-- attach waits for that step, and a running belt has a kinematic template of its own (engine pitfall 12).
 local kinds=require 'main.game.gadget_kinds'
 local logic=require 'main.game.gadget_logic'
 local looks=require 'main.game.gadget_look'
@@ -29,6 +29,7 @@ function M.spawn(list)
     if not ok then M.remove(s);error(err) end
     return s
 end
+function M.waits(s,steps) return steps<1 end
 local function shape(item)
     local o,values=item.spec,item.body_type=='dynamic' and kinds.body(item.spec) or {friction=.8,bounce=0}
     -- Only the seed is on the body here; it goes first, because a shape index may change on creation.
@@ -127,7 +128,7 @@ function M.state(s)
         local t={id=item.spec.id,kind=item.kind}
         if item.body_type=='dynamic' then
             local p=sample(item.body);t.x,t.y,t.vx,t.vy=p.x,p.y,p.vx,p.vy;t.angle=b2d.body.get_angle(item.body);t.mass=b2d.body.get_mass(item.body);t.joints=#b2d.body.get_joints(item.body)
-        end
+        elseif running(item.spec) then local p=sample(item.body);t.x,t.y=p.x,p.y end
         list[i]=t
     end
     return {objects=list,motor_off=s.logic.motor_off,launches=s.launches or 0,wheel=s.wheel}

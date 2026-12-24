@@ -246,7 +246,7 @@ local function setup(self)
     -- The loader treats a level as loaded (and saves it) only once the vehicle is drive-ready.
     if self.testcase ~= "a1" then
         local spawned,spawn_err=pcall(function()
-            self.vehicle = vehicle.spawn()
+            self.vehicle = vehicle.spawn();self.spawned_ticks=self.fixed_ticks
             if self.station.seesaw then self.seesaw=seesaw.spawn(self.station.seesaw) end
             if self.station.mechanisms then self.mechanisms=mechanisms.spawn(self.station.mechanisms) end
         end)
@@ -535,7 +535,8 @@ function update(self, dt)
     if self.mobile.replay then race.practice(self,"Record/replay");replay.toggle_play(self) end
     if self.mobile.station then msg.post("main:/loader#script","select_station",{id=self.mobile.station,preset=self.preset}) end
     if self.scenario then self.scenario.update_before(self) end
-    if self.vehicle and not self.vehicle.ready then
+    -- The course objects give their bodies new shapes: that has to wait for a physics step (gadgets.lua).
+    if self.vehicle and not self.vehicle.ready and not (self.mechanisms and mechanisms.waits(self.mechanisms,self.fixed_ticks-self.spawned_ticks)) then
         local placed,err=pcall(function()
             vehicle.attach(self.vehicle)
             if self.seesaw then seesaw.attach(self.seesaw,self.terrain) end

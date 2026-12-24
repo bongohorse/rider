@@ -39,7 +39,7 @@ Binding rules for all physics and gameplay-simulation work on pinned Defold 1.14
 
 ## Course objects
 
-- `main/game/gadgets.lua` owns the bodies and joints of balls, boxes, barrels, boulders, pads and seesaws. It runs inside the controller's one fixed tick, like crates, plates and gates.
+- `main/game/gadgets.lua` owns the bodies and joints of balls, boxes, barrels, boulders, pads and seesaws. It runs inside the controller's one fixed tick, like crates, plates and gates. Their bodies get their shapes only after the first physics step ([pitfall 12](engine-pitfalls.md#entries)).
 - Zones and pads (turbo, motor zone, spring, conveyor) are decided once per tick in the pure `gadget_logic.lua`. The result is one velocity change that applies to the chassis and both wheels alike (or to one loose body), so a zone never works against the suspension. A zone acts only below its set speed; it never brakes.
 - A running conveyor is a kinematic body: each tick it starts at its place with the belt's speed, so it stays where it is and Box2D's friction carries boxes and crates, uphill as far as they grip. What rolls (the buggy, balls, barrels, boulders) would only spin on it, so the belt pushes it as a zone. At speed 0 it is ordinary ground.
 - A motor zone removes the drive (`command.motor_off`); brakes and lean stay.

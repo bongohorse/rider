@@ -106,6 +106,8 @@ function M.fixed(s,dt,active)
  logic.tick(s.logic,dt,s.occupants,s.blocked,s.positions)
  for _,o in ipairs(s.gates) do local r=s.logic.gates[o.spec.id];b2d.joint.set_motor_speed(o.joint,r.speed/scale());if r.speed~=0 then b2d.joint.wake_bodies(o.joint) end end
 end
+-- Whether attach has to wait: steps is the number of physics steps since spawn.
+function M.waits(s,steps) return s.gadgets~=nil and gadgets.waits(s.gadgets,steps) end
 -- Whether a motor zone holds the engine off in this tick.
 function M.motor_off(s) return s.gadgets~=nil and gadgets.motor_off(s.gadgets) end
 function M.update(s,dt) if s.gadgets and s.ready then gadgets.update(s.gadgets,dt) end end
