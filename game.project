@@ -47,6 +47,9 @@ show_made_with_defold = 0
 [sprite]
 max_count = 1024
 
+[mesh]
+max_count = 160
+
 [label]
 max_count = 1024
 

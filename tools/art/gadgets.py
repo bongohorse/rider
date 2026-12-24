@@ -541,11 +541,75 @@ FILES = {
 }
 
 
+SIDES = ('wood', 'metal', 'stone', 'rubber', 'glass', 'barrel', 'belt')
+
+
+def sides():
+    """The tops and sides of things with depth (gadget_depth.lua): one row each, 2 m wide, front edge at the bottom."""
+    sheet, d, W, H = canvas(256, 640)
+    rng = random.Random(SEED+698)
+    for r, name in enumerate(SIDES):
+        y0, y1 = (r*80+8)*SS, (r*80+72)*SS
+        body = (0, y0-8*SS, W, y1+8*SS)
+        if name == 'wood':
+            d.rectangle(body, fill=solid(WOOD[1]))
+            for k in range(3):
+                a, b = y0+(y1-y0)*k/3, y0+(y1-y0)*(k+1)/3
+                d.rectangle((0, a, W, b), fill=solid(mix(WOOD[1], WOOD[2] if k % 2 else WOOD[0], rng.uniform(.10, .26))))
+                d.rectangle((0, a, W, a+SS*1.2), fill=solid(mix(WOOD[1], WOOD[2], .8)))
+                d.rectangle((0, b-SS*1.6, W, b), fill=solid(mix(WOOD[0], INK, .35)))
+                for _ in range(8):
+                    x, y, run = rng.uniform(0, W*.9), rng.uniform(a+(b-a)*.3, b-(b-a)*.3), rng.uniform(.04, .1)*W
+                    d.line((x, y, x+run, y), fill=solid(mix(WOOD[0], WOOD[1], .4)), width=SS)
+                for x in (W*.06, W*.56):
+                    q = 1.8*SS
+                    d.ellipse((x-q, (a+b)/2-q, x+q, (a+b)/2+q), fill=solid((74, 58, 52)))
+        elif name == 'metal':
+            shade_box(d, body, mix(METAL[1], METAL[2], .65), METAL[1], 10, True)
+            for x in range(0, W, W//4):
+                d.line((x, y0-8*SS, x, y1+8*SS), fill=solid(mix(METAL[0], METAL[1], .4)), width=SS*2)
+                d.line((x+SS*2, y0-8*SS, x+SS*2, y1+8*SS), fill=solid(METAL[2]), width=SS)
+                for y in (y0+12*SS, y1-12*SS):
+                    q = 2.6*SS
+                    d.ellipse((x+14*SS-q, y-q, x+14*SS+q, y+q), fill=solid(METAL[0]))
+        elif name == 'stone':
+            d.rectangle(body, fill=solid(mix(*STONE, .30)))
+            for k in range(4):
+                b = (W*k/4+SS, y0+SS, W*(k+1)/4-SS, y1-SS)
+                t = rng.uniform(.55, .8)
+                d.rounded_rectangle(b, radius=4*SS, fill=solid(mix(*STONE, t)))
+                for _ in range(8):
+                    x, y, q = rng.uniform(b[0]+6*SS, b[2]-6*SS), rng.uniform(b[1]+6*SS, b[3]-6*SS), rng.uniform(.8, 2.2)*SS
+                    d.ellipse((x-q, y-q*.7, x+q, y+q*.7), fill=solid(mix(*STONE, t-.2)))
+        elif name == 'rubber':
+            d.rectangle(body, fill=solid(mix(RUBBER[1], RUBBER[2], .15)))
+            d.rectangle((0, y0+(y1-y0)*.42, W, y0+(y1-y0)*.58), fill=solid((252, 238, 216)))
+        elif name == 'glass':
+            d.rectangle(body, fill=solid((186, 232, 246)))
+            for x, q in ((.1, .06), (.45, .03), (.7, .08)):
+                d.polygon([(W*x, y1+8*SS), (W*(x+q), y1+8*SS), (W*(x+q+.1), y0-8*SS), (W*(x+.1), y0-8*SS)], fill=solid((240, 253, 255)))
+        elif name == 'barrel':
+            d.rectangle(body, fill=solid((222, 108, 42)))
+            for k in (.18, .5, .82):
+                y = y0+(y1-y0)*k
+                d.rectangle((0, y-3*SS, W, y+3*SS), fill=solid((250, 160, 86)))
+                d.rectangle((0, y+3*SS, W, y+5*SS), fill=solid((140, 60, 30)))
+        else:
+            d.rectangle(body, fill=solid((66, 62, 72)))
+            for x in range(0, W, W//16):
+                d.rectangle((x, y0, x+4*SS, y1), fill=solid((88, 84, 96)))
+        # The back edge ends in ink like every other outline.
+        d.rectangle((0, y0-8*SS, W, y0+2*SS), fill=solid(INK if name != 'glass' else (74, 128, 156)))
+    return done(sheet, 256, 640)
+
+
 def write(out=OUT):
     out.mkdir(parents=True, exist_ok=True)
     for name, draw in IMAGES.items():
         draw().save(out/f'{name}.png', optimize=True)
     (out/'thumbs').mkdir(exist_ok=True)
+    (out/'depth').mkdir(exist_ok=True)
+    sides().save(out/'depth/sides.png', optimize=True)
     for name in TILES:
         tile(name).save(out/'thumbs'/f'{name}.png', optimize=True)
     for name, text in FILES.items():
@@ -558,6 +622,9 @@ def check(out=OUT):
         image = Image.open(out/f'{name}.png')
         if image.mode != 'RGBA' or image.tobytes() != draw().tobytes():
             errors.append(f'{name}: pixels differ')
+    image = Image.open(out/'depth/sides.png')
+    if image.mode != 'RGBA' or image.tobytes() != sides().tobytes():
+        errors.append('depth/sides: pixels differ')
     for name in TILES:
         image = Image.open(out/'thumbs'/f'{name}.png')
         if image.mode != 'RGBA' or image.tobytes() != tile(name).tobytes():

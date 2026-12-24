@@ -7,6 +7,7 @@ local residency=require "main.game.terrain_residency"
 local socket=require "socket"
 local mechanisms=require "main.editor.editor_mechanisms"
 local looks=require "main.game.gadget_look"
+local depth=require "main.game.gadget_depth"
 local M={}
 local SELECTED,HOVER=vmath.vector4(1,0.7765,0.4275,1),vmath.vector4(0.8353,0.9529,0.9137,1)
 local COIN_TINT=vmath.vector4(1,1,1,1)
@@ -40,6 +41,7 @@ local function pictured(v,o,shown)
         for _,id in ipairs(look.ids) do v.gos[#v.gos+1]=id end
         v.sprites=v.sprites+r.sprites;v.records[o.id]=r
     elseif r.x~=shown.position[1] or r.y~=shown.position[2] then looks.place(r.look,shown) end
+    if not r.depth or r.x~=shown.position[1] or r.y~=shown.position[2] then r.depth=depth.shapes(shown) end
     r.x,r.y=shown.position[1],shown.position[2]
     local hidden=o.hidden or false
     if r.hidden~=hidden then
@@ -135,6 +137,7 @@ end
 function M.final(self,remove_objects)
     local v=self.view
     if not v then return end
+    depth.final(self,remove_objects)
     if v.mesh then self.mesh_serial=math.max(self.mesh_serial or 0,v.mesh.resource_serial or 0);terrain.final(v.mesh,remove_objects) end
     if remove_objects then for _,id in ipairs(v.gos) do go.delete(id) end end
     self.view=nil
@@ -202,6 +205,7 @@ function M.update(self)
                 print("EDITOR_MESH_FALLBACK "..tostring(err));M.final(self,true);self.editor_rebuild=true;self.editor_fallback=tostring(err);return
             end
         end
+        depth.edit(self,v.records,v.mesh,residency.viewport(c))
         counts(self);lines.readable(self.view,c.zoom)
     end
 end

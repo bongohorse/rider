@@ -43,5 +43,6 @@ components { id: "gadget_body" component: "/main/gadgets/body.factory" }
 components { id: "gadget_static" component: "/main/gadgets/static.factory" }
 components { id: "gadget_belt" component: "/main/gadgets/belt.factory" }
 components { id: "gadget_look" component: "/main/gadgets/look.factory" }
+components { id: "gadget_depth" component: "/main/gadgets/depth/depth.factory" }
 components { id: "background_mesh" component: "/main/backgrounds/background.factory" }
 components { id: "foreground_mesh" component: "/main/backgrounds/foreground.factory" }
