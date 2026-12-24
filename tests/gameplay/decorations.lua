@@ -228,5 +228,7 @@ end
 local still={motion.attribute('rock-large',12,96)};for i=1,4 do assert(still[i]==0,'a rock stands still') end
 local sway,bob,speed,phase=motion.attribute('grass-tall',12,96);near(sway,.09*96);near(bob,0);near(speed,2*math.pi/2.4);assert(phase>=0 and phase<2*math.pi)
 local _,_,_,left=motion.attribute('grass-tall',-7.5,96);assert(left>=0 and left<2*math.pi,'phase stays small left of zero')
+-- #663: animals start their loop at different places and speeds.
+do local a,b=motion.loop(10),motion.loop(12);assert(a.offset~=b.offset and a.offset>=0 and a.offset<1 and a.playback_rate>=.9 and b.playback_rate<=1.1 and motion.loop(-7.3).offset>=0) end
 near(motion.push(0),0);near(motion.push(6),motion.PUSH/2);near(motion.push(60),motion.PUSH);near(motion.push(-60),-motion.PUSH)
 print('PASS decorations')
