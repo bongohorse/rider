@@ -27,9 +27,9 @@ f=sides(box(20,0),CAMERA).top;near(f[2],.5);near(f[4],.5);near(math.abs(f[1]-f[3
 local bx,by=projection.project(f[3],f[4],depth.DEEP,CAMERA,LOOK);near(f[5],bx);near(f[6],by)
 assert(depth.light(0,1)>depth.light(-1,0) and depth.light(-1,0)>depth.light(1,0) and depth.light(1,0)>depth.light(0,-1),'light from the upper left')
 -- All depths run to one point; without perspective they are parallel.
-local vx,vy=depth.vanishing(CAMERA,LOOK)
+local vx,vy,goes=depth.vanishing(CAMERA,LOOK)
 for _,p in ipairs({{20,0},{-7,2},{3,11}}) do
-    local x,y=projection.project(p[1],p[2],depth.DEEP,CAMERA,LOOK);assert(math.abs((x-p[1])*(vy-p[2])-(y-p[2])*(vx-p[1]))<1e-9,'one point')
+    local x,y=projection.project(p[1],p[2],depth.DEEP,CAMERA,LOOK);assert(math.abs((x-p[1])*(vy-p[2])-(y-p[2])*(vx-p[1]))<1e-9,'one point');near(x,p[1]+(vx-p[1])*goes);near(y,p[2]+(vy-p[2])*goes)
 end
 local px=depth.vanishing(CAMERA,{version=1,mode='fixed',perspective=1,angle=30});assert(px>1e4)
 -- 3. Turned by a quarter the faces change roles; a full turn changes nothing. Tables are used again.
@@ -61,7 +61,7 @@ local function inside(e,x,y)
     return true
 end
 local function wrong(things,camera)
-    local vx,vy=depth.vanishing(camera,LOOK);local place={};for i,e in ipairs(depth.order(things,vx,vy)) do place[e]=i end
+    local vx,vy,k=depth.vanishing(camera,LOOK);local place={};for i,e in ipairs(depth.order(things,vx,vy,k)) do place[e]=i end
     local x0,y0,x1,y1=math.huge,math.huge,-math.huge,-math.huge;for _,e in ipairs(things) do x0,y0,x1,y1=math.min(x0,e.x-e.size),math.min(y0,e.y-e.size),math.max(x1,e.x+e.size+1),math.max(y1,e.y+e.size+1) end
     local bad,step,a=0,.08,LOOK.perspective/projection.FOCAL
     for x=x0,x1,step do for y=y0,y1,step do
@@ -87,5 +87,5 @@ for _,s in ipairs({
 end
 -- Neighbours that hide each other in a ring still give every thing once.
 local ring={};for i=0,5 do ring[#ring+1]=turned(box(1.2+3*math.cos(i*math.pi/3),6.7+3*math.sin(i*math.pi/3),{width=3.6,height=.5}),i*math.pi/3+1.2) end
-assert(#depth.order(ring,vx,vy)==6)
+assert(#depth.order(ring,vx,vy,goes)==6)
 print('PASS depth of course objects: which sides show, their place, light and order')

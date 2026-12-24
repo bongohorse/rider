@@ -11,6 +11,7 @@ local GATE={{-.3,-1.5},{.3,-1.5},{.3,1.5},{-.3,1.5}}
 -- What of an object has depth, one entry per body in the order of gadget_kinds.pieces, at its start: x, y, angle;
 -- outline in body axes, counterclockwise, or a radius; row of the picture; deep in metres; size around x, y.
 -- show='top': only the upper side (a conveyor lies in the road); 'long': no ends (planks meet end to end).
+-- group: planks of one bridge never hide each other.
 local function sized(p)
     local r=p.radius or 0;for _,q in ipairs(p.corners or {}) do r=math.max(r,math.sqrt(q[1]^2+q[2]^2)) end
     p.size=r;return p
@@ -23,42 +24,48 @@ function M.shapes(o)
     if not row then return {} end
     local list={}
     for i,p in ipairs(kinds.pieces(o)) do
-        list[i]=sized{x=p.x,y=p.y,angle=p.angle,corners=p.corners,radius=p.radius,row=row,deep=M.DEEP,show=k=='conveyor' and 'top' or k=='bridge' and 'long' or nil}
+        list[i]=sized{x=p.x,y=p.y,angle=p.angle,corners=p.corners,radius=p.radius,row=row,deep=M.DEEP,show=k=='conveyor' and 'top' or k=='bridge' and 'long' or nil,group=k=='bridge' and list or nil}
     end
     return list
 end
 -- Light from the upper left, as in every picture.
 function M.light(nx,ny) return math.max(.42,.80+.30*ny-.17*nx) end
--- Where the depth of every point runs to. Without perspective all depths are parallel: a point very far away.
+-- Where the depth of every point runs to, and how much of the way it goes. Without perspective all depths are
+-- parallel: a point very far away.
 function M.vanishing(camera,params)
     local x,y=camera[1],camera[2];local ax,ay=projection.project(x,y,M.DEEP,camera,params);local bx=projection.project(x+1,y,M.DEEP,camera,params)
-    local k=math.max(1e-6,1-(bx-ax));return x+(ax-x)/k,y+(ay-y)/k
+    local k=math.max(1e-6,1-(bx-ax));return x+(ax-x)/k,y+(ay-y)/k,k
 end
--- The corners of a shape where it stands now: {x1,y1,x2,y2,...} in e.at.
+-- Where a shape stands now: corners in e.at {x1,y1,x2,y2,...}, sides in e.side {nx,ny,c,...} (outward, nx*x+ny*y=c).
 local function stand(e)
+    if e.stood_x==e.x and e.stood_y==e.y and e.stood_angle==e.angle then return end
+    e.stood_x,e.stood_y,e.stood_angle=e.x,e.y,e.angle
     if not e.corners then return end
-    local at,c,s=e.at or {},math.cos(e.angle),math.sin(e.angle);e.at=at
+    local at,side,c,s=e.at or {},e.side or {},math.cos(e.angle),math.sin(e.angle);e.at,e.side=at,side
     for i,p in ipairs(e.corners) do at[2*i-1],at[2*i]=e.x+p[1]*c-p[2]*s,e.y+p[1]*s+p[2]*c end
+    local n,m=#at,0
+    for i=1,n,2 do
+        local x,y,j=at[i],at[i+1],(i+1)%n+1;local dx,dy=at[j]-x,at[j+1]-y;local l=math.sqrt(dx*dx+dy*dy)
+        side[m+1],side[m+2],side[m+3]=dy/l,-dx/l,(dy*x-dx*y)/l;m=m+3
+    end
 end
 -- The line that keeps p and q apart best, taken from the sides of p: how far apart, its normal away from p, its place.
 local function apart(p,q)
-    local best,bx,by,bc=-math.huge
-    local function try(nx,ny,c)
-        local gap
-        if q.radius then gap=nx*q.x+ny*q.y-q.radius-c
-        else gap=math.huge;for i=1,#q.at,2 do gap=math.min(gap,nx*q.at[i]+ny*q.at[i+1]-c) end end
-        if gap>best then best,bx,by,bc=gap,nx,ny,c end
-    end
+    local at=q.at
     if p.radius then
-        local x,y,near=q.x,q.y,math.huge
-        for i=1,#(q.at or {}),2 do local d=(q.at[i]-p.x)^2+(q.at[i+1]-p.y)^2;if d<near then x,y,near=q.at[i],q.at[i+1],d end end
-        local dx,dy=x-p.x,y-p.y;local l=math.sqrt(dx*dx+dy*dy);if l>0 then try(dx/l,dy/l,(p.x*dx+p.y*dy)/l+p.radius) end
-    else
-        local at,n=p.at,#p.at
-        for i=1,n,2 do
-            local x,y,j=at[i],at[i+1],(i+1)%n+1;local dx,dy=at[j]-x,at[j+1]-y;local l=math.sqrt(dx*dx+dy*dy);local nx,ny=dy/l,-dx/l
-            try(nx,ny,nx*x+ny*y)
-        end
+        local x,y=q.x,q.y
+        if at then local near=math.huge;for i=1,#at,2 do local d=(at[i]-p.x)^2+(at[i+1]-p.y)^2;if d<near then x,y,near=at[i],at[i+1],d end end end
+        local dx,dy=x-p.x,y-p.y;local l=math.sqrt(dx*dx+dy*dy);if l==0 then return -math.huge,1,0,p.x end
+        dx,dy=dx/l,dy/l;local c,gap=p.x*dx+p.y*dy+p.radius,math.huge
+        if at then for i=1,#at,2 do gap=math.min(gap,dx*at[i]+dy*at[i+1]) end else gap=l+p.x*dx+p.y*dy-q.radius end
+        return gap-c,dx,dy,c
+    end
+    local side,best,bx,by,bc=p.side,-math.huge,0,0,0
+    for k=1,#side,3 do
+        local nx,ny,c=side[k],side[k+1],side[k+2];local gap
+        if at then gap=nx*at[1]+ny*at[2];for i=3,#at,2 do local v=nx*at[i]+ny*at[i+1];if v<gap then gap=v end end
+        else gap=nx*q.x+ny*q.y-q.radius end
+        if gap-c>best then best,bx,by,bc=gap-c,nx,ny,c end
     end
     return best,bx,by,bc
 end
@@ -66,24 +73,31 @@ end
 -- (vx, vy), so of two things the one on its side of the line between them comes first.
 function M.before(a,b,vx,vy)
     local g,x,y,c=apart(a,b);local h,u,v,d=apart(b,a)
-    if g>=h then return x~=nil and x*vx+y*vy<c+g/2 end
+    if g>=h then return x*vx+y*vy<c+g/2 end
     return u*vx+v*vy>=d+h/2
 end
--- The order to draw in: what is hidden first. Far from the vanishing point first; neighbours by the line between them.
-function M.order(list,vx,vy)
-    for _,e in ipairs(list) do e.far=(e.x-vx)^2+(e.y-vy)^2;e.hides=nil;e.drawn=nil;stand(e) end
+-- The order to draw in: what is hidden first. Far from the vanishing point first; of two whose sides meet in the
+-- picture, the line between them decides. deep: how far a point goes towards the vanishing point, 0..1.
+function M.order(list,vx,vy,deep)
+    for _,e in ipairs(list) do
+        e.far=(e.x-vx)^2+(e.y-vy)^2;e.hides,e.drawn=nil,nil;stand(e)
+        local r=e.radius;local x0,y0,x1,y1=e.x-(r or 0),e.y-(r or 0),e.x+(r or 0),e.y+(r or 0)
+        if not r then for i=1,#e.at,2 do local x,y=e.at[i],e.at[i+1];if x<x0 then x0=x end;if x>x1 then x1=x end;if y<y0 then y0=y end;if y>y1 then y1=y end end end
+        -- With the place where its depth ends.
+        e.x0,e.x1,e.y0,e.y1=math.min(x0,x0+(vx-x0)*deep),math.max(x1,x1+(vx-x1)*deep),math.min(y0,y0+(vy-y0)*deep),math.max(y1,y1+(vy-y1)*deep)
+    end
     table.sort(list,function(a,b) if a.far~=b.far then return a.far>b.far end;return a.x<b.x end)
     for i,a in ipairs(list) do for j=i+1,#list do
-        local b=list[j];local near=a.size+b.size+1
-        if math.abs(a.x-b.x)<near and math.abs(a.y-b.y)<near then
+        local b=list[j]
+        if a.x0<b.x1 and b.x0<a.x1 and a.y0<b.y1 and b.y0<a.y1 and not (a.group and a.group==b.group) then
             local over,under=b,a;if M.before(a,b,vx,vy) then over,under=a,b end
-            over.hides=over.hides or {};over.hides[#over.hides+1]=under
+            local h=over.hides;if h then h[#h+1]=under else over.hides={under} end
         end
     end end
     local out={}
     local function draw(e)
         if e.drawn then return end
-        e.drawn=true;for _,u in ipairs(e.hides or {}) do draw(u) end;out[#out+1]=e
+        e.drawn=true;if e.hides then for _,u in ipairs(e.hides) do draw(u) end end;out[#out+1]=e
     end
     for _,e in ipairs(list) do draw(e) end
     return out
@@ -113,12 +127,12 @@ function M.faces(out,e,camera,params)
         return out
     end
     stand(e)
-    local at,n,u=e.at,#e.at,0
+    local at,n,u,m=e.at,#e.at,0,0
     for i=1,n,2 do
-        local j=(i+1)%n+1;local x,y,p,q=at[i],at[i+1],at[j],at[j+1];local dx,dy=p-x,q-y;local l=math.sqrt(dx*dx+dy*dy);local nx,ny=dy/l,-dx/l
+        local x,y,j=at[i],at[i+1],(i+1)%n+1;local p,q,nx,ny=at[j],at[j+1],e.side[m+1],e.side[m+2];local l=(p-x)*-ny+(q-y)*nx
         local up=ny*c-nx*s -- how much this side looks up when the thing stands straight
         if not e.show or up>.5 or e.show=='long' and up<-.5 then side(x,y,p,q,u,l,nx,ny) end
-        u=u+l
+        u=u+l;m=m+3
     end
     return out
 end
