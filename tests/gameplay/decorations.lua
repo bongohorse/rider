@@ -220,4 +220,13 @@ local short=base();assert(D.set_decorations(short.editor,{version=1,next_id=2,it
 assert(#D.refit_decorations(short.editor)==1,'shortened source is stale')
 -- Size reaches layout and compile.
 local sized=L.transform({asset='cone',position={0,0},angle=0,placement='front',scale=2},.01);near(sized.scale,2*100/96);near(sized.y,2*(.875/2-.02)*100)
+-- #662: what moves in the wind. Every entry is an asset, plants only; the foot data the shader needs comes from the picture.
+local motion=require 'main.decorations.motion';local known=require('main.decorations.assets').ASSETS
+for id,a in pairs(motion.ASSETS) do
+    assert(known[id],'motion of an unknown asset '..id);assert(a.period>=2 and a.period<=6 and (a.sway or 0)<=.1 and (a.bob or 0)<=.1,id..' moves calmly')
+end
+local still={motion.attribute('rock-large',12,96)};for i=1,4 do assert(still[i]==0,'a rock stands still') end
+local sway,bob,speed,phase=motion.attribute('grass-tall',12,96);near(sway,.09*96);near(bob,0);near(speed,2*math.pi/2.4);assert(phase>=0 and phase<2*math.pi)
+local _,_,_,left=motion.attribute('grass-tall',-7.5,96);assert(left>=0 and left<2*math.pi,'phase stays small left of zero')
+near(motion.push(0),0);near(motion.push(6),motion.PUSH/2);near(motion.push(60),motion.PUSH);near(motion.push(-60),-motion.PUSH)
 print('PASS decorations')
