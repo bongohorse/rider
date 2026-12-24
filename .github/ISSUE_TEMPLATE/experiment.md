@@ -1,7 +1,7 @@
 ---
 name: Experiment
 about: Try or measure something before deciding
-title: "[Area] What we want to find out"
+title: "[Area] "
 labels: ["experiment", "status: needs go"]
 ---
 

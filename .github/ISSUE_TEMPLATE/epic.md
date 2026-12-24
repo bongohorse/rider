@@ -1,7 +1,7 @@
 ---
 name: Epic
 about: A group of issues with one result
-title: "[Area] What is possible afterwards"
+title: "[Area] "
 labels: ["epic", "status: needs go"]
 ---
 

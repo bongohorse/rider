@@ -1,7 +1,7 @@
 ---
 name: Decision
 about: A question only Claudio can answer
-title: "[Area] The question"
+title: "[Area] "
 labels: ["decision", "status: needs go"]
 ---
 
