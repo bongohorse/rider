@@ -33,5 +33,4 @@ function M.observe(self,state,dt)
 end
 -- Called at the finish line, before the result is made.
 function M.finish(self,state) if self.tricks then publish(self,tricks.finish(self.tricks,sample(self,state))) end end
-function M.bonus(self) return self.tricks and self.tricks.bonus or 0 end
 return M

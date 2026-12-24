@@ -2,7 +2,7 @@
 
 **Purpose:** a 2D mobile driving game about mastering a lively buggy on readable obstacle tracks. Precise control, adjustable arcade assists and quick retries matter more than realism. Claudio read v0 and supplied the direction below on 2026-10-15. Feel and fairness are decided through playable tests, not an upfront questionnaire.
 
-**Contents:** [Core loop and duration](#core-loop-and-duration) · [Controls and feel trials](#controls-and-feel-trials) · [Crash, recovery and checkpoints](#crash-recovery-and-checkpoints) · [Identity and fun acceptance](#identity-and-fun-acceptance)
+**Contents:** [Core loop and duration](#core-loop-and-duration) · [Controls and feel trials](#controls-and-feel-trials) · [Crash, recovery and checkpoints](#crash-recovery-and-checkpoints) · [Tricks](#tricks) · [Identity and fun acceptance](#identity-and-fun-acceptance)
 
 ## Core loop and duration
 
@@ -25,6 +25,14 @@ A chassis-attached head sensor provides the first crash candidate. Gym crash-res
 **Recovery (implemented, still a playtest default):** R and the on-screen touch Retry restart at the current station's safe start. Author generous per-track safety bounds: leaving the visible camera is not out-of-bounds. Falling below/leaving those bounds resets through the same safe in-world path, even with head-crash reset off, and displays the reason. Do not auto-reset slow, stationary or stuck-looking experiments. Offer manual Retry instead; tune bounds from actual failures.
 
 Retry restores canonical vehicle/world/input/camera/attempt state without collection reload (verified in A3); proxy reload is for track changes. Start the first challenge **without checkpoints**; if full restarts obstruct learning later sections, trial an authored checkpoint and compare feedback. A later checkpoint restores a defined safe section start and obstacle/input state, rather than an arbitrary physics snapshot. These are testable defaults, not claimed playtest results.
+
+## Tricks
+
+Tricks bring a bonus ([#667](https://github.com/bongohorse/rider/issues/667)); what it buys is Claudio's later decision, for now it is shown and counted. `main/game/tricks.lua` recognises them from completed physics steps (thresholds and points are constants at its top), `trick_runtime.lua` feeds it; neither changes physics, input or a recording.
+
+- **Airtime:** 0.8 s without a wheel or the body on the ground, from 1.8 s a big one. **Flip:** a turn in the air of 360° less 40°, because take-off and landing slope differently; it is called at once. **Wheelie:** 1.2 s forwards on the rear wheel with the nose 8° above the ground. **Clean landing:** both wheels down within 0.2 s, no bounce, no body contact.
+- A trick counts once both wheels stand for 0.25 s. A crash, a reset or 2 s on the roof lose it; at the finish line whatever is going on counts as it stands.
+- The bonus stands in the strip while driving, on the result card and in `window.riderRun.tricks`; `window.riderTricks` holds the details. It works on own levels too.
 
 ## Identity and fun acceptance
 
