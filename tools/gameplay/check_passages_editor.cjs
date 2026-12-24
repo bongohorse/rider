@@ -36,8 +36,9 @@ module.exports=async function(h){
  const cmd=mine[0].cmd,again=(await ed()).revision;await button(cmd);mine=await own();assert.deepEqual(mine,[{cmd,name:'My big jump'}]);
  await click([59.8,.5]);await revision(again+1);d=await doc();assert.ok(Math.abs(d.finish.position[0]-88)<.6,'FINISH at '+d.finish.position[0]);assert.match((await ed()).message,/FINISH moved/);
  assert.ok(d.objects.filter(o=>o.type==='coin').length>=4,'the coins came along');assert.equal((await ed()).errors.length,0);const placed=JSON.stringify(d.objects);
- // Two presses delete the entry; the placed copy stays.
- const trash=page.locator('#rider-chrome [data-pdrop]');for(let i=0;i<2;i++){const r=await trash.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await pointer.frames(page);await page.mouse.up();await pointer.frames(page,{n:3});if(!i)assert.equal((await own()).length,1);}
+ // Two presses in a row delete the entry, any press in between takes the first back; the placed copy stays.
+ const trash=page.locator('#rider-chrome [data-pdrop]'),tab=page.locator('#rider-chrome [data-tab=pass]');
+ for(const [i,button] of [trash,tab,trash,trash].entries()){const r=await button.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await pointer.frames(page);await page.mouse.up();await pointer.frames(page,{n:3});if(i<3)assert.equal((await own()).length,1,'deleted by press '+(i+1));}
  await settle();assert.equal((await own()).length,0);assert.equal(JSON.stringify((await doc()).objects),placed);assert.equal((await ed()).tool,'select');
  await key('Home');await settle();await key('e');await played('passages-b');assert.equal((await ed()).message,'','a note of the editor stays in the editor');await page.keyboard.down('ArrowUp');
  try{await page.waitForFunction(()=>window.riderTelemetry.station_distance>70,null,{timeout:25000});}finally{await page.keyboard.up('ArrowUp');}
