@@ -1,4 +1,5 @@
 script: "/main/editor/editor.gui_script"
 fonts { name: "default" font: "/builtins/fonts/default.font" }
+fonts { name: "readout" font: "/main/editor/readout.font" }
 material: "/builtins/materials/gui.material"
 max_nodes: 640

@@ -556,7 +556,8 @@ let course = null, mapOn = true, viewKey = '', viewWin = null;
 const mapLog = [];
 try { mapOn = localStorage.getItem('rider.editor.minimap') !== 'off'; } catch (e) { mapOn = true; }
 const VIEWS = [['view_fit', 'fit', 'Fit level [Home]'], ['view_centre', 'arrows', 'Centre selection [.]'], ['view_start', 'flag', 'Go to START'],
-  ['view_test', 'checkpoint', 'Go to last test start'], ['view_bounds', 'size', 'Show level bounds'], ['view_ghost', 'car', 'Ghost: preview test start (off by default)']];
+  ['view_test', 'checkpoint', 'Go to last test start'], ['view_bounds', 'size', 'Show level bounds'], ['view_ghost', 'car', 'Ghost: preview test start (off by default)'],
+  ['view_path', 'route', 'Path of the last run (yellow: in the air)']];
 function viewBar(s) {
   const bar = q('#rider-chrome-view'), V = s && s.view;
   // The minimap lives under the library: with the library collapsed it would cover the workspace, so it hides.

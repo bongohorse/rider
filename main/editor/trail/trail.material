@@ -1,0 +1,7 @@
+name: "drive_trail"
+tags: "foreground"
+vertex_program: "/main/editor/trail/trail.vp"
+fragment_program: "/main/editor/trail/trail.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants { name: "world_view_proj" type: CONSTANT_TYPE_WORLDVIEWPROJ }
+vertex_constants { name: "trail" type: CONSTANT_TYPE_USER value { x: 1 y: 1 z: 0 w: 0 } }

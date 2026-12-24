@@ -23,6 +23,7 @@ local decoration_tool=require "main.editor.editor_decoration"
 local coin_tool=require "main.editor.editor_coin_path_tool"
 local stroke_tool=require "main.editor.editor_stroke_tool"
 local passage_tool=require "main.editor.editor_passage_tool"
+local path_view=require "main.editor.editor_trail"
 -- Tools that own their mouse gesture (press, move, release, cancel, draw, describe).
 local GESTURES={coin_path=coin_tool,pen=stroke_tool,smooth=stroke_tool,passage=passage_tool,passage_cut=passage_tool}
 -- Closing the panel (its button, Play, another document) also leaves the tool.
@@ -115,6 +116,7 @@ local HELP_RIGHT={
     "View (bottom row)",
     "  [Home] Fit level; [.] centre the selection; START;",
     "  Last test; Bounds; Ghost (test start preview, off by default)",
+    "  Path of the last run: yellow is in the air; point at it",
     "",
     "Fields (level name, values, label text)",
     "  While a field is focused every key types into it;",
@@ -1585,6 +1587,12 @@ local function on_button(self,name)
     elseif name=="view_ghost" then
         editor.show_ghost=not editor.show_ghost;editor.touch()
         editor.message=editor.show_ghost and "Ghost on: the vehicle shows where F would start a test run." or "Ghost off."
+    elseif name=="view_path" then
+        if not path_view.known() then editor.message="Path of the last run: none yet on this course. Play and drive a few metres first."
+        else
+            editor.show_path=not editor.show_path;editor.touch()
+            editor.message=editor.show_path and "Path of the last run on: yellow is in the air." or "Path of the last run off."
+        end
     elseif name=="view_bounds" then
         editor.show_bounds=not editor.show_bounds;editor.touch()
         editor.message=editor.show_bounds and "Bounds shown: the safety bounds Play, Export and test starts use (computed automatically)." or ""
@@ -2675,9 +2683,12 @@ local function readout(self)
     end
     if editor.tool=="select" and editor.hover then
         local n=self.candidates and #self.candidates or 0
-        return describe_candidate(editor.hover)..(n>1 and string.format("  (%d/%d, Tab)",self.hover_index,n) or "")
+        local jump=self.cursor and self.cursor_px and path_view.text(self.cursor,self.cursor_px,map(),usable(self),PICK_PX*ui,true) or ""
+        return describe_candidate(editor.hover)..(n>1 and string.format("  (%d/%d, Tab)",self.hover_index,n) or "")..(jump~="" and "  |  "..jump or "")
     end
-    return ""
+    -- The path of the last run under the cursor (#179).
+    if editor.tool~="select" or self.box or self.pan or self.pending or not self.cursor or not self.cursor_px then return "" end
+    return path_view.text(self.cursor,self.cursor_px,map(),usable(self),PICK_PX*ui)
 end
 -- The test start preview (LE6b): where F (Shift+F: drop here) would start, by the same rules as F
 -- (editor_doc.test_start), or why it would be refused. Shown with the Select tool over empty canvas inside
@@ -2701,7 +2712,7 @@ end
 local function draw_overlay(self)
     local o=self.overlay
     overlay.begin(o)
-    o.s=self.ui.scale or 1;ui=o.s
+    o.s=self.ui.scale or 1;ui=o.s;editor.ui_scale=ui
     gui.set_scale(o.readout,vmath.vector3(ui/o.k,ui/o.k,1))
     local s=map()
     local w,h=window.get_size()
@@ -3048,8 +3059,8 @@ local function render_ui(self)
         -- #687: the floating view controls (the minimap's window is added each frame in update).
         look_dirty=d.look and d.look.dirty and true or false,
         line={text=d.message~='' and d.message or d.readout or '',cursor=d.cursor_text or ''},
-        view={grid=d.grid,grid_on=editor.grid and true or false,on={view_bounds=d.on.view_bounds and true or false,view_ghost=d.on.view_ghost and true or false},
-            reasons={view_centre=d.reasons.view_centre or false,view_test=d.reasons.view_test or false},
+        view={grid=d.grid,grid_on=editor.grid and true or false,on={view_bounds=d.on.view_bounds and true or false,view_ghost=d.on.view_ghost and true or false,view_path=editor.show_path and path_view.known() or false},
+            reasons={view_centre=d.reasons.view_centre or false,view_test=d.reasons.view_test or false,view_path=not path_view.known() and "Path of the last run: none yet on this course" or false},
             zoom={text=d.zoom_text,edit=d.zoom_edit and true or false,error=d.zoom_error or false}}}
     if d.chrome then
         -- #685: the library dock replaces the Defold palette (Gameplay, Prefabs, Objects browser).
@@ -3179,6 +3190,7 @@ local function publish(self)
         rows=published_rows(self),problems=published_problems(self),warn_page=self.warn_page or 0,tpl_page=self.tpl_page or 0,
         show_bounds=editor.show_bounds,bounds=e and doc_lib.bounds(e) or false,extent=e and doc_lib.extent(e) or false,
         last_test=editor.doc and editor.last_test_start() or false,view_rects=view_rects(self),usable=self.overlay.k and usable(self) or false,flash=self.flash and self.flash.p or false,
+        path=path_view.published(),
         ghost=self.ghost_now and {pos=self.ghost_now.pos or false,err=self.ghost_now.err or false,mode=self.ghost_now.mode} or false,show_ghost=editor.show_ghost,
         help_open=self.help_open or false,help=self.help_open and {left=HELP_LEFT,right=HELP_RIGHT} or false,field_label=self.field and self.field.label or false,
         labels_drawn=editor.drawn_labels or {}},{encode_empty_table_as_object=false}))
