@@ -64,7 +64,7 @@ end
 local CORNER={1,2,3,1,3,4}
 local function upload(state,faces)
     local quads=M.QUADS[#M.QUADS];for _,n in ipairs(M.QUADS) do if n>=#faces then quads=n;break end end
-    local k,b=scale(),nil
+    local k=scale();local b
     if state.quads and state.quads>=quads then b=resource.get_buffer(state.resource)
     else
         b=buffer.create(quads*6,streams());state.quads=quads;state.used=quads

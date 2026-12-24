@@ -41,4 +41,4 @@ end
 assert(depth.shapes{type='gate',position={0,2},travel=3,initial_open=true}[1].y==5,'an open gate stands above')
 -- 6. What stands on top is drawn after what carries it.
 local low,high=box(0,0),box(.4,1);local order=depth.order{high,low};assert(order[1]==low and order[2]==high)
-print('gadget_depth: PASS')
+print('PASS depth of course objects: which sides show, their place, light and order')

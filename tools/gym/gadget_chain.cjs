@@ -30,6 +30,7 @@ module.exports=async function(h){
  await key('d');await to([-4,0]);await to([30,0]);await key('Enter');await settle();await key('s');
  const one=await place('box',[8,0]),two=await place('box',[14,0]);let o=await place('chain',[8.4,1.2]);const chain=o.id;
  assert.deepEqual([o.type,o.position,o.length,o.rise],['chain',one.position,6,0]);assert.match((await ed()).message,/It connects box/);
+ await page.waitForFunction(()=>window.riderDepthFaces>=2,null,{timeout:10000}); // #698: the two boxes have depth in the editor too
  await page.screenshot({path:path.join(out,'chain-edit.png')});
  await key('s');await to([20,8]);const undo=(await ed()).undo;await drag([14.6,1.6],[17.6,2.6]);const moved=await find(two.id);o=await find(chain);
  near(o.position[0]+o.length,moved.position[0],'the end moved along');near(o.position[1]+o.rise,moved.position[1],'the end moved along');assert.notDeepEqual(moved.position,two.position);assert.equal((await ed()).undo,undo+1);
@@ -41,6 +42,7 @@ module.exports=async function(h){
  const gadget=(s,id)=>s.gadgets.objects.find(o=>o.id===id);
  await importText(JSON.stringify(COURSE),'chains.json');await settle();await key('e');
  await wait(n=>window.riderMechanisms?.gadgets?.objects?.length===n&&window.riderMechanisms.sequence>=2,COURSE.mechanisms.gadgets.length);
+ await wait(()=>window.riderDepthFaces>=4); // #698: tops and sides behind the pictures of what stands in view
  const first=await state();assert.deepEqual([gadget(first,'tow').holds,gadget(first,'thread').holds,gadget(first,'hook').holds],[['back','front'],['glass','hung'],[false,'swing']]);
  for(const id of ['tow','thread','hook'])assert.equal(gadget(first,id).joints,1,id+' has its joint');
  await wait(()=>window.riderMechanisms.gadgets.objects.find(o=>o.id==='glass').broken===1);let s=await state();
