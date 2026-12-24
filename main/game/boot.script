@@ -57,8 +57,8 @@ local function switch(self,request)
     self.edit,self.play=request.edit,request.play
     -- Loop latency (R15): the world reports trigger -> drive-ready from this loader-side trigger time.
     self.requested,self.parse_ms=request.requested,request.parse_ms
-    -- A preset named by the request is judged anew.
-    if request.preset then self.preset,self.preset_invalid=request.preset,nil end
+    -- Another preset in the request is judged anew; station keys send the current one along, and its note stays.
+    if request.preset and request.preset~=self.preset then self.preset,self.preset_invalid=request.preset,nil end
     self.generation=self.generation+1
     self.loading,self.deadline=true,0
     -- A20: every new world (station, Edit/Play, import) starts running at 1.0, so measurements start comparable.

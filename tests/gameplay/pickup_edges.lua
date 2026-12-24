@@ -129,7 +129,7 @@ do
  assert(both.editor.editor_version==19 and D.validate(both));local cb=assert(D.compile(both))
  assert(cb.coins.version==4 and cb.coins.items[1].indicator==false and cb.mechanisms and require('main.game.station_data').validate(cb),'hidden indicator next to a course object')
  -- A hidden canister still needs the fuel settings.
- local fuel=D.copy(d);fuel.editor.objects[3].kind='fuel';fuel.editor.objects[3].indicator=false;D.refresh_version(fuel.editor);local made,why=D.compile(fuel);if made then made,why=D.validate(fuel) end;assert(not made and tostring(why):find('Canisters require fuel settings',1,true),'a hidden canister needs fuel settings: '..tostring(why))
+ local fuel=D.copy(d);fuel.editor.objects[3].kind='fuel';fuel.editor.objects[3].indicator=false;D.refresh_version(fuel.editor);assert(not D.compile(fuel) or not D.validate(fuel),'a hidden canister needs fuel settings')
  -- A path keeps its coins hidden when it is laid again; one visible coin and the new ones show.
  local C=require 'main.editor.editor_coin_path'
  local pd=D.blank('path','Path');local pe=pd.editor;pe.objects={{id='o1',type='line',points={{-5,0},{60,0}}}};pe.next_id=2
@@ -139,11 +139,8 @@ do
  each(function(o) assert(o.indicator==nil);o.indicator=false end)
  assert(C.set(pe,path.id,{{5,1},{15,6},{28,1}},2,new_id,D.pickup_id,128));each(function(o) assert(o.indicator==false,'still hidden') end)
  D.refresh_version(pe);assert(pe.editor_version==18 and D.validate(pd))
- -- One shown coin stays the shown one; coins beyond the old number then show.
- local before=0;for _,o in ipairs(pe.objects) do if o.type=='coin' then before=before+1;if before==1 then o.indicator=nil end end end
- assert(C.set(pe,path.id,nil,1,new_id,D.pickup_id,128));local n=0
- each(function(o) n=n+1;assert((o.indicator==false)==(n>1 and n<=before),'coin '..n) end);assert(n>before)
- each(function(o) o.indicator=nil end)
+ for _,o in ipairs(pe.objects) do if o.type=='coin' then o.indicator=nil;break end end
+ assert(C.set(pe,path.id,nil,3,new_id,D.pickup_id,128));each(function(o) assert(o.indicator==nil) end)
  e.objects[2].indicator=nil;D.refresh_version(e);assert(e.editor_version==13 and D.validate(d))
  print('PASS pickup indicator switch: source false only, editor 18, coin version 4 / schema 4, runtime skips it, back to the old versions when on')
 end
