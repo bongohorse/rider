@@ -19,6 +19,7 @@ PHRASES = {
     'editor_space': ['[Space]+drag pans'], 'editor_alt': ['[Alt] 0.1 m'], 'editor_toggle': ['[E], [Enter] or Play: drive from START'],
     'editor_play': ['[E], [Enter] or Play', 'or [Enter] finishes'], 'editor_test': ['[F] test start on the surface', 'Shift+[F] drop here'],
     'editor_tool_select': ['[S] Select'], 'editor_tool_draw': ['[D] Draw'], 'editor_tool_prefab': ['[P] Prefab'],
+    'editor_tool_pen': ['[B] Terrain pen'], 'editor_tool_smooth': ['[N] Smooth'],
     'editor_grid': ['[G] grid on/off'], 'editor_cycle': ['[Tab] picks the next item'], 'editor_connect': ['[J] connect'],
     'editor_split': ['[K] split'], 'editor_delete': ['[Delete] / [Backspace] delete', '[Backspace] or Ctrl+[Z] removes'],
     'editor_cancel': ['[Esc] cancels the action', '[Esc] discards the piece'], 'editor_z': ['Ctrl+[Z] undo', 'Ctrl+Shift+[Z] redo'],

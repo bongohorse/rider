@@ -167,12 +167,17 @@ local function equal(a,b)
     return true
 end
 function M.lock_conflict(before,after)
+    -- A locked decoration goes with the ground it stands on: a new place on a piece that changed in the same edit is fine.
+    local function ground(e,id) for _,o in ipairs(e.objects) do if o.id==id then return o end end end
+    local FOLLOWS={source=true,distance=true,to=true}
     local placed={};for _,o in ipairs(after.decorations and after.decorations.items or {}) do placed[o.id]=o end
     for _,o in ipairs(before.decorations and before.decorations.items or {}) do
         if o.locked then
             local n,changed=placed[o.id],false
             if not n then changed=true else
-                for _,k in ipairs({'source','distance','offset','placement','tilt','asset','scale','rotation','to'}) do changed=changed or o[k]~=n[k] end
+                for _,k in ipairs({'source','distance','offset','placement','tilt','asset','scale','rotation','to'}) do
+                    changed=changed or o[k]~=n[k] and not (FOLLOWS[k] and not equal(ground(before,o.source),ground(after,o.source)))
+                end
             end
             if changed then return "Locked: decoration "..o.id..". Unlock it before changing it." end
         end

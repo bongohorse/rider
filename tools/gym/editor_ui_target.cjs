@@ -28,7 +28,17 @@ async function revealInspector(page,name){
  await page.evaluate(n=>document.querySelector(`#rider-chrome-insp [data-cmd="${n}"],#rider-chrome-insp [data-alias="${n}"]`)?.scrollIntoView({block:'nearest'}),name);
  await pointer.frames(page,{n:4});
 }
+// #749: "New" opens the choice of worlds; "Empty" and the worlds are buttons in it. On a narrow window the button itself
+// is in the file menu.
+async function revealNew(page,name){
+ const centre=sel=>page.evaluate(s=>{const r=document.querySelector('#rider-chrome '+s)?.getBoundingClientRect();return r?.width?{x:r.x+r.width/2,y:r.y+r.height/2}:null;},sel);
+ const open='[data-act="chrome-new"]';
+ if(await centre(`[data-cmd="${name}"]`)||!await page.evaluate(s=>!!document.querySelector('#rider-chrome '+s),open))return;
+ if(!await centre(open)){const menu=await centre('[data-act="chrome-menu"]');if(!menu)return;await pointer.tap(page,menu);await pointer.frames(page,{n:4});}
+ await pointer.tap(page,await centre(open));await pointer.frames(page,{n:4});
+}
 async function reveal(page,name){
+ if(/^new(_|$)/.test(name))return revealNew(page,name);
  if((await page.evaluate(()=>window.riderEditor?.buttons?.lib_play))&&/^(object_(?!name$)|kind_|tool_)/.test(name))return revealLibrary(page,name);
  if(INSPECTOR_NAME.test(name)&&await page.evaluate(()=>!!document.querySelector('#rider-chrome-insp')&&!document.querySelector('#rider-chrome-insp').hidden))return revealInspector(page,name);
  if(/^(object_(?!name$)|collapse_objects|kind_|collapse_prefabs|collapse_gameplay|collapse_tool_category|tool_)/.test(name)){

@@ -144,6 +144,8 @@ const CSS = `.rider-ui{
 const ICONS = {
   cursor:'<path d="M5 3l14 7-6 2-2 6z"/>',
   pencil:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
+  hill:'<path d="M2 20h3c3 0 4-6 7-6s4 6 7 6h3"/><path d="M11 10l6-7 3 3-6 6-3 1z"/>',
+  smooth:'<path d="M2 19h4c3 0 3-5 6-5s3 5 6 5h4"/><path d="M5 10a7.5 7.5 0 0114 0" stroke-dasharray="2.5 3"/>',
   curve:'<path d="M4 18C6 6 18 6 20 18"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="18" r="1.5"/>',
   brush:'<path d="M3 19c4 0 5-2 6-5l9-9 2 2-9 9c-3 1-5 2-5 5z"/>',
   hand:'<path d="M7 11V6a1.5 1.5 0 013 0v4M10 10V4.5a1.5 1.5 0 013 0V10M13 10V5.5a1.5 1.5 0 013 0V11M16 11V8a1.5 1.5 0 013 0v6a7 7 0 01-7 7h-1a6 6 0 01-5-3l-3-5a1.5 1.5 0 012.5-1.5L7 14"/>',

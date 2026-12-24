@@ -138,7 +138,7 @@ module.exports=async function uiChecks(h){
   await page.setViewportSize(size);await pointer.frames(page);await key('Home');await key('Escape');await key('p');await key('2');await hover([6,3]);e=await settle();
   assert.equal(e.prefab_kind,'ramp');assert.equal(e.tool,'prefab');
   // #684: file commands sit in the system group at the top right, right of the floating tool bar.
-  const rr=e.ui.rects;assert.ok(rr.new.y<32&&rr.new.x>rr.play.x+rr.play.w&&rr.new.x+rr.new.w<=size.width-12+1,JSON.stringify(rr.new));
+  const rr=e.ui.rects;assert.ok(rr.new_menu.y<32&&rr.new_menu.x>rr.play.x+rr.play.w&&rr.new_menu.x+rr.new_menu.w<=size.width-12+1,JSON.stringify(rr.new_menu));
   // #602/#684: Undo, Redo and Play sit in one row of the centred floating bar, left of Versions, without overlap.
   for(const name of ['undo','redo','play'])assert.ok(rr[name].y<32&&Math.abs(rr[name].y+rr[name].h/2-(rr.play.y+rr.play.h/2))<=1,name+' top bar');
   assert.ok(rr.undo.x+rr.undo.w<=rr.redo.x&&rr.redo.x+rr.redo.w<=rr.play.x&&rr.play.x+rr.play.w<=rr.versions.x,'top-bar commands overlap');
@@ -168,7 +168,7 @@ module.exports=async function uiChecks(h){
    assert.ok(x>=e.usable.x0&&x<=e.usable.x1&&y>=e.usable.y0&&y<=e.usable.y1,'Fit ignored collapsed panels');
   }
   await button('collapse_tools');await button('collapse_properties');await unchanged(before,'expand and fit');
-  layouts[size.width]={nodes,usable:u,chrome:e.ui.rects.new};
+  layouts[size.width]={nodes,usable:u,chrome:e.ui.rects.new_menu};
  }
  // DPR 2 uses the same CSS-pixel chrome while the actual framebuffer doubles.
  const context=await page.context().browser().newContext({viewport:{width:1280,height:720},deviceScaleFactor:2});
@@ -257,7 +257,7 @@ module.exports=async function uiChecks(h){
  checkpoint('start:medal_editor');
  await require('../gameplay/check_medal_editor.cjs')(h);
  checkpoint('done:medal_editor');
- if(h.part==='1/2')return; // Part 1 stops after 16 cases; full local run still executes all 24.
+ if(h.part==='1/2')return; // Part 1 stops after 16 cases; full local run still executes all 25.
  checkpoint('start:zoom_editor');
  await require('../gameplay/check_zoom_editor.cjs')(h);
  checkpoint('done:zoom_editor');
@@ -267,6 +267,9 @@ module.exports=async function uiChecks(h){
  checkpoint('start:coin_path_editor');
  await require('../gameplay/check_coin_path_editor.cjs')(h);
  checkpoint('done:coin_path_editor');
+ checkpoint('start:terrain_pen_editor');
+ await require('../gameplay/check_terrain_pen_editor.cjs')(h);
+ checkpoint('done:terrain_pen_editor');
  checkpoint('start:drop_editor');
  await require('../gameplay/check_drop_editor.cjs')(h);
  checkpoint('done:drop_editor');
