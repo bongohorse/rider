@@ -14,6 +14,7 @@ const COURSE={schema:5,units:'metres',id:'objects-drive',name:'Objects in motion
   O('rubber','box',44,.6,{width:1,height:1,material:'rubber'}),O('tall','box',47,1.1,{width:.7,height:2.1,material:'stone'}),O('iron','box',50,.5,{width:.8,height:.8,material:'metal'}),O('roller','ball',53,.7,{radius:.6}),
   O('belt-l','conveyor',68,0,{length:12,speed:-3}),
   O('idle','conveyor',84,0,{length:6,speed:0}),O('still','box',84,.6,{width:1,height:1}),
+  O('lift','turbo',120,4,{length:8,height:3,angle:90*RAD,push:25,limit:15}),O('float','ball',120,.6,{radius:.5}),
   O('tilt','seesaw',100,1.2,{length:6,limit:20*RAD,angle:20*RAD}),O('weight','ball',102.4,4,{radius:.5,material:'metal'})]}};
 module.exports=async function(h){
  const {page,ed,doc,key,settle,edit,importText,out,measurements}=h;const cases=[];
@@ -28,12 +29,43 @@ module.exports=async function(h){
  assert.equal(d.editor_version,19);for(const g of given)assert.equal(d.objects.find(o=>o.id===g.id)?.type,g.kind,g.id+' survived opening as lines');
  cases.push('course_objects_survive_opening_as_lines');
 
- // 2. The buggy waits at START while everything else moves on its own.
+ // 2. The buggy waits at START while everything else moves on its own: a belt carries what lies on it, light or
+ // heavy, flat or tall, both ways; a stopped belt nothing. The boulder rolls down, the ball tips the seesaw.
  await page.setViewportSize({width:1280,height:720});await key('e');
  await wait(n=>window.riderMechanisms?.gadgets?.objects?.length===n&&window.riderMechanisms.sequence>=2,given.length);
- await wait(()=>window.riderMechanisms.ticks>=150);const s=await state(),moved={};
+ const first=await state();await wait(()=>window.riderMechanisms.ticks>=150);const s=await state(),moved={};
  for(const id of ['rubber','tall','iron','roller','still'])moved[id]=gadget(s,id).x-given.find(g=>g.id===id).position[0];
  moved.crate=s.crates[0].x-69;moved.rock=gadget(s,'rock').x+55;
- measurements.objects_motion={ticks:s.ticks,moved,tall_angle:gadget(s,'tall').angle,seesaw:gadget(s,'tilt').angle};
+ measurements.objects_motion={ticks:s.ticks,moved,tall_angle:gadget(s,'tall').angle,seesaw:[gadget(first,'tilt').angle,gadget(s,'tilt').angle],lifted:gadget(s,'float').y};
+ await page.screenshot({path:path.join(out,'objects-motion.png')});
+ console.log(JSON.stringify(measurements.objects_motion));
+ for(const id of ['rubber','tall','iron','roller'])assert.ok(moved[id]>4,id+' carried '+moved[id]+' m');
+ assert.ok(moved.crate<-3,'crate carried back '+moved.crate);assert.ok(Math.abs(moved.still)<.05,'a stopped belt moved its box '+moved.still);
+ assert.ok(Math.abs(gadget(s,'tall').angle)<.2,'the tall box still stands');
+ assert.ok(moved.rock>5,'boulder rolled '+moved.rock);assert.ok(gadget(s,'tilt').angle<-.25,'seesaw tipped');assert.ok(gadget(s,'float').y>5,'turbo lifts');
+ await press('r',g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=2,s.generation);
+ const again=await state();for(const id of ['rock','tall','weight'])assert.ok(Math.abs(gadget(again,id).x-given.find(g=>g.id===id).position[0])<.3,id+' is back');assert.ok(gadget(again,'tilt').angle>.25,'the seesaw is back');
+ cases.push('course_objects_move_loose_things');
+
+ // 3. A run through the motor zone and the turbo, recorded and replayed twice: no drive inside the zone, and the
+ // same commands give the same way both times.
+ await press('b',()=>window.riderReplay.recording?.active&&window.riderReplay.recording.ticks>0);
+ let off=false,on=false;
+ await page.keyboard.down('ArrowUp');
+ try{
+  await wait(()=>window.riderMechanisms.gadgets.motor_off);off=true;await wait(()=>!window.riderMechanisms.gadgets.motor_off);on=true;
+  await page.waitForTimeout(1200);
+ }finally{await page.keyboard.up('ArrowUp');}
+ await press('b',()=>!window.riderReplay.recording.active);assert.ok(off&&on);
+ const runs=[];
+ for(let i=0;i<2;i++){
+  const r=await replay();await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,r.resets);
+  await wait(()=>window.riderReplay.play?.ended,null,40000);const p=(await replay()).play;
+  runs.push({ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m,final_position_m:p.final_position_m});
+ }
+ measurements.objects_replay=runs;console.log(JSON.stringify(runs));
+ for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH');}
+ cases.push('course_objects_replay_the_same_twice');
+ await key('e');await edit();
  return cases;
 };

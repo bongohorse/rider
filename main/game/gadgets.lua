@@ -2,6 +2,8 @@
 -- module from the same places as crates, plates and gates: spawn in setup, attach once the terrain body
 -- exists, reset and fixed inside the owner's tick. The seed shape of the two templates is replaced by
 -- the shape the course declares, so one template serves every size.
+-- A running belt has a kinematic template of its own: the engine reads the seed shape of a body that turns
+-- from static to kinematic later, after it was replaced, and stops (engine pitfall 12).
 local kinds=require 'main.game.gadget_kinds'
 local logic=require 'main.game.gadget_logic'
 local looks=require 'main.game.gadget_look'
@@ -9,6 +11,8 @@ local M={}
 local function scale() return sys.get_config_number('physics.scale',.01) end
 local function vector(u,v) local k=scale();return vmath.vector3(u/k,v/k,0) end
 local function pose(o) local _,_,a=kinds.axes(o);return vector(o.position[1],o.position[2]),a end
+-- A conveyor with a speed: its body is a moving surface.
+local function running(o) return o.kind=='conveyor' and kinds.get(o,'speed')~=0 end
 function M.spawn(list)
     local s={list=list,items={},logic=logic.new(list)}
     local ok,err=pcall(function()
@@ -16,7 +20,7 @@ function M.spawn(list)
             local def=kinds.KINDS[o.kind];local item={spec=o,kind=o.kind,body_type=def.body};s.items[#s.items+1]=item
             if def.body then
                 local p,a=pose(o);p.z=.2
-                item.id=factory.create(def.body=='dynamic' and '#gadget_body' or '#gadget_static',p,vmath.quat_rotation_z(a))
+                item.id=factory.create(def.body=='dynamic' and '#gadget_body' or running(o) and '#gadget_belt' or '#gadget_static',p,vmath.quat_rotation_z(a))
             end
             if def.body=='dynamic' then looks.wear(msg.url(nil,item.id,'sprite'),looks.parts(o)[1]) end
             item.look=looks.create(o,def.body=='dynamic' and 2 or 1)
@@ -48,8 +52,8 @@ local function shape(item)
 end
 -- A running belt is a kinematic body that starts every tick at its place with the belt's speed. It never gets
 -- anywhere, but whatever lies on it feels a moving surface, so Box2D's own friction carries it.
-local function belt(item,running)
-    local p,a=pose(item.spec);local v=running and kinds.get(item.spec,'speed') or 0
+local function belt(item,on)
+    local p,a=pose(item.spec);local v=on and kinds.get(item.spec,'speed') or 0
     b2d.body.set_transform(item.body,p,a);b2d.body.set_linear_velocity(item.body,vector(v*math.cos(a),v*math.sin(a)))
 end
 local function hinge(s,item)
@@ -67,10 +71,7 @@ function M.attach(s,terrain,vehicle,crates)
         item.body=b2d.get_body(msg.url(nil,item.id,'body'));assert(b2d.body.is_valid(item.body),'Course object body unavailable')
         shape(item)
         if item.kind~='seesaw' and item.body_type=='dynamic' then s.bodies[#s.bodies+1]={key=item.spec.id,body=item.body,radius=item.radius,half=item.half} end
-        if item.kind=='conveyor' and kinds.get(item.spec,'speed')~=0 then
-            b2d.body.set_type(item.body,b2d.body.B2_KINEMATIC_BODY);assert(b2d.body.get_type(item.body)==b2d.body.B2_KINEMATIC_BODY,'Conveyor cannot run')
-            s.belts[#s.belts+1]=item
-        end
+        if running(item.spec) then s.belts[#s.belts+1]=item end
     end end
     for _,c in ipairs(crates or {}) do s.bodies[#s.bodies+1]={key=c.spec.id,body=c.body,half={.6,.6}} end
     s.wheel=require('main.game.feel').values.wheel_radius_m
