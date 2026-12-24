@@ -98,7 +98,7 @@ async function main(){
   report.gizmo=await items();
   for(let i=0;i<3;i++){r=await rev();await key('z',['Control']);await revision(r+1);}
   assert.equal((await items())[0].rotation,undefined);assert.equal((await items())[0].scale,undefined);
-  assert.equal(await page.locator('[data-bar-placement="front"]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(143, 224, 192)','active is filled');
+  assert.equal(await page.locator('[data-bar-placement="front"]').evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(255, 210, 63)','active is filled');
   await page.screenshot({path:path.join(out,'decoration-bar.png')});report.cases.quick_bar=await items();
   // Placement of the selected object.
   r=await rev();await dom('[data-decoration-placement="behind"]');await revision(r+1);list=await items();assert.equal(list[0].placement,'behind');

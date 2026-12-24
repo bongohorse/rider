@@ -43,7 +43,8 @@ async function main() {
           if(data.name==='coast_release')await page.keyboard.up('ArrowDown');
           if(data.name==='throttle')await page.keyboard.down('ArrowUp');
           if(data.name==='brake'){
-            if(process.argv[5]==='a10' && await page.evaluate(()=>window._dmJSDeviceShared?.audioCtx?.state)!=='running')throw Error('AudioContext not running after initial throttle input');
+            // The browser starts the context asynchronously after the throttle key; a busy runner may need a moment.
+            if(process.argv[5]==='a10') await page.waitForFunction(()=>window._dmJSDeviceShared?.audioCtx?.state==='running',null,{timeout:5000}).catch(()=>{throw Error('AudioContext not running after initial throttle input');});
             await page.keyboard.down('ArrowDown');
           }
           if(data.name==='release_throttle')await page.keyboard.up('ArrowUp');
