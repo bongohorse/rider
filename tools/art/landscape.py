@@ -181,7 +181,8 @@ def glow(image, x, y, radius, colour, strength, power=2.2):
     """Soft round light around the sun, wrapping at the sides."""
     w, h = image.size
     small = Image.new('L', (w//4, h//4))
-    small.putdata([int(255*strength*clamp(1-math.hypot(min(abs(i*4-x), w-abs(i*4-x)), j*4-y)/radius)**power)
+    # Nothing of it on the upper edge, whose colour goes on above the picture.
+    small.putdata([int(255*strength*clamp(1-math.hypot(min(abs(i*4-x), w-abs(i*4-x)), j*4-y)/radius)**power*clamp((j-4)*4/(h*.12)))
                    for j in range(h//4) for i in range(w//4)])
     image.paste(Image.new('RGB', (w, h), solid(colour)[:3]), (0, 0), small.resize((w, h), Image.Resampling.BICUBIC))
 

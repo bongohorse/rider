@@ -2,7 +2,7 @@
   "version": 1,
   "license": "Original work generated for Rider; no third-party input.",
   "generator": "tools/art/background_presets.py + landscape.py",
-  "generator_sha256": "4ab5b4f9fc8c518989bcc60080a5457201c88f1ca18690efa1aab3ac5f80f706",
+  "generator_sha256": "f3611b9e46c1bc6ec71a49e704230f55bd5cb491f50eb67281ffe984de6d63e6",
   "size": [
     1024,
     512
@@ -22,8 +22,8 @@
       "seed": 5471,
       "files": {
         "layer1": {
-          "sha256": "b8e06e5ed9caa076d112e076b10802b9748334828ade27585a47901620873bf1",
-          "rgba_sha256": "f54e6aee1a8570475fc8a1c8cd1a89c20e26a26117d252c880c2755b7ea50787"
+          "sha256": "100b51ca6ea0c71327a0dc57edc267281a74f397dd07453570d317bffa0b0253",
+          "rgba_sha256": "346a9aa739a24f7ac50e3c81a3d2f0713503c37318920abd25600eaf61ad4bcb"
         },
         "layer2": {
           "sha256": "3709e834ce90af2df6676654054096a878b1865b9df3d2d1434dfb4213d7cb49",
@@ -46,8 +46,8 @@
           "rgba_sha256": "ecda6d2be4f42382c4b74939531b1bf6dd1936699882d541887277e1a331826a"
         },
         "thumb": {
-          "sha256": "03c350a84444c28385eb029c1749afdd46179bfac176476ff8ba77d6521cd55c",
-          "rgba_sha256": "fbe32327db38fcf36bfaeed266b23786b1f14d322217b6ed8953a1ddc5fe25e1"
+          "sha256": "2779621a08792762e8ef5d22bb4401c8b281f2b4fdae284a64e74d84fc28f4c2",
+          "rgba_sha256": "645adedd8e0310669954d103a749d332c87529a61cc6429b26a90a6ab8c7c4ff"
         }
       }
     },
@@ -57,8 +57,8 @@
       "seed": 5472,
       "files": {
         "layer1": {
-          "sha256": "f2bff8c898fb60152f92991dcde366ef24e16ae27359a625d8a793368022b690",
-          "rgba_sha256": "b6ccc8f536b76ae528d0fd99686fe96a393dc88c1202d852026138f05f638d78"
+          "sha256": "48f6418abb40084a0d086dad9267e98c2710cd6a2ee4e5474811a322fa09c984",
+          "rgba_sha256": "909adc3b01128833095b3bae4e242f26887e50eee2e7fbb7386e06243610860f"
         },
         "layer2": {
           "sha256": "7ab70c8386dbde7c034034bbb91eee80b49bf03e1830dbf2984a8a3586f49f4b",
@@ -81,8 +81,8 @@
           "rgba_sha256": "0a994d8b6de3f408b0d197bf3e8797f397e8be23367d7581ded1d322f29dd848"
         },
         "thumb": {
-          "sha256": "652498286d9eac3e5ae8731424e746abd972507b01732feeb4a3e212627e29d3",
-          "rgba_sha256": "a8826c58547692f0679a3216cf132e459659afdaafc005339952cd8553467e71"
+          "sha256": "64a4c89f696db54b7fc0d91ae057affc2d613007ebc40b34b3f7dabb28d10f47",
+          "rgba_sha256": "77fec42a2f0c04b720e59491437cca672e168c41534b75f9d8e728182e7328a0"
         }
       }
     },
@@ -92,8 +92,8 @@
       "seed": 5473,
       "files": {
         "layer1": {
-          "sha256": "245914d288d8abf9293d6b4ffbc01b6385af443fad2e9233e422c5d46a40b410",
-          "rgba_sha256": "02aaf005ed55002b4d5ee6fcd8262c4e7c3edfb9d87235c50ea1a0dad2f9d843"
+          "sha256": "d24dfb305ae7c3d5a2135a41387a81ffe06572b8127c6a58aa5169bb0686934d",
+          "rgba_sha256": "f3961c02a13ee3cb8e3653712917643630d445ce5ef9f4ad8ccd29e6c34abb9c"
         },
         "layer2": {
           "sha256": "21bd65e887a93a4bcb5b0d10a4a10111cf862a3a8776105e3fff19a5f4687ec2",
@@ -116,8 +116,8 @@
           "rgba_sha256": "f389d2107e7468a98c134f917538d7c61b595c77f3627d08293aff4a7ae6e678"
         },
         "thumb": {
-          "sha256": "80399dd2aee8a1b6ea504b8c796890546a088e5460bb92b397ec60859c990fa2",
-          "rgba_sha256": "da8f4195b4d4a47b85289cebffe347f830e780f79b5513f1c3016a5158ab6624"
+          "sha256": "572a9e7df26665b2d88883b0c9c59e02e031de0546956b643f36f3fc37a483d3",
+          "rgba_sha256": "d6f9d61a9a7972c76aef5820124334adbc7ad50dc87e85d565fc7e004159c2a8"
         }
       }
     },
