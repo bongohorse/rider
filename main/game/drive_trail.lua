@@ -4,8 +4,8 @@
 -- Lengths in metres, speeds in m/s, times in s.
 local M={STEP=.25,LIMIT=3000,ENOUGH=5,LEAST=2,AIR=.3,DROP=2}
 -- STEP: metres between two points; LIMIT: points kept, then every second one goes and STEP doubles for this run;
--- ENOUGH, LEAST: a run shorter than this (metres, seconds) does not replace the one before: after a crash or Retry the next run
--- has already begun when the player goes back to the editor;
+-- ENOUGH: a run shorter than this (metres) does not replace the one before; LEAST: nor does one that has only just begun (seconds)
+-- when the player goes back to the editor: after a crash the next run starts by itself;
 -- AIR: a shorter flight is a bump of the road, not a jump; DROP: the buggy always settles at the start, only a deeper fall
 -- there (a test start in the air) is a landing.
 -- air: the number of the flight a point belongs to, or false.
@@ -14,7 +14,7 @@ local function moved(a) return a and a.length>=M.ENOUGH end
 local function enough(a) return moved(a) and a.time>=M.LEAST end
 -- A new world or a Retry: a new run begins.
 function M.start(level)
-    if enough(M.live) then M.last=M.live end
+    if moved(M.live) then M.last=M.live end
     M.live=attempt(level)
 end
 local function thin(a)
@@ -70,8 +70,9 @@ end
 -- Back to the editor: the run belongs to the open document when that is the course it was driven on. changed: tells whether
 -- two courses drive differently (editor_doc.course_changed); course: the open document, compiled.
 function M.hand_over(instance,course,changed)
-    local a=enough(M.live) and M.live or M.last or moved(M.live) and M.live
-    if a and course and not changed(a.level,course) then
+    local function here(a) return a and course and not changed(a.level,course) and a end
+    local a=here(enough(M.live) and M.live) or here(M.last) or here(moved(M.live) and M.live)
+    if a then
         a.instance,a.level=instance,course
         M.shown=a
     end

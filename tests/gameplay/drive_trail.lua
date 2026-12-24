@@ -59,6 +59,12 @@ do
     T.start(LEVEL);drive({{.2,8,0,true}});assert(shown()==a);T.start(LEVEL);drive({{1,8,0,true}},200);assert(shown().x[1]>=200)
     T.start(LEVEL);local px,py=drive({{1,10,0,true},{1,10,5,false}});T.observe(px+.1,py,11,false,true,DT);a=shown();assert(a.crash and #a.jumps==1 and a.air[#a.x] and a.jump[#a.x]==1)
 end
+-- A short test start that crashes is still the last run when the next one has just begun; a run on another course hides nothing.
+do
+    T.shown=nil;T.start(LEVEL);drive({{3,8,0,true}});T.start(LEVEL);local x,y=drive({{1.7,13,0,true}},50);T.observe(x+.2,y,13,true,true,DT)
+    T.start(LEVEL);drive({{.8,13,0,true}},50);local a=shown();assert(a and a.crash and a.x[1]>=50 and a.length>21,'the crashed test start')
+    T.shown=nil;T.start({name='another'});drive({{3,8,0,true}});T.start(LEVEL);drive({{1.8,8,0,true}},70);a=shown();assert(a and a.x[1]>=70,'the run of this course')
+end
 -- The whole line answers, not only its points.
 do
     T.start(LEVEL);drive({{3,13,0,true}});local a=shown()
