@@ -1,0 +1,28 @@
+#version 140
+// Decorations bend in the wind and behind a passing car (#662): the foot stays, the top moves (main/decorations/motion.lua).
+in highp vec4 position;        // world
+in mediump vec2 texcoord0;
+in highp vec4 local_position;  // picture pixels from its centre
+in highp vec4 motion;          // sway and bob in picture pixels, angular speed, phase
+in highp vec4 foot;            // half the picture's height in pixels, world units per pixel, push of a car, rotation
+out mediump vec2 var_texcoord0;
+uniform vs_uniforms {
+    highp mat4 view_proj;
+    highp vec4 wind;           // seconds, the car's x, its push, one over the reach of the push (world units)
+};
+void main() {
+    highp float up = foot.x > 0.0 ? clamp(local_position.y / foot.x * 0.5 + 0.5, 0.0, 1.0) : 0.0;
+    highp float t = wind.x * motion.z - motion.w;
+    // Two waves that never quite repeat; the slow one is the gust.
+    highp float sway = 0.7 * sin(t) + 0.4 * sin(t * 0.37 + motion.w * 0.5);
+    highp float d = (position.x - wind.y) * wind.w;
+    // Mostly behind the car: the wake is three times as long as the bow wave.
+    d *= d * wind.z < 0.0 ? 0.33 : 1.0;
+    sway += foot.z * wind.z * exp(-d * d);
+    highp vec2 p = position.xy;
+    // Across its own stem, so a leaning plant bends too instead of growing.
+    highp vec2 side = vec2(cos(foot.w), sin(foot.w));
+    p += side * (motion.x * sway * up * foot.y) + vec2(-side.y, side.x) * (motion.y * abs(sin(t)) * foot.y);
+    gl_Position = view_proj * vec4(p, position.z, 1.0);
+    var_texcoord0 = texcoord0;
+}

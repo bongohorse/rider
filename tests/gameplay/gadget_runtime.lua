@@ -8,6 +8,8 @@ vmath={vector3=function(x,y,z) return setmetatable({x=x or 0,y=y or 0,z=z or 0},
 hash=function(s) return s end;msg={url=function(_,id) return id end}
 -- Bodies are tables; `contacts` lists {body, body, approach in m/s, impulse in N s} of the last step.
 local bodies,contacts,stepped={}, {},0
+local joints={}
+local function hold(a,b) assert(a.active and b.active,'a joint needs both bodies in the world');local j={a,b};joints[#joints+1]=j;return j end
 go={set_position=function() end,set_rotation=function() end}
 factory={create=function(kind,p,a)
     local b={kind=kind,p=vmath.vector3(p.x,p.y),a=a or 0,v=vmath.vector3(),w=0,active=true,shapes={'seed'},mass=1};bodies[#bodies+1]=b;return b
@@ -20,27 +22,30 @@ b2d={get_body=function(b) return b end,shape={SHAPE_TYPE_CIRCLE=1,SHAPE_TYPE_POL
         set_linear_damping=function() end,set_angular_damping=function() end,get_position=function(b) return b.p end,get_angle=function(b) return b.a end,
         set_transform=function(b,p,a) b.p,b.a=p,a end,get_linear_velocity=function(b) return b.v end,set_linear_velocity=function(b,v) b.v=v end,
         get_angular_velocity=function(b) return b.w end,set_angular_velocity=function(b,w) b.w=w end,
-        set_active=function(b,on) if not on then off(b) end;b.active=on end,
+        set_active=function(b,on) if not on then off(b);for _,j in ipairs(joints) do assert(j[1]~=b and j[2]~=b,'body leaves the world with a joint') end end;b.active=on end,
         -- Engine pitfall 13: a body remembers the last step that moved it; put to sleep later, it stops the engine.
         set_awake=function(b,on) if not on then assert(b.active and (b.moved==nil or b.moved==stepped),'move event of an older step');b.moved=nil end end,
         get_contact_data=function(b)
             local list={};for _,c in ipairs(contacts) do if c[1]==b or c[2]==b then list[#list+1]={shape_a={shape_id=c[1]},shape_b={shape_id=c[2]},points={{normal_velocity=-c[3]*100,total_normal_impulse=c[4]*2}}} end end
             return list
         end},
-    joint={create_revolute=function() return {} end,create_distance=function() return {} end,destroy=function(j) j.gone=true end,is_valid=function(j) return not j.gone end}}
+    -- Strict about joints: none is destroyed twice, and no body leaves the world while one holds it.
+    joint={create_revolute=function(a,b) return hold(a,b) end,create_distance=function(a,b) return hold(a,b) end,is_valid=function(j) return not j.gone end,
+        destroy=function(j) assert(not j.gone,'joint destroyed twice');j.gone=true;for i=#joints,1,-1 do if joints[i]==j then table.remove(joints,i) end end end}}
 local shown,shattered={},0
 package.loaded['main.game.gadget_look']={parts=function(o) local n=#require('main.game.gadget_kinds').pieces(o);local t={};for i=1,math.max(1,n) do t[i]={z=0} end;return t end,wear=function() end,
-    create=function(o) return {ids={o.id},spec=o} end,show=function(ids,on) for _,id in ipairs(ids) do shown[id]=on end end,strain=function() end,place=function() end,animate=function() end,
+    create=function(o) return {ids=o.kind=='chain' and {o.id,o.id,o.id,o.id} or {o.id},spec=o} end,lay=function() end,show=function(ids,on) for _,id in ipairs(ids) do shown[id]=on end end,strain=function() end,place=function() end,animate=function() end,
     shatter=function() shattered=shattered+1;return {} end,fall=function() return true end,remove=function() end}
 package.loaded['main.game.feel']={values={wheel_radius_m=.28}}
 local gadgets=require 'main.game.gadgets'
 local DT=1/60
 local function near(a,b,why) assert(math.abs(a-b)<1e-6,why..': '..tostring(a)..' ~= '..tostring(b)) end
 local function session(list,crates)
-    bodies,contacts={}, {};local s=gadgets.spawn(list)
+    bodies,contacts={}, {};joints={};local s=gadgets.spawn(list)
     local car={chassis=factory.create('car',{x=0,y=0}),wheels={factory.create('car',{x=0,y=0}),factory.create('car',{x=0,y=0})}}
     gadgets.attach(s,factory.create('road',{x=0,y=0}),car,crates);gadgets.reset(s);return s,car
 end
+local function rope(id,x,y,length,rise) return {id=id,kind='chain',position={x,y},length=length,rise=rise or 0} end
 local function part(s,id) for _,i in ipairs(s.items) do if i.spec.id==id then return i.parts[1],i end end end
 -- One tick before the hit remembers the speeds, then the step stops the body and leaves these contacts.
 local function crash(s,body,speed,hits)
@@ -89,5 +94,22 @@ do
     local fresh=order();local a=part(s,'a');crash(s,car.chassis,8,{{a.body,car.chassis,8,60}});assert(a.strength.broken)
     local after=order();b2d.body.set_active=real
     assert(#fresh==3 and #after==3,#fresh..' '..#after);for i,b in ipairs(fresh) do assert(b==after[i],'the same order') end
+end
+-- Chains: a joint where there is a thing at an end, none twice, none left, and Retry ties them again.
+do
+    local FREE={breaks='hit',width=1,height=1}
+    local list={box('a',FREE),box('b',{breaks='hit',width=1,height=1,position={6,2}}),{id='span',kind='bridge',position={20,2},length=6,rise=0},
+        rope('two',0,2,6),rope('self',-.2,2,.4),rope('air',40,9,3),rope('one',0,2,-3,4),rope('plank',6,2,20),rope('crate',6,2,24)}
+    list[8].length=(function() local p=require('main.game.gadget_kinds').pieces(list[3])[3];list[8].rise=p.y-2;return p.x-6 end)()
+    local body=factory.create('crate',{x=30,y=2});local s,car=session(list,{{spec={id='box',position={30,2}},body=body}})
+    local function item(id) for _,i in ipairs(s.items) do if i.spec.id==id then local n=0;for _ in pairs(i.joints) do n=n+1 end;return n end end end
+    local fresh=#joints
+    assert(item('two')==1 and item('one')==1 and item('plank')==1 and item('crate')==1,'tied');assert(item('air')==0,'between two bolts nothing moves')
+    -- Both ends break in one tick.
+    local a,b=part(s,'a'),part(s,'b');crash(s,car.chassis,9,{{a.body,car.chassis,9,60},{b.body,car.chassis,9,60}})
+    assert(a.strength.broken and b.strength.broken and item('two')==0 and item('one')==0 and item('self')==0,'let go')
+    gadgets.update(s,DT)
+    for _=1,3 do gadgets.release(s);assert(#joints==0,'all untied before the crates move');gadgets.reset(s);assert(#joints==fresh,'tied again: '..#joints..' of '..fresh);gadgets.update(s,DT) end
+    gadgets.release(s);assert(#joints==0)
 end
 print('PASS object runtime: breaking together, speed through what breaks, Retry and its order')

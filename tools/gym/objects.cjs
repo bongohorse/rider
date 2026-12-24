@@ -245,6 +245,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
   cases.push(...await require('./gadget_editor.cjs')({page,ed,doc,key,button,at,canvas,settle,snapshot,unchanged,edit,importText,exportFile,out,measurements}));
   cases.push(...await require('./gadget_drive.cjs')({page,ed,doc,key,button,at,canvas,settle,snapshot,unchanged,edit,importText,exportFile,out,measurements}));
   cases.push(...await require('./gadget_breaks.cjs')({page,ed,doc,key,button,at,canvas,settle,edit,importText,out,measurements}));
+  cases.push(...await require('./gadget_chain.cjs')({page,ed,doc,key,button,at,canvas,settle,edit,importText,out,measurements}));
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(out,'objects-result.json'),JSON.stringify({source_sha:sha,run_id:runId,browser:browser.version(),status:'PASS',cases,measurements},null,2));
   console.log(JSON.stringify({status:'PASS',cases,measurements}));

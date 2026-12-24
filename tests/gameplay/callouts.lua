@@ -79,4 +79,13 @@ end
 local blk=callouts.new()
 local top=callouts.rect(callouts.STYLES.crash,540,486*callouts.ROWS[1],area)
 local c=callouts.show(blk,'crash',area,{top});assert(c.y==486*callouts.ROWS[2],'blocked row not skipped')
+-- A callout with a slot replaces the last one there and keeps its place; its own fade counts (#668).
+do local q=callouts.new();local a=callouts.show(q,{text='3',color={1,1,1},size=5,duration=.6,fade=.1,slot='count'},area);local b=callouts.show(q,{text='2',color={1,1,1},size=5,duration=.6,fade=.1,slot='count'},area)
+assert(#q.items==1 and q.items[1]==b and a.y==b.y);b.age=.45;local _,alpha=callouts.pose(b);assert(alpha==1) end
+-- It keeps its row when what pushed it there is gone, and a countdown shows even with the callouts switched off.
+do
+    local q=callouts.new();local function count(text) return callouts.show(q,{text=text,color={1,1,1},size=5,duration=.6,slot='count',always=true},area) end
+    local crash=callouts.show(q,'crash',area);local a=count('3');assert(a.y~=crash.y);table.remove(q.items,1);assert(count('2').y==a.y and #q.items==1,'the number stays in its row')
+    callouts.set_enabled(q,false);assert(not callouts.show(q,'crash',area) and count('1'),'the countdown is always shown')
+end
 print('PASS comic callouts: CRASH! once per head crash, none for other endings or with the rule off, New best! once, max 2 at once, pop/fade/expiry, live switch, clear of the 1080x486 drive zones')

@@ -9,6 +9,7 @@ local kinds=require 'main.game.gadget_kinds'
 local logic=require 'main.game.gadget_logic'
 local breaks=require 'main.game.gadget_break'
 local looks=require 'main.game.gadget_look'
+local spans=require 'main.game.gadget_spans'
 local M={DAMPING={bridge={.25,1.5}}}
 local function scale() return sys.get_config_number('physics.scale',.01) end
 local function vector(u,v,z) local k=scale();return vmath.vector3(u/k,v/k,z or 0) end
@@ -69,8 +70,31 @@ local function anchor(s,item,index,x,y)
     local p=item.parts[index].piece;local c,sn=math.cos(p.angle),math.sin(p.angle);local dx,dy=x-p.x,y-p.y
     return item.parts[index].body,vector(dx*c+dy*sn,-dx*sn+dy*c)
 end
+-- The ends of a chain at the start: each on the body it lies on, in that body's axes, or at a place in the world.
+local function tie(s,item)
+    item.ends={}
+    for i,p in ipairs(kinds.ends(item.spec)) do
+        local index,piece,pose=kinds.grab(s.things,p[1],p[2]);local e={x=p[1],y=p[2]};item.ends[i]=e
+        if index then
+            local owner=s.owners[index];e.part=owner.parts and owner.parts[piece];e.body=e.part and e.part.body or owner.body
+            e.moves=owner.body_type~='static';e.id=owner.id;e.u,e.v=pose.u,pose.v
+        end
+    end
+end
+-- A chain pulls when it is taut and does nothing before: a distance joint with an upper limit only. Box2D lets the
+-- length free between the limits when its spring is on; the spring has no strength.
+local function chain(s,item,j)
+    local a,b=item.ends[1],item.ends[2]
+    a.gone,b.gone=nil,nil
+    if a.body==b.body or not (a.moves or b.moves) then return end
+    local origin=b2d.body.get_position(s.terrain)
+    local function at(e) if e.body then return e.body,vector(e.u,e.v) end;local p=vector(e.x,e.y);return s.terrain,vmath.vector3(p.x-origin.x,p.y-origin.y,0) end
+    local ba,la=at(a);local bb,lb=at(b);local l=j.rope/scale()
+    local handle=b2d.joint.create_distance(ba,bb,{local_anchor_a=la,local_anchor_b=lb,length=l,min_length=0,max_length=l,enable_spring=true,hertz=0,damping_ratio=0,enable_limit=true,enable_motor=false,collide_connected=true})
+    assert(b2d.joint.is_valid(handle),'Chain joint unavailable');item.joints[1]={handle=handle}
+end
 local function connect(s,item)
-    for i,j in ipairs(kinds.joints(item.spec)) do
+    for i,j in ipairs(kinds.joints(item.spec)) do if j.ends then chain(s,item,j) else
         local a,la=anchor(s,item,j.a,j.x,j.y);local handle
         if j.length then
             -- A rigid rod: the weight swings on a circle and the chain is only drawn.
@@ -83,15 +107,20 @@ local function connect(s,item)
         end
         assert(b2d.joint.is_valid(handle),'Course object joint unavailable')
         item.joints[i]={handle=handle,a=j.a,b=j.b}
-    end
+    end end
 end
 local function release(item,index)
     for i,j in pairs(item.joints) do if not index or j.a==index or j.b==index then
         b2d.joint.destroy(j.handle);assert(not b2d.joint.is_valid(j.handle),'Stale course object joint survived');item.joints[i]=nil
     end end
 end
+-- What a chain held breaks: that end falls.
+local function let_go(s,part)
+    for _,item in ipairs(s.chains) do for _,e in ipairs(item.ends) do if e.part==part then e.gone=true;release(item) end end end
+end
 -- crates: the crate bodies of mechanisms.lua, which zones move as well.
-function M.attach(s,terrain,vehicle,crates)
+-- lines: the driving lines of the course, on which a loose chain lies.
+function M.attach(s,terrain,vehicle,crates,lines)
     s.terrain=terrain;s.vehicle=vehicle;s.bodies={};s.belts={};vehicle.soft={}
     for _,item in ipairs(s.items) do for _,part in ipairs(item.parts) do
         part.body=b2d.get_body(msg.url(nil,part.id,'body'));assert(b2d.body.is_valid(part.body),'Course object body unavailable')
@@ -102,14 +131,24 @@ function M.attach(s,terrain,vehicle,crates)
         if part.strength and kinds.get(item.spec,'breaks')=='hit' then s.brittle=true end
     end end
     s.crates={};for _,c in ipairs(crates or {}) do s.bodies[#s.bodies+1]={key=c.spec.id,body=c.body,half={.6,.6}};s.crates[#s.crates+1]=c.body end
+    s.things,s.owners,s.chains={},{},{}
+    for _,item in ipairs(s.items) do
+        if item.kind=='chain' then s.chains[#s.chains+1]=item
+        elseif #item.parts>0 then s.things[#s.things+1]=item.spec;s.owners[#s.owners+1]={id=item.spec.id,parts=item.parts,body_type=item.body_type} end
+    end
+    for _,c in ipairs(crates or {}) do s.things[#s.things+1]={type='crate',position=c.spec.position,angle=c.spec.angle};s.owners[#s.owners+1]={id=c.spec.id,body=c.body} end
+    for _,item in ipairs(s.chains) do tie(s,item) end
+    if #s.chains>0 then s.ground=require('main.terrain_perspective.vehicle_shadow').index(lines or {}) end
     s.wheel=require('main.game.feel').values.wheel_radius_m
     s.ready=true
 end
 -- Before every other body moves: joints go, bodies return to their start, joints come back (D9).
 -- A fresh sleep timer (engine pitfall 9).
 local function rested(body) b2d.body.set_awake(body,false);b2d.body.set_awake(body,true) end
+-- mechanisms.lua calls this before it moves its crates, which may hang on a chain.
+function M.release(s) for _,item in ipairs(s.items) do release(item) end end
 function M.reset(s)
-    for _,item in ipairs(s.items) do release(item) end
+    M.release(s)
     -- All out of the world before the first comes back: the order the engine keeps them in must not depend on the last run.
     for _,item in ipairs(s.items) do for _,part in ipairs(item.parts) do b2d.body.set_active(part.body,false) end end
     for _,item in ipairs(s.items) do
@@ -132,10 +171,12 @@ function M.reset(s)
                 assert(math.abs(at.x-goal.x)<.01 and math.abs(at.y-goal.y)<.01 and vmath.length(b2d.body.get_linear_velocity(part.body))<.001,'Noncanonical course object reset')
             end
         end
-        connect(s,item)
+        if item.kind~='chain' then connect(s,item) end
     end
+    -- A chain may hold any of them, so it comes last.
+    for _,item in ipairs(s.chains) do connect(s,item) end
     for _,item in ipairs(s.belts) do belt(item,false) end
-    for _,item in ipairs(s.items) do item.look.out=0;looks.place(item.look,item.spec) end
+    for _,item in ipairs(s.items) do item.look.out=0;if item.kind~='chain' then looks.place(item.look,item.spec) end end
     for _,d in ipairs(s.debris) do looks.remove(d.look) end;s.debris={}
     logic.reset(s.logic);s.launches=0;s.broken=0;s.before=nil
 end
@@ -197,7 +238,7 @@ local function crack(s,dt)
         -- Between two steps: the pieces are pictures only, so nothing new collides.
         local item,i,part=b[1],b[2],b[3]
         local at=sample(part.body);at.angle=b2d.body.get_angle(part.body);part.gone=at
-        release(item,i);b2d.body.set_active(part.body,false);s.broken=(s.broken or 0)+1
+        release(item,i);let_go(s,part);b2d.body.set_active(part.body,false);s.broken=(s.broken or 0)+1
         -- Its rest is taken now, alone and between the same two steps: later it would stop the engine (pitfall 13).
         if item.body_type=='dynamic' then b2d.body.set_active(part.body,true);rested(part.body);b2d.body.set_active(part.body,false) end
     end
@@ -224,13 +265,41 @@ end
 function M.actor(s,body) for _,b in ipairs(s.bodies or {}) do if b.body==body then return b.key end end end
 -- What the zones ask of the drive in this tick.
 function M.command(s,command) command.motor_off,command.boost=s.logic.motor_off,s.logic.boost end
--- Pictures only: travelling arrows, a flying spring pad, the chain of a swinging weight, cracks and pieces.
+-- Where an end of a chain is now, in the world.
+local function where(e)
+    if not e.body then return {e.x,e.y} end
+    local k=scale();local p,a=b2d.body.get_position(e.body),b2d.body.get_angle(e.body);local c,sn=math.cos(a),math.sin(a)
+    return {p.x*k+e.u*c-e.v*sn,p.y*k+e.u*sn+e.v*c}
+end
+-- The links between two ends, lying on the road where they would hang below it. An end that lost what it held hangs
+-- straight down; without any end the chain is gone. Drawn again only after an end moved.
+local function hang(s,item)
+    local a,b=item.ends[1],item.ends[2];local gone=a.gone and b.gone or false;local l=kinds.rope(item.spec)
+    if item.hidden~=gone then looks.show(item.look.ids,not gone);item.hidden=gone end
+    if gone then return end
+    local ground=require('main.terrain_perspective.vehicle_shadow');local n=#item.look.ids-2
+    local p,q=not a.gone and where(a),not b.gone and where(b);local loose=not (p and q);p,q=p or q,q or p
+    local was=item.laid
+    if was and math.abs(p[1]-was[1])+math.abs(p[2]-was[2])+math.abs(q[1]-was[3])+math.abs(q[2]-was[4])<1e-3 then return end
+    item.laid={p[1],p[2],q[1],q[2]}
+    if loose then looks.lay(item.look,spans.fall(p[1],p[2],l,n,function(x,y) local g=ground.ground(s.ground,x,y-ground.ABOVE+.05);return g and g+.06 end));return end
+    local pts=spans.hang(q[1]-p[1],q[2]-p[2],l,n)
+    for i,v in ipairs(pts) do
+        -- The highest road below the straight line between the ends.
+        local straight=p[2]+(q[2]-p[2])*(i-1)/(#pts-1);v[1],v[2]=v[1]+p[1],v[2]+p[2]
+        local low=v[2]<straight-.01 and ground.ground(s.ground,v[1],straight-ground.ABOVE);if low and v[2]<low+.06 then v[2]=low+.06 end
+    end
+    looks.lay(item.look,pts)
+end
+-- Pictures only: travelling arrows, a flying spring pad, the chain of a swinging weight, a chain between two things,
+-- cracks and pieces.
 function M.update(s,dt)
     for _,item in ipairs(s.items) do
         local o,dynamic=item.spec,item.body_type=='dynamic'
         if item.kind=='pendulum' and item.parts[1].body then
             local p=sample(item.parts[1].body)
-            looks.place(item.look,{kind='pendulum',position=o.position,length=o.length,radius=o.radius,material=o.material,angle=math.atan2(p.x-o.position[1],o.position[2]-p.y)})
+            looks.place(item.look,{kind='pendulum',position=o.position,length=o.length,radius=o.radius,material=o.material,carries=o.carries,angle=math.atan2(p.x-o.position[1],o.position[2]-p.y)})
+        elseif item.ends then hang(s,item)
         else looks.animate(item.look,o,dt) end
         for _,part in ipairs(item.parts) do local b=part.strength;if b then
             if part.gone then
@@ -250,6 +319,10 @@ function M.state(s)
             local p=sample(part.body);t.x,t.y,t.vx,t.vy=p.x,p.y,p.vx,p.vy;t.angle=b2d.body.get_angle(part.body);t.mass=b2d.body.get_mass(part.body);t.joints=joints
         elseif running(item.spec) then local p=sample(item.parts[1].body);t.x,t.y=p.x,p.y end
         if #item.parts>1 then t.parts=#item.parts end
+        if item.ends then
+            local a,b=where(item.ends[1]),where(item.ends[2])
+            t.joints=joints;t.rope=kinds.rope(item.spec);t.span=math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2);t.holds={item.ends[1].id or false,item.ends[2].id or false}
+        end
         for _,part in ipairs(item.parts) do if part.strength then
             t.broken=(t.broken or 0)+(part.strength.broken and 1 or 0);t.hit=math.max(t.hit or 0,part.hit or 0);t.force=math.max(t.force or 0,part.force or 0)
         end end

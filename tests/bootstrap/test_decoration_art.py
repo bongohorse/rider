@@ -25,7 +25,8 @@ class DecorationArt(unittest.TestCase):
 
     def test_generator_reproduces_pixels(self):
         for asset in art.ASSETS:
-            self.assertEqual(art.render(asset).tobytes(), Image.open(art.OUT/f'{asset}.png').tobytes(), asset)
+            for name in art.pictures(asset):
+                self.assertEqual(art.render(asset, name).tobytes(), Image.open(art.OUT/f'{name}.png').tobytes(), name)
 
     def test_corrupt_pixel_is_rejected(self):
         def change(out):
@@ -36,6 +37,7 @@ class DecorationArt(unittest.TestCase):
 
     def test_missing_asset_and_licence_are_rejected(self):
         self.assertIn('cone', self.mutated(lambda out: (out/'cone.png').unlink()))
+        self.assertIn('cow-c', self.mutated(lambda out: (out/'cow-c.png').unlink()))
         self.assertIn('license differs', self.mutated(lambda out: (out/'License.txt').write_text('other')))
 
     def test_unexpected_file_is_rejected(self):

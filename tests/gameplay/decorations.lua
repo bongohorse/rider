@@ -220,4 +220,47 @@ local short=base();assert(D.set_decorations(short.editor,{version=1,next_id=2,it
 assert(#D.refit_decorations(short.editor)==1,'shortened source is stale')
 -- Size reaches layout and compile.
 local sized=L.transform({asset='cone',position={0,0},angle=0,placement='front',scale=2},.01);near(sized.scale,2*100/96);near(sized.y,2*(.875/2-.02)*100)
+-- #662: what moves in the wind. Every entry is an asset, plants only; the foot data the shader needs comes from the picture.
+local motion=require 'main.decorations.motion';local known=require('main.decorations.assets').ASSETS
+for id,a in pairs(motion.ASSETS) do
+    assert(known[id],'motion of an unknown asset '..id);assert(a.period>=2 and a.period<=6 and (a.sway or 0)<=.1 and (a.bob or 0)<=.1,id..' moves calmly')
+end
+local still={motion.attribute('rock-large',12,96)};for i=1,4 do assert(still[i]==0,'a rock stands still') end
+local sway,bob,speed,phase=motion.attribute('grass-tall',12,96);near(sway,.09*96);near(bob,0);near(speed,2*math.pi/2.4);assert(phase>=0 and phase<2*math.pi)
+local _,_,_,left=motion.attribute('grass-tall',-7.5,96);assert(left>=0 and left<2*math.pi,'phase stays small left of zero')
+-- #663: animals start their loop at different places and speeds.
+do local a,b=motion.loop(10),motion.loop(12);assert(a.offset~=b.offset and a.offset>=0 and a.offset<1 and a.playback_rate>=.9 and b.playback_rate<=1.1 and motion.loop(-7.3).offset>=0) end
+-- With reduced motion animals stand in their first picture and plants stand still.
+do
+    local name='main.decorations.motion';package.loaded[name]=nil
+    html5={run=function(code) assert(code:find('prefers-reduced-motion',1,true));return 'true' end}
+    local calm=require(name);local l=calm.loop(10)
+    assert(l.offset==0 and l.playback_rate==0,'animals stand')
+    for _,v in ipairs({calm.attribute('grass-tall',12,96)}) do assert(v==0,'plants stand') end
+    html5=nil;package.loaded[name]=motion
+end
+near(motion.push(0),0);near(motion.push(6),motion.PUSH/2);near(motion.push(60),motion.PUSH);near(motion.push(-60),-motion.PUSH)
+-- #661: what shades the road: large things behind it that are on screen, the nearest eight, a little to the right of the foot.
+do
+    hash=hash or function(n) return n end
+    vmath=vmath or {};vmath.vector4=function(x,y,z,w) return {x=x,y=y,z=z,w=w} end
+    local render=require 'main.decorations.renderer'
+    local function thing(asset,x,o) o=o or {};local item={asset=asset,position={x,2},angle=0,placement=o.placement or 'behind',scale=o.scale};return {asset=asset,placement=item.placement,on=o.on~=false,t=L.transform(item,.01)} end
+    local list=render.shade({items={thing('tree-oak',30),thing('tree-oak',10,{scale=2}),thing('grass-tuft',11),thing('tree-oak',12,{placement='front'}),thing('tree-oak',13,{on=false}),thing('hay',14)}},1000)
+    assert(#list==3);near(list[1].x,10+.2*3*2);near(list[1].y,2);near(list[1].z,3);near(list[2].x,14.3);near(list[3].x,30.6);assert(list[1].w>list[2].w,'a tree is darker than hay')
+    local many={};for i=1,20 do many[i]=thing('tree-pine',i*3) end
+    list=render.shade({items=many},3000);assert(#list==render.SHADOWS and render.SHADOWS==8);for _,s in ipairs(list) do assert(math.abs(s.x-30.4)<=12.01,s.x) end
+    -- A shadow comes in and goes out softly: driving on, no strength jumps while the eight change.
+    local before={}
+    for x=2000,4000,10 do
+        local now={};for _,s in ipairs(render.shade({items=many},x)) do now[string.format('%.1f',s.x)]=s.w end
+        if x>2000 then for k in pairs(before) do assert(math.abs((now[k] or 0)-before[k])<.05,'no pop') end;for k in pairs(now) do assert(math.abs((before[k] or 0)-now[k])<.05,'no pop') end end
+        before=now
+    end
+    -- Small, hidden and thin things cast none, large grass does; the foot of a leaning tree is where it stands.
+    assert(#render.shade({items={thing('tree-oak',10,{scale=.25}),thing('lamp',11)}},1000)==0 and #render.shade({items={thing('grass-tall',10,{scale=3})}},1000)==1)
+    local gone=thing('tree-oak',10);gone.hidden=true;assert(#render.shade({items={gone}},1000)==0)
+    local item={asset='tree-oak',position={10,2},angle=.5,placement='behind'};local lean=render.shade({items={{asset='tree-oak',placement='behind',on=true,t=L.transform(item,.01)}}},1000)[1]
+    near(lean.x,10+.2*3);near(lean.y,2)
+end
 print('PASS decorations')

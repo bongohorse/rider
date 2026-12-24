@@ -3,7 +3,7 @@
 -- tests/bootstrap/test_decoration_library.py checks that every preset and fence has a tag.
 return {
     WORLDS={{id='meadow',name='Meadow'},{id='quarry',name='Quarry'},{id='volcano',name='Volcano'},{id='city',name='City'}},
-    CATEGORIES={{id='trees',name='Trees',icon='tree'},{id='plants',name='Plants',icon='flower'},{id='rocks',name='Rocks',icon='rock'},
+    CATEGORIES={{id='trees',name='Trees',icon='tree'},{id='plants',name='Plants',icon='flower'},{id='animals',name='Animals',icon='paw'},{id='rocks',name='Rocks',icon='rock'},
         {id='props',name='Props',icon='sign'},{id='fences',name='Fences',icon='fence'}},
     TAGS={
         ['tree-oak']={world='meadow',category='trees'},
@@ -15,6 +15,9 @@ return {
         ['grass-tall']={world='meadow',category='plants'},
         ['flowers']={world='meadow',category='plants'},
         ['mushrooms']={world='meadow',category='plants'},
+        ['cow']={world='meadow',category='animals'},
+        ['sheep']={world='meadow',category='animals'},
+        ['pig']={world='meadow',category='animals'},
         ['rock-large']={world='meadow',category='rocks'},
         ['rock-small']={world='meadow',category='rocks'},
         ['sign']={world='meadow',category='props'},

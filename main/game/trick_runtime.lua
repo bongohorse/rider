@@ -21,7 +21,7 @@ local function sample(self,state)
 end
 local function publish(self,events)
     local t=self.tricks
-    for _,e in ipairs(events or {}) do msg.post('main:/loader#ui','trick',{callouts=tricks.callouts(e)}) end
+    for _,e in ipairs(events or {}) do msg.post('main:/loader#ui','callouts',{callouts=tricks.callouts(e)}) end
     msg.post('main:/loader#ui','trick_state',{generation=self.session_generation,bonus=t.bonus,count=t.count,flips=t.flips,air=t.air,wheelie=t.wheelie,last_air=t.last_air,last_turn=t.last_turn,last_gap=t.last_gap})
 end
 function M.reset(self) self.tricks=tricks.new();publish(self) end

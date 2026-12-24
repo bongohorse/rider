@@ -26,6 +26,7 @@ local WORLDS={
     meadow={
         {assets={'tree-oak','tree-pine','bush-round'},placement='behind',tilt=false,density=1.6,spacing=3,size_min=.8,size_max=1.35,slope=35,seed=7},
         {assets={'hay','rock-large'},placement='behind',tilt=true,density=.35,spacing=3,size_min=.8,size_max=1.1,slope=15,seed=3},
+        {assets={'cow','sheep','cow','pig'},placement='behind',tilt=false,offset=.2,density=1.2,spacing=2.4,size_min=.9,size_max=1.05,slope=8,seed=5},
         {assets={'grass-tuft','grass-tall','flowers','mushrooms'},placement='behind',tilt=true,density=4,spacing=1.2,size_min=.7,size_max=1.1,slope=40,seed=21}},
     quarry={
         {assets={'rock-red','cactus','rock-red','cactus','tree-pine'},placement='behind',tilt=false,density=1.6,spacing=3,size_min=.8,size_max=1.4,slope=40,seed=11},

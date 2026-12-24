@@ -1,5 +1,6 @@
 -- Shared production/comparison projection. No physics/source/camera writes or world handles.
 local projection=require 'main.terrain_perspective.projection'
+local material=require 'main.terrain_perspective.material'
 local M={params=projection.validate(projection.DEFAULT),revision=0}
 function M.comparison() return sys and sys.get_config_int and sys.get_config_int('rider.terrain_perspective',0)==1 or false end
 function M.enabled(d) return M.comparison() or require('main.terrain_perspective.profile').enabled(d) end
@@ -60,8 +61,9 @@ function M.apply(state,set_bounds)
             e.look_cx,e.look_cy=c[1],c[2]
             state.uniform_writes=(state.uniform_writes or 0)+1
         end
-        if g.preset and (fresh or e.look_revision~=state.param_key) then
-            go.set(url,'look_body',vmath.vector4(p.vehicle_position or 0,0,0,0))
+        local loose=g.preset and material.LOOSE[g.overrides and g.overrides[3] or g.preset] and 1 or 0
+        if g.preset and (fresh or e.look_revision~=state.param_key or e.look_loose~=loose) then
+            go.set(url,'look_body',vmath.vector4(p.vehicle_position or 0,loose,0,0));e.look_loose=loose
             state.uniform_writes=(state.uniform_writes or 0)+1
         end
         if fresh or e.look_phase~=phase then

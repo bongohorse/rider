@@ -6,7 +6,7 @@ tree by tree and blade by blade. All sizes are given for a 2048x1024 layer; `s` 
 import math
 import random
 
-from PIL import Image, ImageDraw, ImageFilter, ImageMath
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageMath
 
 TAU = math.tau
 calc = ImageMath.lambda_eval
@@ -134,18 +134,84 @@ def settle(image, start, end, colour):
 
 
 # ---------------------------------------------------------------- skies
-def sky(w, h, seed, top, bottom, light, shade, cover, stretch=(5, 5), reach=.72, strength=.95):
+def cloud(image, x, y, wide, rng, light, shade, haze):
+    """One heap of puffs on a flat base, lit from the upper left. haze: how much of it the air takes away."""
+    w = image.width
+    tall = wide*rng.uniform(.26, .38)
+    towers = [(rng.uniform(-.45, .3), 1)]+[(rng.uniform(-.8, .8), rng.uniform(.35, .75)) for _ in range(3)]
+    puffs = []
+    for i in range(46):
+        at = -1+2*(i+rng.random())/46
+        top = max(k*math.exp(-((at-c)/.30)**2) for c, k in towers)*.86+.14*(1-at*at)
+        r = wide*rng.uniform(.035, .085)*(.55+.45*(1-at*at))
+        puffs.append((at*(wide*.5-r), -max(0, tall*top*rng.random()**.45-r*.6), r))
+    span, high, base = int(wide*.75), int(tall*1.9), int(tall*1.5)
+
+    def heap(shift, grow, soft):
+        """All puffs moved towards the light and shrunk: what is left of them is what the sun reaches."""
+        mask = Image.new('L', (2*span, high), 0)
+        draw = ImageDraw.Draw(mask)
+        for px, py, r in puffs:
+            cx, cy, q = span+px-r*shift, base+py-r*.4-r*shift*1.35, r*grow
+            draw.ellipse((cx-q, cy-q, cx+q, cy+q), fill=255)
+            if not shift:
+                draw.rectangle((cx-q*.85, cy, cx+q*.85, base), fill=255)
+        return mask.filter(ImageFilter.GaussianBlur(max(.6, wide*soft)))
+
+    # Down the heap the light fades into the shade of the base.
+    column = Image.new('L', (1, high))
+    column.putdata([int(255*clamp((base-j)/(tall*.85))) for j in range(high)])
+    column = column.resize((2*span, high))
+    body = Image.new('RGB', (2*span, high), solid(shade)[:3])
+    middle = Image.new('RGB', body.size, solid(mix(shade, light, .55))[:3])
+    bright = Image.new('RGB', body.size, solid(light)[:3])
+    body.paste(middle, (0, 0), column)
+    body.paste(middle, (0, 0), ImageChops.multiply(heap(.22, .92, .006), column.point(lambda v: 90+v*165//255)))
+    body.paste(bright, (0, 0), ImageChops.multiply(heap(.42, .74, .010), column))
+    # The flat base thins out into the air.
+    fade = Image.new('L', (1, high))
+    fade.putdata([int(255*clamp((base-j)/(tall*.20))) for j in range(high)])
+    cover = ImageChops.multiply(heap(0, 1, .0035), fade.resize(body.size)).point(lambda v: int(v*(1-haze)))
+    for at in (x-w, x, x+w):
+        if at+span > 0 and at-span < w:
+            image.paste(body, (int(at-span), int(y-base)), cover)
+
+
+def glow(image, x, y, radius, colour, strength, power=2.2):
+    """Soft round light around the sun, wrapping at the sides."""
+    w, h = image.size
+    small = Image.new('L', (w//4, h//4))
+    # Nothing of it on the upper edge, whose colour goes on above the picture.
+    small.putdata([int(255*strength*clamp(1-math.hypot(min(abs(i*4-x), w-abs(i*4-x)), j*4-y)/radius)**power*clamp((j-4)*4/(h*.12)))
+                   for j in range(h//4) for i in range(w//4)])
+    image.paste(Image.new('RGB', (w, h), solid(colour)[:3]), (0, 0), small.resize((w, h), Image.Resampling.BICUBIC))
+
+
+def sky(w, h, seed, top, bottom, light, shade, heaps, sun, warm):
+    """heaps: number of near clouds; sun: (x, y, radius) in parts of the picture or None; warm: colour of its light."""
     rng = random.Random(seed)
     column = Image.new('RGB', (1, h))
-    column.putdata([solid(mix(top, bottom, min(1, y/h/reach)**.85))[:3] for y in range(h)])
+    column.putdata([solid(mix(top, bottom, min(1, y/h/.62)**.9))[:3] for y in range(h)])
     out = column.resize((w, h))
-    n = noise(w, h, *stretch, rng, 6, .52)
-    lit = calc(lambda a: (a['n']-a['s'])*9+.55, n=n, s=shifted(n, max(1, w//146), max(1, h//40)))
-    # No cloud touches the upper edge: the renderer repeats that row upwards when the camera shows more sky.
-    profile = by_row((w, h), [(0, -1), (.03, -.6), (.10, -.10), (.17, .03), (.34, .035), (.55, -.05), (.75, -.3), (1, -.5)])
-    dense = calc(lambda a: (a['n']+a['p']-a['c'])*9, n=n, p=profile, c=cover)
-    clouds = Image.composite(Image.new('RGB', (w, h), light), Image.new('RGB', (w, h), shade), to_mask(lit))
-    out.paste(clouds, (0, 0), to_mask(dense).point(lambda v: int(v*strength)))
+    if sun:
+        x, y, r = sun[0]*w, sun[1]*h, sun[2]*h
+        glow(out, x, y, h*.85, warm, .55)
+        glow(out, x, y, h*.30, mix(warm, (255, 255, 255), .5), .75, 1.6)
+        ImageDraw.Draw(out).ellipse((x-r, y-r, x+r, y+r), fill=solid(mix(warm, (255, 255, 255), .75))[:3])
+        out = out.filter(ImageFilter.GaussianBlur(h/400))
+    # Far clouds: small, low, many, half gone in the air. Near ones: few and large. None touches the upper edge,
+    # because the renderer repeats that row upwards when the camera shows more sky.
+    for i in range(heaps*3):
+        x = (i+rng.uniform(.1, .9))*w/(heaps*3)
+        cloud(out, x, h*rng.uniform(.40, .52), h*rng.uniform(.16, .34), rng, mix(light, bottom, .25), mix(shade, bottom, .45), .25)
+    for i in range(heaps):
+        x = (i+rng.uniform(.25, .75))*w/heaps
+        wide = h*rng.uniform(.42, .70)
+        y = max(h*rng.uniform(.27, .36), h*.06+wide*.44)
+        cloud(out, x, y, wide, rng, light, shade, .04)
+        # Smaller heaps in front of the big one give it depth.
+        for side in (-1, 1):
+            cloud(out, x+side*wide*rng.uniform(.12, .34), y+h*rng.uniform(.004, .022), wide*rng.uniform(.38, .56), rng, light, shade, .04)
     return out.convert('RGBA')
 
 
@@ -158,15 +224,18 @@ def alps(w, h, seed, s):
     height = calc(lambda a: a['b']*.7*a['r']+a['r']*a['r']*.45, b=broad, r=ridges)
     height = times(height, by_row(size, [(0, .75), (.35, 1), (.62, .62), (.85, .22), (1, .1)]))
     rough = values(noise(*size, 70, 30, rng, 3))
+    folds = values(noise(*size, 38, 14, rng, 4, .6, True))
 
     def colour(v, lit, depth, x, z, i):
         r = rough[i]
+        # Folds of the rock and snow break up the large faces that the height field leaves flat.
+        lit = clamp(lit+(folds[i]-.50)*1.15*min(1, v*2.2))
         rock = mix((84, 104, 140), (188, 192, 196), lit)
         line = .33+(r-.5)*.30-(lit-.5)*.10
         if v > line:
-            return mix(rock, mix((146, 176, 216), (255, 253, 248), min(1, lit*1.3)), min(1, (v-line)*18))
+            return mix(rock, mix((132, 164, 212), (255, 253, 246), min(1, lit*1.25)), min(1, (v-line)*18))
         return mix(rock, mix((58, 96, 96), (134, 166, 122), lit), clamp((.27-v)*9+(r-.5)*1.4))
-    image = relief(height, h, colour, h*.50, h*.80, lambda d: h*.56, 34*s, (178, 208, 226), .55)
+    image = relief(height, h, colour, h*.50, h*.80, lambda d: h*.47, 15*s, (176, 206, 228), .48)
     return settle(image, .56, .66, (150, 186, 178))
 
 
@@ -575,21 +644,21 @@ def layer(world, slot, seed, w, h, s):
     """One finished layer at s times (w, h); slot 0 is the sky, 5 the foreground."""
     w, h, seed = w*s, h*s, seed+slot*17
     if world == 'meadow':
-        return [lambda: sky(w, h, 3, (70, 142, 206), (226, 236, 226), (255, 253, 246), (178, 198, 220), .52),
+        return [lambda: sky(w, h, 3, (58, 136, 208), (222, 238, 236), (255, 254, 248), (170, 194, 222), 4, (.18, .17, .035), (255, 240, 196)),
                 lambda: alps(w, h, 5471, s),
                 lambda: farmland(w, h, 99, s),
                 lambda: forest(w, h, 12, s, h*.655, ((70, 116, 112), (146, 184, 144), (26, 62, 54), (104, 152, 86)), (74, 158), 62, .55),
                 lambda: meadow_bank(w, h, 8, s),
                 lambda: front(w, h, seed, s, ((26, 58, 44), (44, 84, 58)), 'grass')][slot]()
     if world == 'quarry':
-        return [lambda: sky(w, h, 21, (96, 150, 190), (250, 226, 186), (255, 246, 226), (206, 186, 178), .56, (4, 9)),
+        return [lambda: sky(w, h, 21, (84, 146, 194), (252, 228, 186), (255, 248, 230), (206, 186, 178), 2, (.18, .15, .040), (255, 232, 170)),
                 lambda: settle(canyon(w, h, 31, s, h*.50, h*.78, lambda d: h*.30, (236, 208, 180), .50, QUARRY, (4, 2)), .60, .70, (206, 170, 134)),
                 lambda: settle(canyon(w, h, 58, s, h*.62, h*.95, lambda d: h*(.27-.05*d), (214, 170, 132), .24, ((142, 84, 62), (206, 146, 100)), (7, 3), 5), .76, .86, (134, 94, 74)),
                 lambda: forest(w, h, 52, s, h*.70, ((132, 126, 100), (188, 176, 126), (62, 76, 62), (142, 146, 90)), (50, 116), 26, .8),
                 lambda: stone_bank(w, h, 63, s, h*.80, (92, 76, 78), (226, 200, 160), ((178, 142, 106), (98, 76, 68)), 34, 34),
                 lambda: front(w, h, seed, s, ((52, 46, 50), (92, 80, 78)), 'stone')][slot]()
     if world == 'volcano':
-        return [lambda: sky(w, h, 77, (54, 44, 78), (246, 150, 96), (246, 170, 130), (92, 66, 92), .50, (4, 8), .66),
+        return [lambda: sky(w, h, 77, (50, 40, 78), (246, 146, 92), (236, 150, 116), (86, 60, 90), 4, None, (255, 170, 90)),
                 lambda: volcano_range(w, h, 81, s),
                 lambda: lava_plain(w, h, 92, s),
                 lambda: stone_bank(w, h, 95, s, h*.70, (40, 32, 48), (150, 112, 112), ((74, 58, 70), (44, 36, 50)), 20, 0, 34),
@@ -597,7 +666,7 @@ def layer(world, slot, seed, w, h, s):
                 lambda: front(w, h, seed, s, ((26, 22, 32), (62, 50, 62)), 'stone')][slot]()
     if world == 'city':
         walls = [(128, 134, 164), (150, 132, 146), (116, 126, 150), (170, 146, 142)]
-        return [lambda: sky(w, h, 41, (84, 112, 170), (252, 206, 164), (255, 232, 206), (176, 158, 184), .54, (5, 8)),
+        return [lambda: sky(w, h, 41, (82, 112, 174), (254, 206, 160), (255, 234, 208), (172, 154, 186), 3, (.18, .30, .045), (255, 216, 150)),
                 lambda: settle(skyline(w, h, 111, s, h*.66, (.10, .40), (34, 74), 70, walls, ((222, 196, 190), .60), .10, True), .62, .72, (190, 172, 182)),
                 lambda: settle(skyline(w, h, 113, s, h*.76, (.10, .38), (50, 104), 44, walls, ((206, 178, 182), .30), .22, True), .74, .84, (134, 124, 148)),
                 lambda: settle(skyline(w, h, 117, s, h*.84, (.10, .28), (84, 168), 24, [(104, 92, 112), (136, 98, 92), (92, 98, 122)], ((206, 178, 182), .06), .34, True), .82, .90, (78, 72, 94)),

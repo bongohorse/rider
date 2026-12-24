@@ -510,7 +510,7 @@ function on_message(self,id,data,sender)
         callouts.observe_run(self.callouts,data,callout_area(self))
         if html5 then html5.run("window.riderRun="..json.encode(data)..";window.riderRunUI="..json.encode(run_ui.geometry(self.run_ui))) end
         return
-    elseif id==hash("trick") then
+    elseif id==hash("callouts") then
         for _,c in ipairs(data.callouts) do callouts.show(self.callouts,c,callout_area(self)) end
         return
     elseif id==hash("trick_state") then

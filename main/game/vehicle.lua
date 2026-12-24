@@ -148,6 +148,14 @@ function M.apply(v,command,dt)
         b2d.joint.set_motor_speed(joint,motor_speed)
         b2d.joint.set_max_motor_torque(joint,feel.motor_torque(brake and not reverse and c.brake_torque or (drive or reverse) and c.drive_torque or coasting and c.coast_torque or 0))
     end
+    -- #668: the push of a perfect start (m/s2 along the buggy), the same for chassis and wheels, so the suspension stays calm.
+    if command.push then
+        local angle,k=b2d.body.get_angle(v.chassis),command.push*dt/feel.metres(1)
+        for _,body in ipairs({v.chassis,v.wheels[1],v.wheels[2]}) do
+            local now=b2d.body.get_linear_velocity(body)
+            b2d.body.set_linear_velocity(body,vmath.vector3(now.x+math.cos(angle)*k,now.y+math.sin(angle)*k,0))
+        end
+    end
     v.coasting=coasting
     if coasting then
         for _,wheel in ipairs(v.wheels) do

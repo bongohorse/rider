@@ -99,3 +99,129 @@ animations {
   id: "tyres"
   images { image: "/main/decorations/meadow/tyres.png" }
 }
+animations {
+  id: "cow"
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow-c.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-d.png" }
+  images { image: "/main/decorations/meadow/cow-e.png" }
+  images { image: "/main/decorations/meadow/cow-f.png" }
+  images { image: "/main/decorations/meadow/cow-d.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow-c.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-g.png" }
+  images { image: "/main/decorations/meadow/cow-h.png" }
+  images { image: "/main/decorations/meadow/cow-i.png" }
+  images { image: "/main/decorations/meadow/cow-j.png" }
+  images { image: "/main/decorations/meadow/cow-i.png" }
+  images { image: "/main/decorations/meadow/cow-j.png" }
+  images { image: "/main/decorations/meadow/cow-i.png" }
+  images { image: "/main/decorations/meadow/cow-j.png" }
+  images { image: "/main/decorations/meadow/cow-i.png" }
+  images { image: "/main/decorations/meadow/cow-j.png" }
+  images { image: "/main/decorations/meadow/cow-h.png" }
+  images { image: "/main/decorations/meadow/cow-g.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  images { image: "/main/decorations/meadow/cow-b.png" }
+  images { image: "/main/decorations/meadow/cow.png" }
+  playback: PLAYBACK_LOOP_FORWARD
+  fps: 6
+}
+animations {
+  id: "sheep"
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-b.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-b.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-b.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-b.png" }
+  images { image: "/main/decorations/meadow/sheep-c.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-b.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-b.png" }
+  images { image: "/main/decorations/meadow/sheep-d.png" }
+  images { image: "/main/decorations/meadow/sheep-e.png" }
+  images { image: "/main/decorations/meadow/sheep-f.png" }
+  images { image: "/main/decorations/meadow/sheep-e.png" }
+  images { image: "/main/decorations/meadow/sheep-f.png" }
+  images { image: "/main/decorations/meadow/sheep-e.png" }
+  images { image: "/main/decorations/meadow/sheep-f.png" }
+  images { image: "/main/decorations/meadow/sheep-e.png" }
+  images { image: "/main/decorations/meadow/sheep-f.png" }
+  images { image: "/main/decorations/meadow/sheep-e.png" }
+  images { image: "/main/decorations/meadow/sheep-d.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep-c.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  images { image: "/main/decorations/meadow/sheep.png" }
+  playback: PLAYBACK_LOOP_FORWARD
+  fps: 6
+}
+animations {
+  id: "pig"
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-b.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-b.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-b.png" }
+  images { image: "/main/decorations/meadow/pig-c.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-d.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-d.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-e.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-g.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-g.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-g.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-g.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-g.png" }
+  images { image: "/main/decorations/meadow/pig-f.png" }
+  images { image: "/main/decorations/meadow/pig-e.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-b.png" }
+  images { image: "/main/decorations/meadow/pig.png" }
+  images { image: "/main/decorations/meadow/pig-b.png" }
+  playback: PLAYBACK_LOOP_FORWARD
+  fps: 6
+}

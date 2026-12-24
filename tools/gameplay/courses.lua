@@ -79,10 +79,11 @@ M.courses['playground']={
         {'pendulum',62,1.5,{length=5.2,radius=.8,material='rubber',angle=.9}},{'turbo',88,.2},
         {'seesaw',158,-2,{length=8}},{'conveyor',174,-2,{length=8,speed=8}},{'glass',188,-2,{width=.3,height=3}},
         {'weak_floor',206,-2.3,{width=4,delay=.5}},{'motor',229,-1.5,{length=12,height=6}},
-        {'spring',262,-2},{'barrel',268,-2},{'barrel',269.05,-2},{'barrel',270.1,-2},
+        {'spring',262,-2},{'barrel',268,-2},{'barrel',270,-2},{'barrel',272,-2},
+        {'chain',268,-1.5,{length=2,rise=0,slack=15}},{'chain',270,-1.5,{length=2,rise=0,slack=15}},
         {'plate',288,-2,{mode='toggle'}},{'gate',314,-2,{speed=2,travel=3.5}},{'ball',324,-2,{radius=1.1}}
     },
-    links={{16,17}},
+    links={{18,19}},
     coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={}
 }
 local function coins(id,list) for _,p in ipairs(list) do table.insert(M.courses[id].coins,p) end end
