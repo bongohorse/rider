@@ -256,7 +256,7 @@ local function setup(self)
         local spawned,spawn_err=pcall(function()
             self.vehicle = vehicle.spawn();self.spawned_ticks=self.fixed_ticks
             if self.station.seesaw then self.seesaw=seesaw.spawn(self.station.seesaw) end
-            if self.station.mechanisms then self.mechanisms=mechanisms.spawn(self.station.mechanisms) end
+            if self.station.mechanisms and not mechanisms.idle(self.station.mechanisms) then self.mechanisms=mechanisms.spawn(self.station.mechanisms) end
         end)
         if not spawned then fail_placement(self,spawn_err);return end
     else msg.post("main:/loader#script","gym_ready",{ok=true,generation=self.session_generation}) end
@@ -627,6 +627,7 @@ function update(self, dt)
     require('main.game.coin_runtime').edges(self)
     require("main.game.terrain_mesh").update(self)
     require("main.game.gadget_depth").update(self,require("main.game.terrain_residency").viewport())
+    require("main.game.course_effects").update(self,require("main.game.terrain_residency").viewport())
     require("main.terrain_perspective.vehicle_shadow").update(self)
     if self.vehicle and self.vehicle.ready then
         audio.update(self)
@@ -889,6 +890,7 @@ function final(self)
     editor_view.final(self)
     if self.terrain_compare then require("main.terrain_compare.renderer").final(self) end
     require("main.game.gadget_depth").final(self)
+    require("main.game.course_effects").final(self)
     require("main.game.terrain_mesh").final(self)
     mobile.final()
     audio.stop(self)

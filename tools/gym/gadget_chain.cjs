@@ -35,6 +35,11 @@ module.exports=async function(h){
  await key('s');await to([20,8]);const undo=(await ed()).undo;await drag([14.6,1.6],[17.6,2.6]);const moved=await find(two.id);o=await find(chain);
  near(o.position[0]+o.length,moved.position[0],'the end moved along');near(o.position[1]+o.rise,moved.position[1],'the end moved along');assert.notDeepEqual(moved.position,two.position);assert.equal((await ed()).undo,undo+1);
  await key('z',['Control']);await settle();assert.equal((await find(chain)).length,6);assert.deepEqual((await find(two.id)).position,two.position);
+ // #698: and when driving, while a course with the old flat ground (the one below) keeps flat objects.
+ const faces=n=>page.waitForFunction(n=>n?window.riderDepthFaces>=n:!window.riderDepthFaces,n,{timeout:20000});
+ await key('e');await page.waitForFunction(()=>window.riderEditor?.mode!=='edit'&&window.riderMechanisms?.sequence>=2,null,{timeout:20000});
+ await page.keyboard.down('ArrowUp');try{await faces(2);}finally{await page.keyboard.up('ArrowUp');} // the boxes come into view
+ await key('e');await edit();await faces(2);
  cases.push('chain_connects_two_boxes_and_follows_them');
 
  // 2. In the engine: the ends hold what they lie on, the taut chain tows without stretching, broken glass lets go.
@@ -42,7 +47,7 @@ module.exports=async function(h){
  const gadget=(s,id)=>s.gadgets.objects.find(o=>o.id===id);
  await importText(JSON.stringify(COURSE),'chains.json');await settle();await key('e');
  await wait(n=>window.riderMechanisms?.gadgets?.objects?.length===n&&window.riderMechanisms.sequence>=2,COURSE.mechanisms.gadgets.length);
- await wait(()=>window.riderDepthFaces>=4); // #698: tops and sides behind the pictures of what stands in view
+ await faces(0);
  const first=await state();assert.deepEqual([gadget(first,'tow').holds,gadget(first,'thread').holds,gadget(first,'hook').holds],[['back','front'],['glass','hung'],[false,'swing']]);
  for(const id of ['tow','thread','hook'])assert.equal(gadget(first,id).joints,1,id+' has its joint');
  await wait(()=>window.riderMechanisms.gadgets.objects.find(o=>o.id==='glass').broken===1);let s=await state();

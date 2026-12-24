@@ -38,9 +38,11 @@ function update(self)
     render.draw(p.model)
     render.set_depth_mask(false);render.disable_state(graphics.STATE_CULL_FACE)
     render.enable_state(graphics.STATE_BLEND)
-    -- Behind decorations: before the terrain, then restore straight alpha that their sprites replaced (#632).
+    -- Behind decorations: before the terrain (#632).
     render.draw(p.decoration_behind,{constants=self.wind})
-    render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA,graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+    -- Sprites set premultiplied blending and leave it behind, so every mesh of this pass gives premultiplied colors too:
+    -- it then looks the same whatever was drawn before it.
+    render.set_blend_func(graphics.BLEND_FACTOR_ONE,graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
     render.draw(p.tile,{constants=self.wind});render.draw(p.particle)
     render.disable_state(graphics.STATE_DEPTH_TEST)
     render.draw_debug3d()

@@ -120,6 +120,9 @@ body.rider-portrait #rider-chrome{visibility:hidden}
 #rider-chrome .insp-row .unit{font:800 11px var(--body);color:var(--muted);flex:none}
 #rider-chrome .insp-row .lbl{flex:1 1 auto;min-width:0;font:800 12px var(--body);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rider-chrome .insp-row .lbl~.b.field{flex:0 0 92px}
+#rider-chrome .insp-row.set .lbl{flex:0 0 82px;white-space:normal;line-height:1.1}#rider-chrome .insp-row.set .b.field{--h:30px;flex:0 0 58px;padding:0 6px;justify-content:flex-end}
+#rider-chrome .insp-row.set .insp-range{flex:1 1 0;width:0;min-width:0;margin:0;accent-color:var(--accent)}#rider-chrome .insp-row.set .insp-color{height:30px;padding:2px;border:2px solid var(--line);border-radius:8px;background:var(--field);cursor:pointer}#rider-chrome .insp-row.set .insp-color+.b.field{flex-basis:76px}
+#rider-chrome .insp-row.set .lib-select{flex:1 1 0;min-width:0;height:32px}#rider-chrome .insp-row.set .unit{flex:0 0 24px;font-size:10px}#rider-chrome .insp-row.set .lbl+.b.field{flex:1 1 0}
 #rider-chrome .insp-row.foot{position:sticky;bottom:-10px;background:var(--panel);padding:6px 0 8px;margin-bottom:-10px;z-index:1}
 #rider-chrome .insp-range{width:100%;accent-color:var(--k-tex);margin:-2px 0 4px}
 #rider-chrome .insp-host>section{position:static!important;inset:auto!important;width:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;margin:0!important;background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;font:700 13px/1.35 var(--body)!important;color:var(--text)!important;z-index:auto!important}
@@ -220,6 +223,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   root.addEventListener('input', e => { if (e.target.matches('.lib-range')) depth(e.target, false); else if (e.target.matches('.insp-range')) lookSlide(e.target); });
   root.addEventListener('change', e => {
     if (e.target.matches('.lib-range')) depth(e.target, true);
+    else if (e.target.matches('.lib-select.obj')) lookDrop(e.target);
     else if (e.target.matches('.lib-select')) override(e.target);
     else if (e.target.matches('.pass-name')) queue.push('pass_name:' + JSON.stringify({id: e.target.dataset.id, name: e.target.value}));
     // A 3D look slider changed by keyboard (no pointer release) also ends its preview.
@@ -506,14 +510,23 @@ function depth(input, commit) {
 }
 // #686: a 3D look slider in the inspector previews while dragged (one coalesced message per frame); release commits.
 function lookSlide(input) {
+  if (input.matches('.obj')) { objSlide(input); return; }
   const text = 'look_drag:' + JSON.stringify({key: input.dataset.key, value: Number(input.value)}), last = queue[queue.length - 1];
   if (last && last.startsWith('look_drag:')) queue[queue.length - 1] = text; else queue.push(text);
   // The value field above follows the drag (the dock is not rebuilt meanwhile).
   const field = q(`#rider-chrome-insp [data-cmd="look_value_${CSS.escape(input.dataset.key)}"]`); if (field) field.textContent = String(+Number(input.value).toPrecision(4));
 }
+// The same for a setting of a course object: its slider, its color or its list.
+function objValue(input) { return JSON.stringify({id: input.dataset.id, key: input.dataset.key, value: input.type === 'range' ? Number(input.value) : input.value}); }
+function objSlide(input) {
+  const text = 'obj_drag:' + objValue(input), last = queue[queue.length - 1];
+  if (last && last.startsWith('obj_drag:')) queue[queue.length - 1] = text; else queue.push(text);
+  const field = input.parentNode.querySelector('.b.field'); if (field) field.textContent = input.value;
+}
 // The release stores the look (one Undo step); the keyboard returns to the canvas and the dock catches up.
 function lookDrop(input) {
-  queue.push('look_drop:' + JSON.stringify({key: input.dataset.key}));
+  if (input.matches('.obj')) { while (queue.length && queue[queue.length - 1].startsWith('obj_drag:')) queue.pop(); queue.push('obj_drop:' + objValue(input)); }
+  else queue.push('look_drop:' + JSON.stringify({key: input.dataset.key}));
   document.querySelector('canvas')?.focus();
   inspKey = ''; setTimeout(() => inspector(state));
 }
@@ -616,7 +629,7 @@ function inspector(s) {
   if (!I) return;
   const items = Array.isArray(I.items) ? I.items : [];
   // A 3D look slider keeps its element while dragged or focused; the dock catches up afterwards.
-  if (sliding?.matches?.('.insp-range')) return;
+  if (sliding?.matches?.('.insp-range') || document.activeElement?.matches?.('#rider-chrome-insp .insp-color')) return;
   const host = HOSTS[I.host] && document.querySelector(HOSTS[I.host][0]);
   const key = JSON.stringify([I.collapsed, I.title, I.host ? I.host + !!host : I.items]);
   if (key === inspKey) return;
@@ -659,11 +672,20 @@ function inspector(s) {
     const alias = aliases[it.name] ? ` data-alias="${UI.esc(aliases[it.name])}"` : '';
     return `<button type="button" class="${cls}" data-cmd="${UI.esc(it.name)}"${alias} title="${UI.esc(it.tip || label)}"${it.disabled ? ' disabled' : ''}>${UI.esc(label)}</button>`;
   };
+  // A setting of a course object: name, slider or color, value.
+  const set = it => {
+    const s = it.slide, at = `data-id="${UI.esc(s.id)}" data-key="${UI.esc(s.key)}" aria-label="${UI.esc(s.title)}"`;
+    const name = `<span class="lbl" title="${UI.esc(s.title)}">${UI.esc(s.title)}</span>`;
+    if (s.list) return name + `<select class="field lib-select obj kf" ${at}>` + s.list.map(([v, t]) => `<option value="${UI.esc(v)}"${v === s.value ? ' selected' : ''}>${UI.esc(t)}</option>`).join('') + '</select>';
+    const input = s.color ? `<input type="color" class="insp-range insp-color obj kf" value="${UI.esc(s.color)}" ${at}>`
+      : s.max == null ? '' : `<input type="range" class="insp-range obj kf" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.value}" ${at}>`;
+    return name + input + btn({...it, slide: null}) + (s.unit ? `<span class="unit">${UI.esc(s.unit)}</span>` : '');
+  };
   const slider = it => `<input type="range" class="insp-range kf" min="${it.min}" max="${it.max}" step="${it.step || 'any'}" value="${it.value}" data-key="${UI.esc(it.name.replace(/^look_slider_/, ''))}" aria-label="${UI.esc(it.label || it.name)}" title="${UI.esc(it.label || '')}: drag to preview; release stores one Undo step"${it.disabled ? ' disabled' : ''}>`;
   // The 3D look's Reset/Close line stays at the bottom of the dock while the controls scroll.
-  const body = rows.map(r => '<div class="insp-row' + (r.items.some(it => it.name === 'look_close') ? ' foot' : '') + '">' + r.items.map(it => it.k === 's' ? slider(it) : it.k === 't'
+  const body = rows.map(r => '<div class="insp-row' + (r.items.some(it => it.name === 'look_close') ? ' foot' : r.items.some(it => it.slide) ? ' set' : '') + '">' + r.items.map(it => it.k === 's' ? slider(it) : it.k === 't'
     ? (r.items.length > 1 && r.items.some(x => x.k === 'b') ? (it.t.length > 5 ? `<span class="lbl" title="${UI.esc(it.t)}">${UI.esc(it.t)}</span>` : `<span class="unit">${UI.esc(it.t)}</span>`) : `<div class="insp-t s${it.size} ${it.role}">${UI.esc(it.t)}</div>`)
-    : btn(it)).join('') + '</div>').join('');
+    : it.slide ? set(it) : btn(it)).join('') + '</div>').join('');
   const old = q('#rider-chrome-insp .insp-body'), top = old ? old.scrollTop : 0;
   dock.innerHTML = '<div class="ph" style="--c:' + (I.title ? 'var(--k-tex)' : 'var(--accent)') + '"><span class="ic">' + UI.icon(I.title ? 'cube' : 'cursor') + '</span><h3>' + UI.esc(I.title || 'Properties') + '</h3>'
     + UI.button({icon: 'chevr', title: 'Collapse Properties', d: {cmd: 'collapse_properties'}}) + `</div><div class="insp-body">${body}</div>`;

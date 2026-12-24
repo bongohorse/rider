@@ -9,6 +9,11 @@ local function at(p,z) local k=scale();return vmath.vector3(p[1]/k,p[2]/k,z or .
 local function tint(id,c) go.set(msg.url(nil,id,'sprite'),'tint',vmath.vector4(c[1],c[2],c[3],1)) end
 -- Pictures carry the look; the tint only tells a pressed plate and an open gate.
 local colors={crate={1,1,1},plate={1,1,1},gate={1,1,1},active={.55,1,.62}}
+-- Nothing to run on a course that only has effects: it then drives exactly as without them (course_effects.lua).
+function M.idle(spec)
+ for _,o in ipairs(spec.gadgets or {}) do if o.kind~='effect' then return false end end
+ return #spec.crates+#spec.plates+#spec.gates==0
+end
 function M.spawn(spec)
  local s={spec=spec,logic=logic.new(spec),objects={},all={},crates={},plates={},gates={}}
  local ok,err=pcall(function()

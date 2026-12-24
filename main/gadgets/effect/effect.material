@@ -1,0 +1,15 @@
+name: "gadget_effect"
+tags: "tile"
+vertex_program: "/main/gadgets/effect/effect.vp"
+fragment_program: "/main/gadgets/effect/effect.fp"
+vertex_space: VERTEX_SPACE_LOCAL
+vertex_constants { name: "world_view_proj" type: CONSTANT_TYPE_WORLDVIEWPROJ }
+vertex_constants { name: "beat" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "way" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "force" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "form" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "mode" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "first" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "middle" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+vertex_constants { name: "last" type: CONSTANT_TYPE_USER value { x: 0 y: 0 z: 0 w: 0 } }
+samplers { name: "tex0" wrap_u: WRAP_MODE_CLAMP_TO_EDGE wrap_v: WRAP_MODE_CLAMP_TO_EDGE filter_min: FILTER_MODE_MIN_LINEAR filter_mag: FILTER_MODE_MAG_LINEAR }

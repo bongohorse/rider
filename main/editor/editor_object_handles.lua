@@ -13,7 +13,7 @@ local HANDLES={
     ball={'top'},barrel={'top'},boulder={'top','turn'},box={'corner','turn'},turbo={'corner','turn'},motor={'corner'},
     spring={'end','turn'},conveyor={'slope'},seesaw={'both'},crate={'turn'},plate={'both'},gate={'lift'},
     bridge={'left','right','sag'},pendulum={'weight','girth'},
-    chain={'left','right','sag'},
+    chain={'left','right','sag'},effect={'both','turn'},
 }
 -- A drag of these goes to the snapped point: road ends attract the ends of a bridge.
 M.SNAPS={left=true,right=true}
@@ -54,6 +54,7 @@ local function world(type,v,a,u,w) local c,s=math.cos(a),math.sin(a);return {v.x
 local function top(type,v)
     if type=='crate' then return .6 end
     if type=='spring' then return 0 end
+    if type=='effect' then return kinds.EDGE end
     return type=='boulder' and get(type,v,'radius') or get(type,v,'height')/2
 end
 -- A flat curve that hangs by a part d of its chord is about 8/3 d^2 longer; slack is in percent.
@@ -80,7 +81,8 @@ local function place(type,v,name)
     if name=='sag' then return {v.x+get(type,v,'length')/2,v.y+get(type,v,'rise')/2-sag(type,v)} end
     if name=='weight' or name=='girth' then return world(type,v,a,0,-get(type,v,'length')-(name=='girth' and get(type,v,'radius') or 0)) end
     if type=='seesaw' then a=math.max(-get(type,v,'limit'),math.min(get(type,v,'limit'),a)) end
-    return world(type,v,a,get(type,v,span(type))/2,0)
+    -- Beside the source, which may be as narrow as a point.
+    return world(type,v,a,get(type,v,span(type))/2+(type=='effect' and kinds.EDGE or 0),0)
 end
 function M.list(o)
     local v,list=M.values(o),{}
@@ -121,6 +123,7 @@ function M.drag(type,name,from,d,steps)
         v.x,v.y=fixed[1]+(v[key]*c-v.height*s)/2,fixed[2]+(v[key]*s+v.height*c)/2
     elseif name=='both' then
         local key=span(type);local l=p[1]-from.x
+        if type=='effect' then local e=angle(type,from);l=l*math.cos(e)+(p[2]-from.y)*math.sin(e)-kinds.EDGE end
         if type=='seesaw' and l>0 then l=math.sqrt(l*l+(p[2]-from.y)^2) end
         v[key]=clamp(type,key,step(2*l,grid))
         if type=='seesaw' then

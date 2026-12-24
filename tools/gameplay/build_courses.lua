@@ -80,14 +80,15 @@ local function build(id)
     end
     for _,p in ipairs(c.platforms or {}) do add({type='prefab',kind='platform',name=p.name,at={p[1],p[2]},params={width=p[3],height=p[4]}}) end
     local ids={}
-    for i,t in ipairs(c.things or {}) do
+    local function thing(t)
         local tile=mechanisms.tile(t[1]);local gadget={}
         if tile then gadget={kind=tile.kind,set={}};for _,set in ipairs({tile.set or {},t[4] or {}}) do for k,v in pairs(set) do gadget.set[k]=v end end end
         local id='o'..e.next_id
         local o=tile and mechanisms.new_gadget(gadget,id,{t[2],t[3]}) or mechanisms.defaults(t[1],id,{t[2],t[3]})
         if not tile then for k,v in pairs(t[4] or {}) do o[k]=v end end
-        o.position={round(o.position[1]),round(o.position[2])};ids[i]=add(o).id
+        o.position={round(o.position[1]),round(o.position[2])};return add(o).id
     end
+    for i,t in ipairs(c.things or {}) do ids[i]=thing(t) end
     for _,l in ipairs(c.links or {}) do e.mechanism_links=e.mechanism_links or {};e.mechanism_links[#e.mechanism_links+1]={from=ids[l[1]],event='active',to=ids[l[2]],action='open'} end
     local function pickup(p,kind,id) local o=add({type='coin',kind=kind,position={round(p[1]),round(p[2])}});o.pickup_id=id or 'coin-'..o.id end
     for _,p in ipairs(c.coins or {}) do pickup(p) end
@@ -95,6 +96,7 @@ local function build(id)
     for n,p in ipairs(c.gems or {}) do pickup(p,'gem',string.format('gem-r%d-%d',c.revision,n)) end
     for _,p in ipairs(c.fuel_cans or {}) do pickup(p,'fuel') end
     for _,s in ipairs(c.signs or {}) do add({type='label',position={s[1],s[2]},text=s[3]}) end
+    for _,t in ipairs(c.effects or {}) do thing(t) end
     e.start={position={c.start[1],c.start[2]},speed=0}
     e.finish={position={c.finish[1],c.finish[2]},direction=1}
     e.fuel=c.fuel;e.medal_times=c.medals;e.revision=1

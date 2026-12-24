@@ -2163,6 +2163,14 @@ local function look_slide(name)
         end
     end
 end
+-- A slider, color or list of a course object in the browser panel: moving previews, letting go is one Undo step.
+local function object_slide(self,name)
+    local ok,v=pcall(json.decode,name:match("^[%a_]+:(.*)$"))
+    local o=ok and type(v)=="table" and type(v.key)=="string" and v.id==editor.selection and #editor.selected_ids()==1 and find(v.id)
+    if not o or self.drag or not mui.is(o) then return end
+    if name:sub(5,8)=="drop" then editor.set_preview(nil);mui.apply(self,o,v.key,v.value)
+    else local shown=mui.preview(o,v.key,v.value);if shown then editor.set_preview({[o.id]=shown}) end end
+end
 local function look_press(self,name)
     if not terrain_look.session then return end
     if name=='look_close' then terrain_look.confirm();terrain_look.close();cancel(self);return end
@@ -3292,6 +3300,7 @@ function update(self,dt)
                     if editor.tool~="decoration" then on_button(self,"tool_decoration") end
                 elseif name=="grid_toggle" then editor.grid=not editor.grid;editor.touch()
                 elseif name:match("^look_drag:") or name:match("^look_drop:") then look_slide(name)
+                elseif name:match("^obj_drag:") or name:match("^obj_drop:") then object_slide(self,name)
                 elseif name:match("^look_") then look_press(self,name)
                 elseif name=="bg_layers" then
                     -- One hosted panel at a time: the layer settings leave the Decor tool first.

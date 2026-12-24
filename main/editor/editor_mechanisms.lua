@@ -11,7 +11,7 @@
 -- `gadgets` of mechanism version 2.
 local data=require 'main.game.mechanism_data'
 local gadgets=require 'main.game.gadget_kinds'
-local M={kinds={crate='crates',plate='plates',gate='gates'},ORDER={'crate','plate','gate'}}
+local M={kinds={crate='crates',plate='plates',gate='gates'},ORDER={'crate','plate','gate'},CYCLE=5}
 -- O1 settings per kind (mechanism_data's exact field list without id/position).
 local FIELDS={crate={'angle','mass','friction','restitution'},plate={'width','actors','mode','pulse_seconds','initial_on'},gate={'travel','speed','initial_open','condition'}}
 M.FIELDS=FIELDS
@@ -173,6 +173,7 @@ function M.display(o,key)
     if type(v)=='boolean' then return v and 'ON' or 'OFF' end
     local f=M.gadget(o) and gadgets.field(o.type,key)
     if f and f.names then return f.names[v] or tostring(v) end
+    if f and f.color then return v end
     if f then return string.format(f.degrees and '%.1f' or '%.2f',v) end
     if NAMES[v] then return NAMES[v] end
     if key=='angle' then return string.format('%.1f',v) end
@@ -185,7 +186,10 @@ function M.set(e,id,key,value)
     local o;for _,v in ipairs(e.objects) do if v.id==id then o=v end end
     if not M.is(o) then return nil,'Select an object first' end
     local fd=M.row(o,e,key);if not fd then return nil,'This setting is not available for '..o.type..' '..id end
-    if fd.choices then
+    if fd.color then
+        value=tostring(value):lower():gsub('^%s*#?',''):gsub('%s+$','');value='#'..value
+        if not value:match('^#%x%x%x%x%x%x$') then return nil,fd.label..' must be a color like #ffcc00' end
+    elseif fd.choices then
         if value==nil then
             local old=M.value(o,key)
             for i,v in ipairs(fd.choices) do if v==old then value=fd.choices[i%#fd.choices+1] end end
@@ -217,6 +221,25 @@ function M.set(e,id,key,value)
         o.actors=list
     else o[key]=value end
     return true,nil,M.retie(e,ties,{[id]=true})
+end
+-- What the browser panel shows beside the value of a course object: a slider, a color or a list to choose from.
+local function step(range) local e=10^math.floor(math.log10(range/200)+1e-9);local n=range/200/e;return (n>5 and 10 or n>2 and 5 or n>1 and 2 or 1)*e end
+function M.slide(o,fd)
+    if not M.gadget(o) then return nil end
+    local s={id=o.id,key=fd.key,title=fd.label,unit=fd.unit or ''}
+    if fd.color then s.color=M.value(o,fd.key)
+    elseif fd.choices then
+        -- A few choices change with a click on the row.
+        if #fd.choices<=M.CYCLE then return nil end
+        s.value,s.list=M.value(o,fd.key),{};for i,v in ipairs(fd.choices) do s.list[i]={v,fd.names and fd.names[v] or v} end
+    elseif fd.key~='x' and fd.key~='y' then s.min,s.max,s.step,s.value=fd.min,fd.max,step(fd.max-fd.min),M.value(o,fd.key) end
+    return s
+end
+-- The object with one setting changed, for the preview while a slider moves.
+function M.preview(o,key,value)
+    if o.locked or not M.gadget(o) then return nil end
+    local t={};for k,v in pairs(o) do t[k]=v end;t.position={o.position[1],o.position[2]}
+    return M.set({objects={t}},o.id,key,value) and t or nil
 end
 local function object(e,id) for _,o in ipairs(e.objects) do if o.id==id then return o end end end
 -- What the ends of a chain hold: the object under each end or nil. list: the objects that can be held.

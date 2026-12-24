@@ -28,7 +28,8 @@ local function add(d,tile,x) local e=d.editor;local id='o'..e.next_id;e.next_id=
 local d=base();assert(D.validate(d) and d.editor.editor_version==13,'a level without objects keeps its version')
 for i,t in ipairs(kinds.TILES) do
     local o=add(d,t.id,10+i*12)
-    assert(#looks.parts(o)>0 and #M.outline(o)>=4 and M.distance(o,o.position)==0,t.id)
+    -- An effect is made of particles, not of pictures (course_effects.lua).
+    assert((#looks.parts(o)>0)==(t.kind~='effect') and #M.outline(o)>=4 and M.distance(o,o.position)==0,t.id)
 end
 assert(d.editor.editor_version==19 and D.validate(d))
 local out=assert(D.compile(d));assert(out.mechanisms.version==2 and #out.mechanisms.gadgets==#kinds.TILES and out.schema==5,'compiled')

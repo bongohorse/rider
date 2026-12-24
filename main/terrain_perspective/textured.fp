@@ -18,5 +18,5 @@ void main() {
     vec2 px=vec2(col,row)*CELL+PAD+vec2(u,v)*TILE;
     // Manifest rectangles use a top-left pixel origin; texture V starts at the bottom row: flip once.
     vec4 texel=texture(tex0,vec2(px.x/ATLAS,1.0-px.y/ATLAS));
-    frag_color=vec4(texel.rgb*var_color.rgb,var_color.a);
+    frag_color=vec4(texel.rgb*var_color.rgb*var_color.a,var_color.a); // premultiplied, see world.render_script
 }

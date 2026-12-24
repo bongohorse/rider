@@ -64,7 +64,7 @@ void main() {
         vec4 band=texture(tex1,vec2(var_uv.x,band_v))*step(0.0,band_v);
         rgb=band.rgb+fill*(1.0-band.a);
     }
-    // Straight output: the default render script blends with source alpha. Vertex alpha hides a section.
+    // Vertex alpha hides a section.
     float light=var_light;
     if(var_uv.z>0.5&&var_uv.z<2.5) {
         // The light fades below the line and the body darkens further down.
@@ -73,5 +73,6 @@ void main() {
     }
     float front=var_uv.z<0.5?clamp(var_uv.y,0.0,1.0):1.0+2.0*var_side.x; // 0 at the back edge, 1 at the line, 3 a metre below
     if(var_uv.z<2.5&&front<2.2&&shade[0].w>0.0) light*=shaded(var_side.zw*4.0,front);
-    frag_color=vec4(rgb*var_color.rgb*light,alpha*var_color.a);
+    alpha*=var_color.a;
+    frag_color=vec4(rgb*var_color.rgb*light*alpha,alpha); // premultiplied, see world.render_script
 }
