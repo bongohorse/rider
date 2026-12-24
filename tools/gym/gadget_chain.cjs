@@ -45,11 +45,11 @@ module.exports=async function(h){
  for(const id of ['tow','thread','hook'])assert.equal(gadget(first,id).joints,1,id+' has its joint');
  await wait(()=>window.riderMechanisms.gadgets.objects.find(o=>o.id==='glass').broken===1);let s=await state();
  assert.equal(gadget(s,'thread').joints,0,'broken glass holds nothing');await wait(()=>window.riderMechanisms.gadgets.objects.find(o=>o.id==='hung').y<.7);
- let stretched=0;await page.keyboard.down('ArrowUp');
- try{for(;;){s=await state();const tow=gadget(s,'tow');stretched=Math.max(stretched,tow.span-tow.rope,gadget(s,'hook').span-gadget(s,'hook').rope);if(gadget(s,'back').x>12)break;await page.waitForTimeout(30);}}
+ let stretched=0;const deadline=Date.now()+20000;await page.keyboard.down('ArrowUp');
+ try{for(;;){assert.ok(Date.now()<deadline,'the buggy tows both boxes away');s=await state();const tow=gadget(s,'tow');stretched=Math.max(stretched,tow.span-tow.rope,gadget(s,'hook').span-gadget(s,'hook').rope);if(gadget(s,'back').x>12)break;await page.waitForTimeout(30);}}
  finally{await page.keyboard.up('ArrowUp');}
  await page.screenshot({path:path.join(out,'chain-tow.png')});measurements.objects_chain={stretched,front:gadget(s,'front').x,back:gadget(s,'back').x};console.log(JSON.stringify(measurements.objects_chain));
- near(gadget(s,'front').x-gadget(s,'back').x,gadget(s,'tow').rope,'towed at the length of the chain',.1);assert.ok(stretched<.05,'no chain stretches: '+stretched);
+ near(gadget(s,'front').x-gadget(s,'back').x,gadget(s,'tow').rope,'towed at the length of the chain',.1);assert.ok(stretched<.01,'no chain stretches: '+stretched);
  await page.keyboard.down('r');await wait(g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=2,s.generation);await page.keyboard.up('r');
  s=await state();for(const id of ['tow','thread','hook'])assert.equal(gadget(s,id).joints,1,id+' is back');near(gadget(s,'back').x,-3,'back at its place',.05);assert.equal(s.world.joints,first.world.joints);
  cases.push('chain_tows_swings_and_lets_go');

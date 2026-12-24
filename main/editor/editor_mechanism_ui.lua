@@ -39,9 +39,12 @@ end
 -- Chains that hold something that is being dragged (base: id -> object), for the preview.
 function M.carry(base,d) return mech.carry(editor.doc.editor,base,d) end
 function M.assign(e,id,values)
-    for _,o in ipairs(e.objects) do if o.id==id and mech.is(o) then handles.assign(o,values);return {id} end end
+    for _,o in ipairs(e.objects) do if o.id==id and mech.is(o) then
+        local ties,ids=mech.ties(e),{id};handles.assign(o,values);mech.retie(e,ties,{[id]=true},ids);return ids
+    end end
     return nil,'Select an object first'
 end
+M.let_go=mech.let_go
 -- What a chain holds, in words.
 function M.holding(o)
     local a,b=mech.holds(editor.doc.editor,o)
@@ -112,8 +115,8 @@ end
 function M.confirm(self,closing)
     local f=self.field
     if not find(f.id) or f.text==f.initial then self.field=nil;editor.message='';return end
-    local ok,err=editor.commit(function(e) return mech.set(e,f.id,f.param,f.text) end,true)
-    if ok then self.field,self.ui_error=nil,nil;editor.message='';return end
+    local lost=0;local ok,err=editor.commit(function(e) local done,why,n=mech.set(e,f.id,f.param,f.text);lost=n or 0;return done,why end,true)
+    if ok then self.field,self.ui_error=nil,nil;editor.message=lost>0 and mech.let_go(lost) or '';return end
     f.error=kept(err)
     remember(self,f.param,(closing and 'Not applied: ' or '')..f.error)
     if closing then self.field=nil end

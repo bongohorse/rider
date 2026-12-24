@@ -62,4 +62,24 @@ local c=M.new_gadget({kind='chain'},'o1',{0,0});drag(c,'right',{-5,3});near(c.le
 c=M.new_gadget({kind='chain',set={length=6}},'o1',{0,0});drag(c,'sag',{3,-2});near(spans.depth(6,0,kinds.rope(c)),2,'hangs where it was dragged',1e-3);drag(c,'sag',{3,1});near(c.slack,0)
 -- Mirror: it starts at the other end.
 e.objects[5]=M.new_gadget({kind='chain',set={length=6,rise=2}},'o5',{20,3});E.mirror(e,{'o5'},1);local m=e.objects[#e.objects];near(m.length,6);near(m.rise,-2);near(m.position[2],5)
+
+-- The ends stay on their things whatever happens to these: typed size, handle, angle, a ball that shrinks.
+local function pair(a,b) local e={objects={a,b}};local at=M.chain_at(e,{a.position[1],a.position[2]});e.objects[3]=M.new_gadget({kind='chain',set={length=at.length,rise=at.rise}},'c',{0,0});e.objects[3].position=at.from;return e end
+local function both(e,why) local x,y=M.holds(e,e.objects[3]);assert(x==e.objects[1] and y==e.objects[2],why) end
+local function crate(id,x,set) local o={id=id,type='box',position={x,1},width=2,height=2};for k,v in pairs(set or {}) do o[k]=v end;return o end
+local e=pair(crate('a',10),crate('b',16));both(e,'tied');assert(M.set(e,'a','height',.4));both(e,'a lower box');near(e.objects[1].position[2],.2);near(e.objects[3].position[2],.2)
+assert(M.set(e,'b','width',.5));assert(M.set(e,'b','angle',45));both(e,'a turned box');assert(M.set(e,'b','x',18));both(e,'a typed place');near(e.objects[3].length,8)
+e=pair(crate('a',10),{id='b',type='ball',position={16,.6},radius=.6});e.objects[3].rise=e.objects[3].rise+.5;both(e,'high on the ball');assert(M.set(e,'b','radius',.25));both(e,'a small ball')
+-- An end near a corner stays near that corner when the box turns; a locked chain never moves.
+e=pair(crate('a',10),crate('b',16));e.objects[3].position={10.95,1.95};e.objects[3].length=5.05;e.objects[3].rise=-.95;both(e,'at a corner');assert(M.set(e,'a','angle',90));both(e,'the corner went round');near(e.objects[3].position[1],9.05);near(e.objects[3].position[2],1.95)
+e.objects[3].locked=true;local was=e.objects[3].position[1];assert(M.set(e,'a','x',12));near(e.objects[3].position[1],was)
+-- Too far: the chain lets go, and the caller knows.
+e=pair(crate('a',10),crate('b',16));local _,_,lost=M.set(e,'b','x',30);assert(lost==1);local x,y=M.holds(e,e.objects[3]);assert(x and not y)
+-- On an edge, however the last digit was rounded; and one answer in every order.
+for i=0,400 do local o={type='crate',position={i*.1,.6}};for _,at in ipairs({i*.1,tonumber(string.format('%.14g',i*.1))}) do assert(kinds.grab({o},at,1.2)==1 and kinds.grab({o},at+.6,.6)==1,'edge at '..i) end;assert(not kinds.grab({o},i*.1,1.23)) end
+local left,right={type='crate',position={10,1}},{type='box',position={11.2,1}};for _,list in ipairs({{left,right},{right,left}}) do assert(list[kinds.grab(list,10.6,1)]==left) end
+-- A new chain finds a bridge at its nearest plank and a hanging weight at its ball.
+for _,o in ipairs({{id='b',type='bridge',position={14,1},length=8,rise=0},{id='b',type='pendulum',position={14,5},length=4,angle=0}}) do both(pair(crate('a',10),o),'reaches a '..o.type) end
+-- The line of a very steep chain is a number too.
+for _,d in ipairs({0,1e-10,1e-9,3e-9,1e-8,1e-6}) do for _,h in ipairs({3,-3,11.9}) do local s=spans.depth(d,h,math.abs(h)*1.2);assert(s==s and s>0 and s<math.abs(h)*1.2,d..' '..h) end end
 print('PASS chains')

@@ -217,27 +217,37 @@ function M.boxes(o)
     end
     return list
 end
--- What a chain's end holds: list has course objects and crates ({type='crate',position,angle}). Returns the place in
--- the list and the piece whose body lies under the point, the one with the nearest middle, and its pose; nil: nothing
--- there, the end is fixed in the air or in the ground. Pads lie in the road and count as ground.
+-- What a chain's end can hold: the pieces of a course object or a crate ({type='crate',position,angle}), or none.
+-- Pads lie in the road and count as ground.
 local CRATE={{-.6,-.6},{.6,-.6},{.6,.6},{-.6,.6}}
+function M.holders(o)
+    local k=kind_of(o);if k=='crate' then return {{x=o.position[1],y=o.position[2],angle=o.angle or 0,corners=CRATE}} end
+    local d=M.KINDS[k];return (k=='box' or d and d.body=='dynamic') and M.pieces(o) or {}
+end
+-- An end on the very edge of a thing holds it, however the last digit was rounded.
+local HOLD=.01
 local function under(p,x,y)
     local c,s=math.cos(p.angle),math.sin(p.angle);local dx,dy=x-p.x,y-p.y;local u,v=dx*c+dy*s,-dx*s+dy*c
-    if p.radius then return dx*dx+dy*dy<=p.radius^2 and dx*dx+dy*dy,u,v end
-    for i,a in ipairs(p.corners) do local b=p.corners[i%#p.corners+1];if (b[1]-a[1])*(v-a[2])-(b[2]-a[2])*(u-a[1])<0 then return false end end
+    if p.radius then return dx*dx+dy*dy<=(p.radius+HOLD)^2 and dx*dx+dy*dy,u,v end
+    for i,a in ipairs(p.corners) do
+        local b=p.corners[i%#p.corners+1];local ex,ey=b[1]-a[1],b[2]-a[2]
+        if ex*(v-a[2])-ey*(u-a[1])<-HOLD*math.sqrt(ex*ex+ey*ey) then return false end
+    end
     return dx*dx+dy*dy,u,v
 end
+-- The place in the list and the piece whose body lies under the point, the one with the nearest middle, and its pose;
+-- nil: nothing there, the end is fixed in the air or in the ground. Between two equally near the left one, then the
+-- lower one counts, so the editor and the game agree whatever order they list things in.
 function M.grab(list,x,y)
     local best,index,piece,pose
-    for i,o in ipairs(list) do
-        local k=kind_of(o);local d=M.KINDS[k]
-        if k=='crate' or k=='box' or d and d.body=='dynamic' then
-            for j,p in ipairs(k=='crate' and {{x=o.position[1],y=o.position[2],angle=o.angle or 0,corners=CRATE}} or M.pieces(o)) do
-                local far,u,v=under(p,x,y)
-                if far and (not best or far<best) then best,index,piece,pose=far,i,j,{x=p.x,y=p.y,u=u,v=v} end
-            end
+    for i,o in ipairs(list) do for j,p in ipairs(M.holders(o)) do
+        local far,u,v=under(p,x,y)
+        if far then
+            local better=not best or far<best-1e-6
+            if best and not better and far<best+1e-6 then better=p.x<pose.x-1e-6 or p.x<pose.x+1e-6 and p.y<pose.y-1e-6 end
+            if better then best,index,piece,pose=far,i,j,{x=p.x,y=p.y,u=u,v=v} end
         end
-    end
+    end end
     return index,piece,pose
 end
 -- What holds the bodies: a and b count the pieces, 0 is the ground; x, y in the world. A chain finds its bodies in the

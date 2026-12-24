@@ -36,7 +36,9 @@ function M.points(dx,dy,slack)
     return pts
 end
 -- Length of the line above with sag s: the integral of its slope, in closed form.
-local function area(x,v)
+local area
+function area(x,v)
+    if v<0 then return -area(x,-v) end
     local r=math.sqrt(x*x+v*v)
     return x<1e-9 and v*r/2 or (v*r+x*x*math.log((v+r)/x))/2
 end

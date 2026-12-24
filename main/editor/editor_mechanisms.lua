@@ -199,10 +199,9 @@ function M.set(e,id,key,value)
             return nil,fd.label..' must be '..bound(fd.min)..' to '..bound(fd.max)..(fd.unit~='' and ' '..fd.unit or '')
         end
     end
+    local ties=M.ties(e)
     if key=='x' or key=='y' then
-        local axis=key=='x' and 1 or 2;local d={0,0};d[axis]=value-o.position[axis]
-        local chains=M.carry(e,{[id]=true},d);for i,c in ipairs(e.objects) do if chains[c.id] then e.objects[i]=chains[c.id] end end
-        o.position[axis]=value
+        o.position[key=='x' and 1 or 2]=value
     elseif M.gadget(o) then
         -- A new size keeps the object standing where it stands: its lowest point stays. A seesaw's foot grows with
         -- its angles as well; everything else turns about its middle. A hanging weight keeps its hook.
@@ -217,7 +216,7 @@ function M.set(e,id,key,value)
         if #list==0 then return nil,'A plate needs at least one actor that presses it; turn another one on first' end
         o.actors=list
     else o[key]=value end
-    return true
+    return true,nil,M.retie(e,ties,{[id]=true})
 end
 local function object(e,id) for _,o in ipairs(e.objects) do if o.id==id then return o end end end
 -- What the ends of a chain hold: the object under each end or nil. list: the objects that can be held.
@@ -234,26 +233,65 @@ function M.chain_at(e,p)
     if not first then return nil end
     local x,y=pose.x,pose.y;local far=gadgets.field('chain','length').max
     local best,to,at
-    for i,o in ipairs(list) do if i~=first and not o.hidden then
-        local q=o.position;local dx,dy=q[1]-x,q[2]-y;local d=math.sqrt(dx*dx+dy*dy)+(M.loose(o) and not (M.gadget(o) and gadgets.body_type(o)=='static') and 0 or 100)
-        if math.abs(dx)<=far and math.abs(dy)<=far and d>.1 and (not best or d<best) and gadgets.grab({o},q[1],q[2]) then best,to,at=d,o,{dx,dy} end
-    end end
+    for i,o in ipairs(list) do if i~=first and not o.hidden then for _,q in ipairs(gadgets.holders(o)) do
+        local dx,dy=q.x-x,q.y-y;local d=math.sqrt(dx*dx+dy*dy)+(M.loose(o) and not (M.gadget(o) and gadgets.body_type(o)=='static') and 0 or 100)
+        if math.abs(dx)<=far and math.abs(dy)<=far and d>.1 and (not best or d<best) then best,to,at=d,o,{dx,dy} end
+    end end end
     return {from={x,y},length=at and at[1] or gadgets.field('chain','length').default,rise=at and at[2] or 0,held=list[first],to=to}
 end
--- Chains whose ends lie on objects that are about to move by d take these ends along. set: the moving objects. Returns
--- {id -> changed copy}; a chain that would become too long stays, and lets go.
-function M.carry(e,set,d)
-    local r={}
-    for _,o in ipairs(e.objects) do if o.type=='chain' and not set[o.id] and not o.locked then
-        local a,b=M.holds(e,o);a,b=a and set[a.id],b and set[b.id]
-        if a or b then
-            local c=copy(o);local l,h=gadgets.get(o,'length'),gadgets.get(o,'rise')
-            if a then c.position={o.position[1]+d[1],o.position[2]+d[2]} end
-            if not (a and b) then local k=a and -1 or 1;c.length,c.rise=l+k*d[1],h+k*d[2] end
-            if gadgets.check('chain',gadgets.field('chain','length'),gadgets.get(c,'length')) and gadgets.check('chain',gadgets.field('chain','rise'),gadgets.get(c,'rise')) then r[o.id]=c end
+-- Half sizes of a piece in its own axes.
+local function half(p)
+    if p.radius then return p.radius,p.radius end
+    local w,h=0,0;for _,q in ipairs(p.corners) do w,h=math.max(w,math.abs(q[1])),math.max(h,math.abs(q[2])) end
+    return w,h
+end
+-- Where every end of every chain holds its thing: {chain id -> {[1 or 2]={id,at=0..1 along the pieces,u,v in half sizes}}}.
+-- Taken before a change; M.follow then puts the ends back on their things, wherever these are and whatever size they have.
+function M.ties(e)
+    local list,ties=solids(e),{}
+    for _,o in ipairs(e.objects) do if o.type=='chain' and not o.locked then for i,p in ipairs(gadgets.ends(o)) do
+        local n,j,pose=gadgets.grab(list,p[1],p[2])
+        if n then
+            local pieces=gadgets.holders(list[n]);local w,h=half(pieces[j])
+            ties[o.id]=ties[o.id] or {};ties[o.id][i]={id=list[n].id,at=(j-.5)/#pieces,u=pose.u/w,v=pose.v/h}
+        end
+    end end end
+    return ties
+end
+-- objects: the list after the change; skip: chains that were moved themselves. Returns {id -> changed copy} and how many
+-- chains let go of an end because they cannot reach that far.
+function M.follow(objects,ties,skip)
+    local by,changed,lost={},{},0
+    for _,o in ipairs(objects) do by[o.id]=o end
+    for _,o in ipairs(objects) do local t=ties[o.id];if t and not (skip and skip[o.id]) then
+        local ends=gadgets.ends(o);local moved=false
+        for i=1,2 do local held=t[i] and by[t[i].id];if held then
+            local pieces=gadgets.holders(held);local p=pieces[math.max(1,math.min(#pieces,math.ceil(t[i].at*#pieces)))]
+            local w,h=half(p);local u,v,c,s=t[i].u*w,t[i].v*h,math.cos(p.angle),math.sin(p.angle);local x,y=p.x+u*c-v*s,p.y+u*s+v*c
+            if math.abs(x-ends[i][1])>1e-9 or math.abs(y-ends[i][2])>1e-9 then ends[i]={x,y};moved=true end
+        end end
+        if moved then
+            local c=copy(o);c.position,c.length,c.rise=ends[1],ends[2][1]-ends[1][1],ends[2][2]-ends[1][2]
+            if gadgets.check('chain',gadgets.field('chain','length'),c.length) and gadgets.check('chain',gadgets.field('chain','rise'),c.rise) then changed[o.id]=c else lost=lost+1 end
         end
     end end
-    return r
+    return changed,lost
+end
+local function replace(e,changed) for i,o in ipairs(e.objects) do if changed[o.id] then e.objects[i]=changed[o.id] end end end
+-- After a change of e: the ends that lay on something before lie on it again. ids collects the changed chains.
+function M.retie(e,ties,skip,ids)
+    local changed,lost=M.follow(e.objects,ties,skip);replace(e,changed)
+    for id in pairs(ids and changed or {}) do ids[#ids+1]=id end
+    return lost
+end
+function M.let_go(n) return (n==1 and 'A chain' or n..' chains')..' cannot reach that far and let go of one end.' end
+-- The chains that follow when the objects in set move by d, for a preview: {id -> changed copy}.
+function M.carry(e,set,d)
+    local after={}
+    for i,o in ipairs(e.objects) do
+        if set[o.id] and M.is(o) and o.type~='chain' then local c={};for k,v in pairs(o) do c[k]=v end;c.position={o.position[1]+d[1],o.position[2]+d[2]};after[i]=c else after[i]=o end
+    end
+    return (M.follow(after,M.ties(e),set))
 end
 -- Connect plate `from` to gate `to` (plate.active -> gate.open). Refuses wrong kinds and duplicates.
 function M.link(e,from,to)

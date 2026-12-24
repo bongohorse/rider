@@ -3,7 +3,7 @@ local D=require 'main.editor.editor_doc';local E=require 'main.editor.editor_edi
 local S=require 'main.editor.editor_stroke';local deco=require 'main.decorations.source'
 sys=sys or {get_config_number=function(_,d) return d end,get_engine_info=function() return {is_debug=false} end,get_config_int=function(_,d) return d end,get_config_string=function(_,d) return d end}
 local function level(objects,connections)
-    local d=D.blank('p','P');local e=d.editor;e.start.position={-2,1};e.objects=objects;e.connections=connections or {};e.next_id=#objects+1;assert(D.validate(d));return d,e
+    local d=D.blank('p','P');local e=d.editor;e.start.position={-2,1};e.objects=objects;e.connections=connections or {};e.next_id=#objects+1;D.refresh_version(e);assert(D.validate(d));return d,e
 end
 local function text(v) if type(v)~='table' then return tostring(v) end;local k={};for n in pairs(v) do k[#k+1]=n end;table.sort(k,function(a,b) return tostring(a)<tostring(b) end);for i,n in ipairs(k) do k[i]=tostring(n)..'='..text(v[n]) end;return '{'..table.concat(k,',')..'}' end
 local function valid(d) D.refresh_version(d.editor);local ok,err=D.validate(d);assert(ok,err);local errors=D.problems(d.editor);return errors end
@@ -210,6 +210,18 @@ do
     d,e=level({line('o1',0,0,20,10),line('o2',20,10,20,4),line('o3',30,10,60,10)},{{from='o1',to='o2'}});local plan=P.plan(e,ready.hill,{20,10},4);local w=plan.rest[1]-plan.q[1];local _,note=assert(P.insert(e,ready.hill,{20,10},4));valid(d);assert(note:find(string.format('%.0f m',w),1,true),note..' preview '..w)
     -- The same at a joint in the middle of the course, where the slope changes.
     d,e=level({line('o1',0,0,20,10),line('o2',20,10,60,10)},{{from='o1',to='o2'}});local g=P.ground(e,{20.1,10},4);assert(g.q[1]==20 and g.a==.5 and g.b==0)
+end
+-- Chains (#695) stay on their things: moved on with both of them, or let go, said out loud, when the passage comes in between.
+do
+    local M=require 'main.editor.editor_mechanisms';local kinds=require 'main.game.gadget_kinds'
+    local function chained(x1,x2,from)
+        local d,e=level({{id='o1',type='line',points={{0,0},{60,0}}},M.new_gadget(M.tile('box'),'o2',{x1,0}),M.new_gadget(M.tile('box'),'o3',{x2,0}),M.new_gadget({kind='chain',set={length=x2-from}},'o4',{from,0})})
+        e.objects[4].position={from,e.objects[2].position[2]};valid(d);return d,e
+    end
+    local function holds(e) local a,b=M.holds(e,E.find(e,'o4'));return (a and a.id or '-')..(b and b.id or '-') end
+    local d,e=chained(14,20,13.2);assert(kinds.get(E.find(e,'o2'),'width')/2>.8 and holds(e)=='o2o3');local ids,note=P.insert(e,ready.hill,{13.6,0},4);assert(ids and not note:find('chain'),note);valid(d)
+    assert(holds(e)=='o2o3','both boxes and the chain went on');assert(math.abs(E.find(e,'o4').position[1]-E.find(e,'o2').position[1]+.8)<1e-9 and E.find(e,'o2').position[1]>14)
+    d,e=chained(10,16,10);assert(holds(e)=='o2o3');ids,note=P.insert(e,ready.hill,{13,0},4);assert(ids and note:find('A chain cannot reach that far'),note);valid(d);assert(holds(e)=='o2-','it hangs on the first box')
 end
 assert(S.part)
 print('PASS passages: '..#R.items..' ready ones, joints, slopes, gaps, order at the end, cut out, stand on the ground, damaged ones refused')

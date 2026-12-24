@@ -343,6 +343,7 @@ function M.insert(e,c,p,within)
     end
     if a and b then unlink(e,a,b) end
     local l=layout(s,q,a and stroke.slope(e,a,'in'),b and stroke.slope(e,b,'out'))
+    local ties=mechanisms.ties(e)
     local ids,map=put(e,c,l.d)
     local first,last=map[s.entry.id],map[s.exit.id]
     if l.from[1]>q[1] then
@@ -352,10 +353,13 @@ function M.insert(e,c,p,within)
     local rest=doc.exit(find(e,last))
     local d={rest[1]-q[1],rest[2]-q[2]}
     shift(e,set,d)
+    -- Chains stay on their things, on whichever side of the new stretch these are now.
+    local loose=mechanisms.retie(e,ties)
     if a then link(e,a,first) end
     if b then set_end(find(e,b),true,rest);link(e,last,b) end
     local note=string.format('Placed: %.0f m.',rest[1]-q[1])
     if b then note=note..' The course behind it moved on.' end
+    if loose>0 then note=note..' '..mechanisms.let_go(loose) end
     -- It stays at the end of the course: as far from it as before, but on the last unbroken ground.
     if at_end then
         local chains=doc.run_chains(e,edit.run_of(e,last));local pts=chains[#chains].points
