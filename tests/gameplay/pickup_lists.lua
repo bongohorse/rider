@@ -159,4 +159,4 @@ for _,c in ipairs({
     local got=outcome(c[1])
     assert(got==c[2],c[1]..': expected "'..c[2]..'", got "'..got..'"')
 end
-print('PASS coin versions 1/2/3, pickup kinds, ids, positions and bounds keep their outcome and messages')
+print('PASS coin versions 1/2/3/4, pickup kinds, ids, positions and bounds keep their outcome and messages')

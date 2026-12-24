@@ -38,7 +38,8 @@ function M.validate(d)
     if d.coins and d.coins.version==2 and d.schema~=3 and d.schema~=4 and d.schema~=5 and d.schema~=6 and d.schema~=7 and d.schema~=8 then return nil,'Wonder Gems require station schema 3',true end
     local canisters=d.coins and d.coins.version==3
     if d.coins and d.coins.version==4 and type(d.coins.items)=='table' then for _,p in ipairs(d.coins.items) do if type(p)=='table' and p.kind=='fuel' then canisters=true end end end
-    if d.fuel~=nil or d.coins and d.coins.version==4 or canisters then
+    if d.coins and d.coins.version==4 and d.schema~=4 and d.schema~=5 and d.schema~=6 and d.schema~=7 and d.schema~=8 then return nil,'A pickup without indicator requires station schema 4',true end
+    if d.fuel~=nil or canisters then
         if d.schema~=4 and d.schema~=5 and d.schema~=6 and d.schema~=7 and d.schema~=8 then return nil,'Fuel requires station schema 4',true end
         if canisters and not d.fuel then return nil,'Canisters require fuel settings' end
     end

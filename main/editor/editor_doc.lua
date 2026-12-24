@@ -213,7 +213,7 @@ local function from_station(d,id,name)
         e.objects[#e.objects+1]={id=new_id(e),type="line",points=list}
     end
     for _,h in ipairs(d.hulls or {}) do e.objects[#e.objects+1]={id=new_id(e),type="hull",vertices=points(h.vertices)} end
-    for _,c in ipairs(d.coins and d.coins.items or {}) do e.objects[#e.objects+1]={id=new_id(e),type='coin',kind=c.kind,pickup_id=c.id,position=copy(c.position)} end
+    for _,c in ipairs(d.coins and d.coins.items or {}) do e.objects[#e.objects+1]={id=new_id(e),type='coin',kind=c.kind,pickup_id=c.id,position=copy(c.position),indicator=c.indicator} end
     for _,l in ipairs(d.labels or {}) do e.objects[#e.objects+1]={id=new_id(e),type="label",position={l.position[1],l.position[2]},text=l.text} end
     if type(d.finish)=="table" and point(d.finish.position) and type(d.finish.direction)=="table" then
         e.finish={position={d.finish.position[1],d.finish.position[2]},direction=d.finish.direction[1]<0 and -1 or 1}

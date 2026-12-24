@@ -82,8 +82,12 @@ end
 -- Replace the member coins of a path with coins at its current positions. new_id(e) allocates object ids,
 -- pickup(e,id) pickup ids. Returns the new coin ids, or nil, error.
 function M.lay(e,path,new_id,pickup,max)
-    local keep={}
-    for _,o in ipairs(e.objects) do if not (o.type=='coin' and o.path==path.id) then keep[#keep+1]=o end end
+    local keep,members,hidden={},0,0
+    for _,o in ipairs(e.objects) do
+        if o.type=='coin' and o.path==path.id then members=members+1;if o.indicator==false then hidden=hidden+1 end else keep[#keep+1]=o end
+    end
+    -- #669: a path whose coins all hide their off-screen indicator keeps it hidden.
+    local indicator;if members>0 and hidden==members then indicator=false end
     local others=0
     for _,o in ipairs(keep) do if o.type=='coin' then others=others+1 end end
     local pos=M.positions(path)
@@ -92,7 +96,7 @@ function M.lay(e,path,new_id,pickup,max)
     local ids={}
     for _,q in ipairs(pos) do
         local id=new_id(e)
-        e.objects[#e.objects+1]={id=id,type='coin',path=path.id,pickup_id=pickup(e,id),position={q[1],q[2]}}
+        e.objects[#e.objects+1]={id=id,type='coin',path=path.id,pickup_id=pickup(e,id),position={q[1],q[2]},indicator=indicator}
         ids[#ids+1]=id
     end
     return ids

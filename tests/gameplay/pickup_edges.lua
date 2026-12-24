@@ -119,6 +119,28 @@ do
  for _,t0 in ipairs(list) do assert(t0.kind~='coin','hidden coin indicator shown') end
  local old=D.copy(d);old.editor.editor_version,old.editor.compiler_version=17,17;assert(not D.validate(old),'version 17 refuses the field')
  local wrong=D.copy(d);wrong.editor.objects[2].indicator=true;assert(not D.validate(wrong),'only false is stored')
+ -- Opened as lines (a template copy, a file without its source) the setting stays.
+ local bare=D.copy(c);bare.editor=nil;local lines=assert(D.open_level(bare));local hidden=0
+ for _,o in ipairs(lines.editor.objects) do if o.type=='coin' then assert((o.indicator==false)==(o.pickup_id=='gold-a'));if o.indicator==false then hidden=hidden+1 end end end
+ assert(hidden==1 and lines.editor.editor_version==18 and D.validate(lines),'hidden stays hidden when opened as lines')
+ -- With a course object the level is version 19 and still holds the setting.
+ local both=D.copy(d)
+ both.editor.objects[#both.editor.objects+1]={id='o4',type='ball',position={20,2},radius=.5};both.editor.next_id=5;D.refresh_version(both.editor)
+ assert(both.editor.editor_version==19 and D.validate(both));local cb=assert(D.compile(both))
+ assert(cb.coins.version==4 and cb.coins.items[1].indicator==false and cb.mechanisms and require('main.game.station_data').validate(cb),'hidden indicator next to a course object')
+ -- A hidden canister still needs the fuel settings.
+ local fuel=D.copy(d);fuel.editor.objects[3].kind='fuel';fuel.editor.objects[3].indicator=false;D.refresh_version(fuel.editor);assert(not D.compile(fuel) or not D.validate(fuel),'a hidden canister needs fuel settings')
+ -- A path keeps its coins hidden when it is laid again; one visible coin and the new ones show.
+ local C=require 'main.editor.editor_coin_path'
+ local pd=D.blank('path','Path');local pe=pd.editor;pe.objects={{id='o1',type='line',points={{-5,0},{60,0}}}};pe.next_id=2
+ local function new_id(x) local id='o'..x.next_id;x.next_id=x.next_id+1;return id end
+ local path=assert(C.add(pe,{{5,1},{15,4},{25,1}},3,new_id,D.pickup_id,128))
+ local function each(f) local n=0;for _,o in ipairs(pe.objects) do if o.type=='coin' then f(o);n=n+1 end end;assert(n>2) end
+ each(function(o) assert(o.indicator==nil);o.indicator=false end)
+ assert(C.set(pe,path.id,{{5,1},{15,6},{28,1}},2,new_id,D.pickup_id,128));each(function(o) assert(o.indicator==false,'still hidden') end)
+ D.refresh_version(pe);assert(pe.editor_version==18 and D.validate(pd))
+ for _,o in ipairs(pe.objects) do if o.type=='coin' then o.indicator=nil;break end end
+ assert(C.set(pe,path.id,nil,3,new_id,D.pickup_id,128));each(function(o) assert(o.indicator==nil) end)
  e.objects[2].indicator=nil;D.refresh_version(e);assert(e.editor_version==13 and D.validate(d))
  print('PASS pickup indicator switch: source false only, editor 18, coin version 4 / schema 4, runtime skips it, back to the old versions when on')
 end
