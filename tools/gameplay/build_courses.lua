@@ -48,6 +48,18 @@ local function anchors(run)
     end
     return out
 end
+-- The road at x and the way along it from its beginning.
+local function anchor(pieces,x)
+    for _,piece in ipairs(pieces) do
+        local way=0
+        for _,part in ipairs(piece.parts) do for i=2,#part do
+            local p,q=part[i-1],part[i];local l=math.sqrt((q[1]-p[1])^2+(q[2]-p[2])^2)
+            if q[1]-p[1]>1e-6 and x>=p[1] and x<=q[1] then return piece.id,round(way+l*(x-p[1])/(q[1]-p[1])) end
+            way=way+l
+        end end
+    end
+    error('no road at '..x)
+end
 local function build(id)
     local c=assert(source.courses[id],id)
     local doc=doc_lib.blank(id,c.name)
@@ -93,10 +105,15 @@ local function build(id)
     local pieces={}
     for _,o in ipairs(e.objects) do if doc_lib.terrain(o) then pieces[#pieces+1]={id=o.id,parts=doc_lib.parts(o)} end end
     local block={version=1,next_id=1,items={}}
-    for _,pass in ipairs(WORLDS[c.preset]) do
+    for _,t in ipairs(c.scenes or {}) do
+        local id,at=anchor(pieces,t[1]);local item={id='d'..block.next_id,source=id,distance=at,placement='behind',tilt=false,offset=0,asset=t[2]}
+        for k,v in pairs(t[3] or {}) do if k=='to' then local other;other,item.to=anchor(pieces,v);assert(other==id,'a fence stays on one road') else item[k]=v end end
+        block.next_id=block.next_id+1;block.items[#block.items+1]=item
+    end
+    for _,pass in ipairs(c.dressing or WORLDS[c.preset]) do
         -- Earlier passes stay: populate replaces only items marked generated.
         for _,o in ipairs(block.items) do o.generated=nil end
-        block=assert(populate.run(block,pieces,pass,nil,{e.start.position,e.finish.position}))
+        block=assert(populate.run(block,pieces,pass,pass.stretch,{e.start.position,e.finish.position}))
     end
     assert(doc_lib.set_decorations(e,block))
     local d=assert(doc_lib.compile(doc))

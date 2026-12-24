@@ -1,4 +1,6 @@
 -- The shipped courses as authored source: road, pickups, signs, world. Metres and degrees.
+-- `scenes` are decorations with a place of their own {x, asset, settings}, `dressing` what is scattered between them,
+-- stretch by stretch; a course without them gets the scatter of its world.
 -- Road: every run is one drivable stretch of anchors {x, y, slope[, slope after a kink]}; between two runs is an
 -- open jump gap. `wall` closes the cut end of a run downwards. build_courses.lua turns this into editor levels, so
 -- every course opens in the editor as curves that can be edited like an own level.
@@ -27,7 +29,27 @@ M.courses['first-run']={
     coins={{20,1.9},{24,2.5},{28,2.6}},
     fuel_cans={{100,.6},{209,.2}},
     gems={{147.5,2.9},{193,3.4}},
-    signs={}
+    signs={},
+    -- A farm at the start, a wood before the first gap, pastures on the hills, a flower meadow, and the farm again.
+    scenes={
+        {-11,'fence-wood',{to=11}},{-7,'hay',{scale=1.1}},{-5.2,'hay'},{-3.2,'cow',{offset=.2}},{7,'sheep',{offset=.2}},{9.4,'sheep',{offset=.2,scale=.8}},{13.5,'tree-oak',{scale=1.35}},
+        {16.4,'sign'},{30,'fence-wood',{to=49}},{33,'cow',{offset=.2}},{37.5,'cow',{offset=.2,scale=.85}},{43,'hay'},{52,'arrow',{tilt=true}},
+        {62.4,'hay'},{64.2,'hay',{scale=1.15}},{72,'tree-oak',{scale=1.1}},
+        {82,'stump'},{98.2,'stump',{scale=.9}},{105,'arrow',{tilt=true}},
+        {121.5,'rock-large'},{127,'fence-wood',{to=146}},{130,'sheep',{offset=.2}},{133.2,'sheep',{offset=.2,scale=.9}},{135.4,'sheep',{offset=.2,scale=.7}},{139,'tree-oak',{scale=1.3}},{150.5,'cow',{offset=.2}},
+        {158,'fence-wood',{to=173}},{161,'pig',{offset=.2}},{163.4,'pig',{offset=.2,scale=.85}},{166.2,'hay'},{169.2,'pig',{offset=.2,scale=.95}},{175.5,'arrow',{tilt=true}},
+        {190,'tree-oak',{scale=1.15}},{196,'rock-large',{scale=1.1}},{212,'stump'},{225,'cow',{offset=.2}},{231,'tree-oak',{scale=1.4}},
+        {249,'arrow',{tilt=true}},{258.6,'hay'},{266.5,'fence-wood',{to=298}},{270,'sheep',{offset=.2}},{275.4,'hay',{scale=1.1}},{277.4,'hay'},{286.4,'cow',{offset=.2}},{290,'pig',{offset=.2}},{292.5,'hay'},{296,'tree-oak',{scale=1.3}}
+    },
+    dressing={
+        {assets={'bush-round','tree-oak','bush-berry'},stretch={-12,78},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.15,slope=35,seed=7},
+        {assets={'tree-pine','tree-pine','bush-round','tree-pine'},stretch={79,117},placement='behind',tilt=false,density=4.5,spacing=1.7,size_min=.75,size_max=1.45,slope=40,seed=9},
+        {assets={'bush-round','tree-oak','bush-berry'},stretch={118,184},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.2,slope=35,seed=4},
+        {assets={'tree-pine','bush-round','tree-oak'},stretch={187,265},placement='behind',tilt=false,density=1.5,spacing=3.5,size_min=.8,size_max=1.35,slope=35,seed=12},
+        {assets={'mushrooms','grass-tall','mushrooms'},stretch={79,117},placement='behind',tilt=true,density=3,spacing=1.2,size_min=.7,size_max=1,slope=40,seed=2},
+        {assets={'flowers','flowers','grass-tuft'},stretch={196,246},placement='behind',tilt=true,density=6,spacing=.9,size_min=.7,size_max=1.15,slope=40,seed=3},
+        {assets={'grass-tuft','grass-tall','flowers'},placement='behind',tilt=true,density=4,spacing=1.2,size_min=.7,size_max=1.1,slope=40,seed=21}
+    }
 }
 -- Quarry: two roads. Speed and a long jump lead over the high shelf with the gem; the low road is safe and slower.
 M.courses['rolling-hills']={
