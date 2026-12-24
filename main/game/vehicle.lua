@@ -22,6 +22,13 @@ function M.remove(v)
     go.delete(v.ids.chassis,true)
     for i=1,2 do go.delete(v.ids[i]) end
 end
+-- Friction of the wheels while a turbo's speed lasts (the road has .8, Box2D takes the root of the product).
+M.GLIDE=.01
+local function grip(v,friction)
+    if v.friction==friction then return end
+    for _,wheel in ipairs(v.wheels) do for _,s in ipairs(b2d.body.get_shapes(wheel)) do b2d.shape.set_friction(s.shape_id,friction) end end
+    v.friction=friction
+end
 local function body(id) return b2d.get_body(msg.url(nil,id,"body")) end
 local function joints(v)
     for i,x in ipairs(M.config.wheel_x) do
@@ -42,6 +49,7 @@ function M.attach(v)
         v.wheels[i] = body(v.ids[i])
         assert(b2d.body.is_valid(v.wheels[i]), "Wheel body unavailable")
     end
+    v.grip=b2d.shape.get_friction(b2d.body.get_shapes(v.wheels[1])[1].shape_id);v.friction=v.grip
     joints(v)
     rider.attach(v)
     v.ready = true
@@ -81,7 +89,8 @@ function M.reset(v)
     end
     for _,b in ipairs(bodies) do b2d.body.set_active(b,true);b2d.body.set_awake(b,true) end
     assert(b2d.shape.is_valid(v.head) and #b2d.body.get_shapes(v.chassis)==2,"Retry changed sensor ownership")
-    v.reverse_time,v.reversing,v.coasting=0,false,false
+    v.reverse_time,v.reversing,v.coasting,v.boosted=0,false,false,false
+    grip(v,v.grip)
     v.reset_tick,v.damped,v.damped_ticks=true,false,0
     joints(v)
     assert(#b2d.body.get_joints(v.chassis)==2, "Joint leak after reset")
@@ -127,6 +136,12 @@ function M.apply(v,command,dt)
         b2d.joint.set_max_motor_torque(joint,feel.motor_torque(brake and not reverse and c.brake_torque or (drive or reverse) and c.drive_torque or coasting and c.coast_torque or 0))
     end
     v.coasting=coasting
+    -- Box2D turns no wheel faster than 47 rad/s (13 m/s here): above that the tyres would only drag and take a turbo's
+    -- speed away at once. So they glide until the buggy is back at the motor's own speed, or brakes.
+    if v.boosted or command.boost then
+        v.boosted=command.boost or not grounded or math.abs(speed)>math.abs(c.motor_speed)*c.wheel_radius
+        grip(v,v.boosted and not brake and M.GLIDE or v.grip)
+    end
     if coasting then
         for _,wheel in ipairs(v.wheels) do
             local omega=b2d.body.get_angular_velocity(wheel)

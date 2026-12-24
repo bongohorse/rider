@@ -207,7 +207,7 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 
   // 14. Every built-in station opens as a template copy (R3) that compiles without Play errors; Undo brings back the replaced document.
   await key('e');e=await edit();const own=e.id,ids=await page.evaluate(()=>Object.keys(window.riderEditor.buttons).filter(n=>n.startsWith('template_')).map(n=>n.slice(9)));
-  assert.equal(ids.length,12);const templates={};
+  assert.equal(ids.length,13);const templates={};
   // The template list is paged (LE6): every template is reached through the pages, and no shown template
   // button overlaps the paging row or Close (one button height apart at least, canvas pixels).
   const unit=await page.evaluate(()=>{const c=document.querySelector('canvas');return Math.min(c.width/960,c.height/540);});

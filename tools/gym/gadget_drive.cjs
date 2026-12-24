@@ -60,14 +60,15 @@ module.exports=async function(h){
  await page.keyboard.down('ArrowUp');
  try{
   await wait(()=>window.riderMechanisms.gadgets.motor_off);off=true;await wait(()=>!window.riderMechanisms.gadgets.motor_off);on=true;
-  await wait(()=>window.riderReplay.x>30);
+  await wait(()=>window.riderReplay.x>38);
  }finally{await page.keyboard.up('ArrowUp');}
  await press('b',()=>!window.riderReplay.recording.active);assert.ok(off&&on);
  const way=await page.evaluate(()=>window.riderWay),speed=x=>{const i=way.findIndex(p=>p.x>=x);return (way[i+3].x-way[i-3].x)*60/(way[i+3].t-way[i-3].t);};
- const drive=measurements.objects_speed={before:[speed(3),speed(8.5)],inside:[speed(9.5),speed(14.5)],after:[speed(15.5),speed(20.5)],turbo:[speed(21.5),speed(26.5)]};
+ const drive=measurements.objects_speed={before:[speed(3),speed(8.5)],inside:[speed(9.5),speed(14.5)],after:[speed(15.5),speed(20.5)],turbo:[speed(21.5),speed(26.5)],kept:[speed(28),speed(36)]};
  console.log(JSON.stringify(drive));const gain=([a,b])=>b-a;
  assert.ok(gain(drive.before)>1,'drives up to the zone');assert.ok(gain(drive.inside)<=.05,'no drive inside the zone');assert.ok(gain(drive.after)>.5,'drives again behind it');
  assert.ok(gain(drive.turbo)>4,'the turbo pushes');
+ assert.ok(drive.kept[0]>14&&gain(drive.kept)>-1.5&&gain(drive.kept)<.2,'the tyres keep most of its speed, above what the motor reaches');
  const runs=[];
  for(let i=0;i<2;i++){
   const r=await replay();await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,r.resets);

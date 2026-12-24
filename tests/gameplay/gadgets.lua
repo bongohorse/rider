@@ -41,9 +41,9 @@ local function buggy(x,y,vx,vy) return {key='vehicle',vehicle=true,parts={{x=x,y
 local function run(s,g,ticks) for _=1,ticks do logic.tick(s,DT,{g});for _,p in ipairs(g.parts) do p.vx,p.vy=p.vx+g.dx,p.vy+g.dy end end end
 -- Turbo raises the speed by its push and stops at its limit, never braking a faster buggy.
 local s=logic.new({object('turbo',0,1)})
-local g=buggy(0,0,5);run(s,g,30);near(g.parts[1].vx,5+25*.5,'half a second of turbo')
+local g=buggy(0,0,5);run(s,g,30);near(g.parts[1].vx,5+25*.5,'half a second of turbo');assert(s.boost,'the drive knows')
 run(s,g,60);near(g.parts[1].vx,22,'turbo ends at its limit')
-g=buggy(0,0,30);run(s,g,10);near(g.parts[1].vx,30,'a faster buggy is not braked')
+g=buggy(0,0,30);run(s,g,10);near(g.parts[1].vx,30,'a faster buggy is not braked');assert(not s.boost)
 g=buggy(9,0,5);run(s,g,10);near(g.parts[1].vx,5,'outside the zone')
 s=logic.new({object('turbo',0,1,{angle=math.pi/2})});g=buggy(0,0);run(s,g,6);near(g.parts[1].vy,2.5,'a turned turbo lifts');near(g.parts[1].vx,0)
 -- The motor: off inside only, or switched until the next zone or Retry.

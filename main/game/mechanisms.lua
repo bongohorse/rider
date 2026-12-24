@@ -109,7 +109,7 @@ end
 -- Whether attach has to wait: steps is the number of physics steps since spawn.
 function M.waits(s,steps) return s.gadgets~=nil and gadgets.waits(s.gadgets,steps) end
 -- Whether a motor zone holds the engine off in this tick.
-function M.motor_off(s) return s.gadgets~=nil and gadgets.motor_off(s.gadgets) end
+function M.command(s,command) if s.gadgets then gadgets.command(s.gadgets,command) end end
 function M.update(s,dt) if s.gadgets and s.ready then gadgets.update(s.gadgets,dt) end end
 function M.state(s)
  local plates,gates,crates={},{},{}

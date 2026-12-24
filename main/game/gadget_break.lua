@@ -3,7 +3,8 @@
 local kinds=require 'main.game.gadget_kinds'
 -- HIT: m/s of a hit that breaks; LIGHT: N s below which even a fast hit does not count (a coin-light ball).
 -- WEIGHT: N that count as weight on a plank (the buggy alone brings about 470 N, a wooden crate 80 N).
-local M={HIT=4,LIGHT=12,WEIGHT=150}
+-- KEEP: the share of the lost speed that something gets back when what it flew into breaks.
+local M={HIT=4,LIGHT=12,WEIGHT=150,KEEP=.8}
 function M.new() return {load=0,broken=false} end
 -- hit: the fastest approach in m/s; impulse: N s of all contacts; own: the weight in N of a body
 -- that rests on others, because those contacts carry it as well (a bridge's joints hold its planks). Returns true in the tick it breaks.

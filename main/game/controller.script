@@ -493,8 +493,6 @@ function update(self, dt)
         local world=b2d.body.get_world(self.terrain);local c,p=b2d.world.get_counters(world),b2d.world.get_profile(world)
         state.world={bodies=c.body_count,joints=c.joint_count,shapes=c.shape_count,contacts=c.contact_count,bytes=c.byte_count,step_ms=p.step,sensors_ms=p.sensors}
         if html5 then html5.run('window.riderMechanisms='..json.encode(state)) end
-        local plate,gate=state.plates[1],state.gates[1]
-        msg.post('main:/loader#ui','mechanism_state',{generation=self.session_generation,text=(plate or gate) and string.format('Plate %s | Gate %s',plate and (plate.active and 'ON' or plate.mode=='pulse' and plate.pressed and 'release to rearm' or 'OFF') or 'none',gate and gate.state or 'none') or ''})
     end
     if self.placement_report then
         self.placement_report=self.placement_report-1
@@ -841,7 +839,7 @@ function fixed_update(self, dt)
         self.last_command=race.command(self,self.last_command,dt)
         replay.after_command(self,self.last_command,dt)
         require('main.game.fuel_runtime').command(self,self.last_command,dt)
-        if self.mechanisms then mechanisms.fixed(self.mechanisms,dt,not self.finish_done and not (self.race and require('main.game.run').terminal(self.race)));self.last_command.motor_off=mechanisms.motor_off(self.mechanisms) end
+        if self.mechanisms then mechanisms.fixed(self.mechanisms,dt,not self.finish_done and not (self.race and require('main.game.run').terminal(self.race)));mechanisms.command(self.mechanisms,self.last_command) end
         vehicle.apply(self.vehicle,self.last_command,dt)
         if self.coast_measure then self.coast_measure.after(self) end
         if self.fuel then self.fuel.power=self.vehicle.powered_input or 0 end
