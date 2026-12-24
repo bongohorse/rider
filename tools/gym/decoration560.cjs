@@ -38,7 +38,7 @@ async function main(){
   await dom('[data-tab="decor"]');await page.waitForFunction(()=>window.riderEditor.tool==='decoration'&&window.riderDecorationPanel?.visible);
   // A second press on the tab keeps the Decor tool (the tab never toggles it off).
   await dom('[data-tab="decor"]');await pointer.frames(page,{n:6});assert.equal(await page.evaluate(()=>window.riderEditor.tool),'decoration','a second Decor tab press keeps Decor');
-  assert.equal((await tiles()).length,13,'all meadow presets and the fence');
+  assert.equal((await tiles()).length,16,'all meadow presets and the fence');
   const rocks=['rock-large','rock-lava','rock-red','spire-lava'];const found=async()=>(await tiles()).sort();
   await page.locator('.lib-find').click();await page.keyboard.type('rock');await pointer.frames(page,{n:4});assert.deepEqual(await found(),rocks,'a search looks through every world');
   assert.equal(await page.evaluate(()=>window.riderEditor.tool),'decoration','typed letters stay in the search box (c is Curve)');
@@ -47,7 +47,7 @@ async function main(){
   assert.deepEqual(await tiles(),[]);await dom('[data-dcat="rocks"]');assert.deepEqual(await found(),rocks);await dom('[data-dcat="all"]');
   await page.keyboard.press('Escape');await pointer.frames(page,{n:4});assert.equal(await page.locator('.lib-find').inputValue(),'');
   assert.ok(await page.evaluate(()=>document.activeElement===document.querySelector('canvas')),'Esc hands the keyboard back to the canvas');
-  await dom('[data-dcat="props"]');assert.deepEqual(await found(),['arrow','hay','sign']);
+  await dom('[data-dcat="animals"]');assert.deepEqual(await found(),['cow','pig','sheep']);await dom('[data-dcat="props"]');assert.deepEqual(await found(),['arrow','hay','sign']);
   // The cone belongs to the city; its star is reached from there and shows in every world.
   await dom('[data-dworld="city"]');assert.ok((await tiles()).includes('cone'));
   await dom('[data-fav="cone"]');await dom('[data-dcat="fav"]');await dom('[data-dworld="meadow"]');assert.deepEqual(await tiles(),['cone'],'favourites of every world');

@@ -22,7 +22,7 @@ local function apply(o,item,scale,selected)
     -- before the terrain would brighten the frayed surface edge along the whole track (#632).
     local m=M.materials
     if m and (o.placement=='behind')~=(item.placement=='behind') then go.set(o.url,'material',item.placement=='behind' and m.behind or m.other) end
-    if o.asset~=item.asset then sprite.play_flipbook(o.url,hash(item.asset)) end
+    if o.asset~=item.asset then sprite.play_flipbook(o.url,hash(item.asset),nil,motion.loop(item.position[1])) end
     -- Neighbours sway one after the other, so the place counts; a selected one stands still under the handles.
     local x=item.position[1];if selected then x=false end
     if o.asset~=item.asset or o.sways~=x or not o.t or o.t.scale~=t.scale or o.t.angle~=t.angle then

@@ -198,6 +198,7 @@ const ICONS = {
   sign:'<path d="M12 21V8M5 4h12l2 2-2 2H5z"/>',
   fence:'<path d="M5 21V7l2-2 2 2v14M15 21V7l2-2 2 2v14M3 11h18M3 16h18"/>',
   rock:'<path d="M3 19l4-8 5-3 5 4 4 7z"/>',
+  paw:'<path d="M12 12c-3 0-5.5 2.6-5.5 5 0 1.7 1.2 2.5 2.5 2.5 1.2 0 1.9-.5 3-.5s1.8.5 3 .5c1.3 0 2.5-.8 2.5-2.5 0-2.4-2.5-5-5.5-5z"/><circle cx="5" cy="11" r="1.6"/><circle cx="9" cy="6.5" r="1.7"/><circle cx="15" cy="6.5" r="1.7"/><circle cx="19" cy="11" r="1.6"/>',
   flower:'<circle cx="12" cy="9" r="2.5"/><path d="M12 11.5V21M9 16c-2 0-3-1-3-3 2 0 3 1 3 3zM15 16c2 0 3-1 3-3-2 0-3 1-3 3z"/>',
   ball:'<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16"/>',
   zone:'<rect x="3" y="7" width="18" height="10" rx="2" stroke-dasharray="3 2"/><path d="M9 12h6M13 10l2 2-2 2"/>',
