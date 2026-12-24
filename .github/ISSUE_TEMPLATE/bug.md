@@ -1,37 +1,23 @@
 ---
 name: Bug
-about: Observed or source-proven defect; fixed by one PR with a failing-before test
+about: Something that exists does not work
 title: "[Area] "
 labels: ["bug", "status: needs go"]
 ---
 
-## Impact
-Who/what is affected and how badly (data loss, wrong result, crash, cosmetic).
+## Steps
+1. …
 
-## Reproduction
-Pinned SHA, minimal steps or source lines (`path:line`), observed vs expected.
+What happens, and what should happen instead. Version or commit, device and browser if they matter.
+
+## Goal
+What works again afterwards.
 
 ## Scope
-- Fix: …
-- Touches: …
+- …
 
-## Out of scope
+## Not in scope
 - …
 
 ## Acceptance
-- [ ] Failing-before / passing-after test: …
-- [ ] Existing behavior for valid input unchanged: …
-
-## Verification
-- Local: `…`
-- CI: `required`
-- NOT RUN / human: …
-
-## Drive test
-no / yes: steps.
-
-## Depends on
-#… / none
-
-## Size
-S / M
+- [ ] … (with a test that fails before the fix)
