@@ -8,6 +8,9 @@ go.property("perspective_material",resource.material("/main/terrain_perspective/
 go.property("preset_material",resource.material("/main/terrain_perspective/preset.material"))
 go.property("textured_material",resource.material("/main/terrain_perspective/textured.material"))
 go.property("sprite_material",resource.material("/builtins/materials/sprite.material"))
+go.property("decoration_material",resource.material("/main/decorations/decoration.material"))
+go.property("decoration_behind_material",resource.material("/main/decorations/behind.material"))
+go.property("fence_material",resource.material("/main/decorations/fence.material"))
 go.property("particle_material",resource.material("/builtins/materials/particlefx.material"))
 local stations=require "main.game.stations"
 local custom=require "main.game.custom"
