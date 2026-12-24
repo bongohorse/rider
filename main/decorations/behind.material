@@ -1,11 +1,17 @@
 name: "decoration_behind"
 tags: "decoration_behind"
-vertex_program: "/builtins/materials/sprite.vp"
+vertex_program: "/main/decorations/decoration.vp"
 fragment_program: "/builtins/materials/sprite.fp"
 vertex_space: VERTEX_SPACE_WORLD
 vertex_constants {
   name: "view_proj"
   type: CONSTANT_TYPE_VIEWPROJ
+}
+vertex_constants {
+  name: "wind"
+  type: CONSTANT_TYPE_USER
+  value {
+  }
 }
 fragment_constants {
   name: "tint"
@@ -26,3 +32,29 @@ samplers {
   max_anisotropy: 1.0
 }
 max_page_count: 0
+attributes {
+  name: "local_position"
+  semantic_type: SEMANTIC_TYPE_POSITION
+  coordinate_space: COORDINATE_SPACE_LOCAL
+  vector_type: VECTOR_TYPE_VEC4
+}
+attributes {
+  name: "motion"
+  double_values {
+    v: 0.0
+    v: 0.0
+    v: 0.0
+    v: 0.0
+  }
+  vector_type: VECTOR_TYPE_VEC4
+}
+attributes {
+  name: "foot"
+  double_values {
+    v: 0.0
+    v: 0.0
+    v: 0.0
+    v: 0.0
+  }
+  vector_type: VECTOR_TYPE_VEC4
+}

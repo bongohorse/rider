@@ -1,7 +1,7 @@
 local backgrounds=require "main.backgrounds.renderer"
 -- Behind decorations draw in their own pass before the terrain (#632).
 go.property("decoration_behind_material",resource.material("/main/decorations/behind.material"))
-go.property("decoration_sprite_material",resource.material("/builtins/materials/sprite.material"))
+go.property("decoration_sprite_material",resource.material("/main/decorations/decoration.material"))
 local stations=require "main.game.stations"
 local mobile=require "main.game.mobile"
 -- Read-only wheel-support helper for the LE5b reference drive (debug only).
@@ -425,6 +425,20 @@ local function update_decorations(self)
     renderer.update(s,c.x,c.y,1/p.m00,1/p.m11)
     if html5 and sys.get_engine_info().is_debug and sys.get_config_string("rider.gym_test","")~="" then html5.run("window.riderDecorationState="..json.encode(renderer.report(s))) end
 end
+-- The wind runs in real time and stands still while a run is paused; the render script hands it to every decoration (#662).
+-- No wind for players who asked their system for less motion.
+local function update_wind(self)
+    if self.calm==nil then self.calm=html5~=nil and html5.run("matchMedia('(prefers-reduced-motion:reduce)').matches")=='true' end
+    if self.calm or not self.decorations then return end
+    local now=socket.gettime();local dt=math.min(.1,now-(self.wind_clock or now));self.wind_clock=now
+    if self.edit or not self.paused then self.wind_time=(self.wind_time or 0)+dt*(self.edit and 1 or self.time_factor or 1) end
+    local motion=require('main.decorations.motion');local x,push=0,0
+    if not self.edit and self.vehicle and self.vehicle.ready then
+        x=go.get_position(self.vehicle.ids.chassis).x
+        push=motion.push(feel.metres(b2d.body.get_linear_velocity(self.vehicle.chassis).x))
+    end
+    msg.post("@render:","wind",{time=self.wind_time,x=x,push=push,reach=motion.REACH/sys.get_config_number("physics.scale",.01)})
+end
 local function update_backgrounds(self)
     update_decorations(self)
     -- Same camera owner; the bg546 fixture supplies named poses only in debug tests.
@@ -483,6 +497,7 @@ end
 function update(self, dt)
     if self.fps356 then self.fps356.update(self.fps356_state,self,dt) end
     if not self.ready then setup(self); return end
+    update_wind(self)
     if self.edit then editor_view.update(self);update_backgrounds(self);return end
     require('main.game.coin_runtime').update(self,dt)
     race.update(self,dt)
