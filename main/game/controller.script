@@ -283,7 +283,7 @@ function init(self)
         self.fps356=require "main.gym.fps_probe356"
         self.fps356_state=self.fps356.new()
     end
-    if self.testcase=="fps417" then self.replay_debug=true end -- read-only A21 replay verdict across cap switches
+    if self.testcase=="fps417" or self.testcase=="ea2" then self.replay_debug=true end -- read-only A21 replay verdict: across cap switches, through zones
     -- #444 (fps444): the read-only A21 recording proves that counter drags give no drive command on any tick.
     if self.testcase=="fps444" then assert(sys.get_engine_info().is_debug and html5,"fps444 needs debug HTML5");self.replay_debug=true end
     -- #443 (cam443): the read-only camera probe traces the live A/B choice; a scripted per-tick drive (URL drive443)
