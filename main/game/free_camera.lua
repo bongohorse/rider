@@ -3,7 +3,7 @@
 local M={}
 local FREE_CAM=[==[(()=>{if(window.riderFreeCam)return;const k={},moves=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','ShiftLeft','ShiftRight'];
 let on=false,x=0,y=0,z=.8,last=0,drag=null;
-const b=document.createElement('button');b.type='button';b.id='rider-freecam-button';b.textContent='Free cam [O]';b.style.cssText='position:fixed;left:16px;bottom:88px;z-index:9;padding:6px 12px;font:800 13px "Nunito",system-ui,sans-serif;background:#393e4a;color:#fff;border:2px solid #0d0f13;border-radius:10px;box-shadow:0 3px 0 #0d0f13';
+const b=document.createElement('button');b.type='button';b.id='rider-freecam-button';b.textContent='Free cam [O]';b.style.cssText='position:fixed;left:16px;bottom:calc(clamp(64px,18vh,100px) + max(8px,env(safe-area-inset-bottom)) + 8px);z-index:9;padding:6px 12px;font:800 13px "Nunito",system-ui,sans-serif;background:#393e4a;color:#fff;border:2px solid #0d0f13;border-radius:10px;box-shadow:0 3px 0 #0d0f13';
 let step;const set=v=>{on=v;b.textContent=on?'Free cam ON [O]':'Free cam [O]';b.style.background=on?'#ffd23f':'#393e4a';b.style.color=on?'#15171c':'#fff';if(on){addEventListener('wheel',onWheel,{capture:true,passive:false});const c=window.riderFreeCamAt||(window.riderRoadProjection&&window.riderRoadProjection.camera);if(c){x=c[0];y=c[1];}const a=window.riderFreeCamAt;if(a&&a[2]>0)z=a[2];last=performance.now();requestAnimationFrame(step);}else{removeEventListener('wheel',onWheel,{capture:true});delete window.riderFreeCamPose;for(const m of moves)k[m]=0;drag=null;}};
 b.onclick=()=>{set(!on);document.querySelector('canvas')?.focus();};document.body.append(b);
 const cancel=e=>{e.stopImmediatePropagation();e.preventDefault();};

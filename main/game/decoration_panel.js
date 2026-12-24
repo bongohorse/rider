@@ -8,7 +8,7 @@
   const send = message => { if (api.queue.length < 16) api.queue.push(message); };
   // Active: filled, not outlined.
   function mark(node, value) {
-    node.setAttribute('aria-pressed', String(!!value));node.style.outline = 'none';
+    node.setAttribute('aria-pressed', String(!!value));
   }
   function render() {
     if (!panel || !state) return;
