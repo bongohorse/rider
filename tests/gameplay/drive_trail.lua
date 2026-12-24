@@ -32,6 +32,15 @@ do
     assert(T.describe(a,T.near(a,15,2.2,.5))==string.format('Jump: %.1f m long, %.1f m high, %.1f s, lands at %.1f m/s',j.length,j.height,j.time,j.speed))
     assert(T.describe(a,T.near(a,5,1,.5))=='Last run: 10.0 m/s here');assert(T.near(a,5,9,.5)==nil)
 end
+-- The buggy touches down for one step and hops on: both flights stay what they were.
+do
+    for _,hop in ipairs({{.15,1},{.6,3}}) do
+        T.start(LEVEL);local x,y=drive({{1,12,0,true},{1.5,12,7,false},{1/60,12,0,true},{hop[1],12,hop[2],false},{1,12,0,true}})
+        assert(x and y);local a=shown();assert(#a.jumps==(hop[1]>=T.AIR and 2 or 1));local j=a.jumps[1];near(j.length,18,.3)
+        assert(a.jump[T.near(a,j.top[1],j.top[2],.5)]==1,'the big jump is still the first one');local i=T.near(a,20,a.y[T.near(a,20,3,9)],1);assert(a.air[i] and a.jump[i]==1)
+        if hop[1]>=T.AIR then assert(a.jump[T.near(a,a.jumps[2].top[1],a.jumps[2].top[2],.5)]==2 and a.jumps[2].length<8) end
+    end
+end
 -- A bump is road; a start in the air has a landing and no take-off; a run left in the air has neither.
 do
     T.start(LEVEL);drive({{1,8,0,true},{.2,8,1,false},{1,8,0,true}})
@@ -62,6 +71,28 @@ do
     local a=shown();assert(#a.x<=T.LIMIT and #a.x>T.LIMIT/4);near(a.x[1],10*DT);near(a.x[#a.x],4020,2);assert(#a.jumps==1)
     for _,k in ipairs({'y','speed','air','jump'}) do assert(#a[k]==#a.x,k) end
     assert(a.jump[T.near(a,15,2.2,2)]==1)
+end
+-- Which changes of a course change a run (editor_doc.course_changed): road and objects do; effects, coins and START do not.
+-- A shipped course opened as a template is the course that was driven.
+do
+    local J=require 'tests.gameplay.lib.json';json={decode=J.decode}
+    sys={get_save_file=function(app,name) return app..'/'..name end,get_engine_info=function() return {is_debug=true} end,load=function() return {} end,save=function() end}
+    html5=nil
+    local doc=require 'main.editor.editor_doc'
+    local function read(id) local f=assert(io.open('main/game/stations/'..id..'.json','rb'));local d=J.decode(f:read('*a'));f:close();return d end
+    for _,id in ipairs({'straight','ramps','steps','gaps-landing','first-run','rolling-hills','ridge-run','playground'}) do
+        local d=read(id);local level=assert(doc.compile(doc.template(d)));assert(not doc.course_changed(d,level),id)
+    end
+    local source=doc.template(read('straight'));local e=source.editor;local plain=assert(doc.compile(source))
+    local function with(o) o.id='o'..e.next_id;e.next_id=e.next_id+1;e.objects[#e.objects+1]=o;doc.refresh_version(e);return assert(doc.compile(source)) end
+    local s=e.start.position
+    local crate=with({type='crate',position={s[1]+9,s[2]+2}});assert(doc.course_changed(plain,crate))
+    local kinds=require 'main.game.gadget_kinds';local fire={type='effect',position={s[1]+5,s[2]}}
+    for k,v in pairs(kinds.defaults and kinds.defaults('effect') or {}) do fire[k]=v end
+    local lit=with(fire);assert(lit.mechanisms.gadgets and #lit.mechanisms.gadgets==1);assert(not doc.course_changed(crate,lit),'an effect does not change the run')
+    e.start.position={s[1]+1,s[2]};assert(not doc.course_changed(lit,assert(doc.compile(source))))
+    for _,o in ipairs(e.objects) do if o.type=='line' then o.points[1][2]=o.points[1][2]+.05;break end end
+    assert(doc.course_changed(lit,assert(doc.compile(source))))
 end
 -- Nothing is recorded in the editor.
 T.live=nil;T.observe(1,1,1,true,false,DT);assert(T.live==nil)

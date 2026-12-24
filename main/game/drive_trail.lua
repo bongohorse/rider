@@ -7,7 +7,8 @@ local M={STEP=.25,LIMIT=3000,ENOUGH=5,AIR=.3,DROP=2}
 -- ENOUGH: a run shorter than this does not replace the one before (Retry, then straight back to the editor);
 -- AIR: a shorter flight is a bump of the road, not a jump; DROP: the buggy always settles at the start, only a deeper fall
 -- there (a test start in the air) is a landing.
-local function attempt(level) return {level=level,step=M.STEP,length=0,x={},y={},speed={},air={},jump={},jumps={}} end
+-- air: the number of the flight a point belongs to, or false.
+local function attempt(level) return {level=level,step=M.STEP,length=0,flights=0,x={},y={},speed={},air={},jump={},jumps={}} end
 local function enough(a) return a and a.length>=M.ENOUGH end
 -- A new world or a Retry: a new run begins.
 function M.start(level)
@@ -29,12 +30,12 @@ local function add(a,x,y,speed,air)
 end
 local function land(a,f)
     a.flight=nil
-    -- The points of the flight are the last ones; a bump turns back into road.
+    -- The points of this flight are the last ones (the one before may have ended a step earlier); a bump turns back into road.
     local jump=f.time>=M.AIR and (not f.first or f.y-a.py>=M.DROP) and #a.jumps+1 or false
     if jump then a.jumps[jump]={from=not f.first and {f.x,f.y} or nil,to={a.px,a.py},top={f.tx,f.top},length=math.abs(a.px-f.x),height=f.top-f.y,time=f.time,speed=f.speed} end
     for i=#a.x,1,-1 do
-        if not a.air[i] then break end
-        a.air[i],a.jump[i]=jump and true or false,jump
+        if a.air[i]~=f.number then break end
+        a.air[i],a.jump[i]=jump and f.number,jump
     end
 end
 -- One completed step: chassis centre, its speed, whether the vehicle touches anything, whether it crashed.
@@ -46,15 +47,18 @@ function M.observe(x,y,speed,ground,crashed,dt)
     a.px,a.py=x,y
     local f=a.flight
     if ground and f then
-        add(a,x,y,f.speed,true);land(a,f)
+        add(a,x,y,f.speed,f.number);land(a,f)
     elseif not ground then
-        if not f then f={x=x,y=y,tx=x,top=y,time=0,first=first};a.flight=f;add(a,x,y,speed,true) end
+        if not f then
+            a.flights=a.flights+1;f={number=a.flights,x=x,y=y,tx=x,top=y,time=0,first=first};a.flight=f
+            add(a,x,y,speed,f.number)
+        end
         if y>f.top then f.tx,f.top=x,y end
         f.time,f.speed=f.time+dt,speed
     end
     local n=#a.x
-    if n==0 or (x-a.x[n])^2+(y-a.y[n])^2>=a.step^2 then add(a,x,y,speed,not ground) end
-    if crashed then add(a,x,y,speed,not ground);a.crash={x,y} end
+    if n==0 or (x-a.x[n])^2+(y-a.y[n])^2>=a.step^2 then add(a,x,y,speed,a.flight and a.flight.number or false) end
+    if crashed then add(a,x,y,speed,a.flight and a.flight.number or false);a.crash={x,y} end
     if #a.x>M.LIMIT then thin(a) end
 end
 -- Back to the editor: the run belongs to the open document when that is the course it was driven on. changed: tells whether

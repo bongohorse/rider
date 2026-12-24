@@ -45,7 +45,7 @@ function M.vertices(a)
     end
     local h=M.LINE
     for i=2,n do
-        local c=(a.air[i-1] and a.air[i]) and AIR or ROAD
+        local c=a.air[i] and a.air[i]==a.air[i-1] and AIR or ROAD
         local p,q=i-1,i
         for _,v in ipairs({{p,h},{p,-h},{q,-h},{p,h},{q,-h},{q,h}}) do local k=v[1];put(a.x[k],a.y[k],nx[k]*v[2],ny[k]*v[2],h,0,c) end
     end
