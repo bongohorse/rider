@@ -488,6 +488,13 @@ def tile(name):
             put(IMAGES['chain'], 62+26*k, 40+38*k, 20, 48, 35)
         put(IMAGES['ball-metal'], 164, 176, 140, 140)
         put(IMAGES['hook'], 48, 24, 44, 44)
+    elif name == 'chain':
+        for x in (58, 198):
+            put(IMAGES['box-wood'], x, 168, 108, 108)
+        for k in range(5):
+            put(IMAGES['chain'], 72+28*k, (146, 164, 171, 164, 146)[k], 22, 40, 50+20*k)
+        for x in (58, 198):
+            put(IMAGES['hook'], x, 132, 36, 36)
     elif name in ('turbo', 'motor'):
         tint = (1, .62, .18, 1) if name == 'turbo' else (.95, .36, .33, 1)
         put(IMAGES['zone'], 128, 128, 250, 200, 0, tint)
@@ -514,7 +521,7 @@ def tile(name):
     return sheet.resize((64, 64), Image.Resampling.LANCZOS)
 
 
-TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'platform', 'weak_crate', 'weak_floor', 'glass', 'bridge', 'pendulum', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate')
+TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'platform', 'weak_crate', 'weak_floor', 'glass', 'bridge', 'pendulum', 'chain', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate')
 MATERIALS = ('rubber', 'wood', 'stone', 'metal')
 BLOCKS = (*MATERIALS, 'glass')
 IMAGES = {

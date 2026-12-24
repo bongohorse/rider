@@ -2,16 +2,18 @@
 -- handle above to turn. Pure: metres and radians. A drag works on a flat copy of the position and the
 -- settings (M.values), so the editor can compare, preview and commit it in one Undo step.
 local kinds=require 'main.game.gadget_kinds'
+local spans=require 'main.game.gadget_spans'
 local M={TURN=.8}
 local MAX_ANGLE=kinds.MAX_ANGLE
 -- Handles per type. corner: width and height, the opposite corner stays. top: a radius, the lowest point
 -- stays. end: length, the other end stays; slope: that end also sets the angle. both: length around the
--- middle. turn: the angle. lift: a gate's travel. left, right: the ends of a bridge, sag: its slack.
+-- middle. turn: the angle. lift: a gate's travel. left, right: the ends of a bridge or a chain, sag: its slack.
 -- weight: where a hanging weight starts, girth: its radius.
 local HANDLES={
     ball={'top'},barrel={'top'},boulder={'top','turn'},box={'corner','turn'},turbo={'corner','turn'},motor={'corner'},
     spring={'end','turn'},conveyor={'slope'},seesaw={'both'},crate={'turn'},plate={'both'},gate={'lift'},
     bridge={'left','right','sag'},pendulum={'weight','girth'},
+    chain={'left','right','sag'},
 }
 -- A drag of these goes to the snapped point: road ends attract the ends of a bridge.
 M.SNAPS={left=true,right=true}
@@ -57,6 +59,16 @@ end
 -- A flat curve that hangs by a part d of its chord is about 8/3 d^2 longer; slack is in percent.
 local SAG=800/3
 local function chord(type,v) return math.sqrt(get(type,v,'length')^2+get(type,v,'rise')^2) end
+-- How deep the middle hangs, and the slack in percent for a depth. A chain has no roadway: the exact length counts.
+local function sag(type,v)
+    if type=='chain' then return spans.depth(get(type,v,'length'),get(type,v,'rise'),kinds.rope(object(type,v))) end
+    return chord(type,v)*math.sqrt(get(type,v,'slack')/SAG)
+end
+local function slack(type,v,depth)
+    local way=math.max(1e-6,chord(type,v))
+    if type=='chain' then return 100*(spans.length(get(type,v,'length'),get(type,v,'rise'),depth)/way-1) end
+    return SAG*(depth/way)^2
+end
 local function place(type,v,name)
     local a=angle(type,v)
     if name=='turn' then return world(type,v,a,0,top(type,v)+M.TURN) end
@@ -65,14 +77,14 @@ local function place(type,v,name)
     if name=='lift' then return {v.x,v.y+1.5+get(type,v,'travel')} end
     if name=='left' then return {v.x,v.y} end
     if name=='right' then return {v.x+get(type,v,'length'),v.y+get(type,v,'rise')} end
-    if name=='sag' then return {v.x+get(type,v,'length')/2,v.y+get(type,v,'rise')/2-chord(type,v)*math.sqrt(get(type,v,'slack')/SAG)} end
+    if name=='sag' then return {v.x+get(type,v,'length')/2,v.y+get(type,v,'rise')/2-sag(type,v)} end
     if name=='weight' or name=='girth' then return world(type,v,a,0,-get(type,v,'length')-(name=='girth' and get(type,v,'radius') or 0)) end
     if type=='seesaw' then a=math.max(-get(type,v,'limit'),math.min(get(type,v,'limit'),a)) end
     return world(type,v,a,get(type,v,span(type))/2,0)
 end
 function M.list(o)
     local v,list=M.values(o),{}
-    for _,name in ipairs(HANDLES[o.type] or {}) do list[#list+1]={name=name,p=place(o.type,v,name),label=LABELS[name],round=name=='turn'} end
+    for _,name in ipairs(HANDLES[o.type] or {}) do if name~='girth' or get(o.type,v,'carries')=='ball' then list[#list+1]={name=name,p=place(o.type,v,name),label=LABELS[name],round=name=='turn'} end end
     return list
 end
 function M.point(type,values,name) return place(type,values,name) end
@@ -94,8 +106,7 @@ function M.drag(type,name,from,d,steps)
         local r=place(type,from,'right')
         v.length,v.rise=clamp(type,'length',r[1]-p[1]),clamp(type,'rise',r[2]-p[2]);v.x,v.y=r[1]-v.length,r[2]-v.rise
     elseif name=='sag' then
-        local low=math.max(0,from.y+get(type,from,'rise')/2-p[2])/chord(type,from)
-        v.slack=clamp(type,'slack',step(SAG*low*low,grid and 1))
+        v.slack=clamp(type,'slack',step(slack(type,from,math.max(0,from.y+get(type,from,'rise')/2-p[2])),grid and 1))
     elseif name=='weight' then
         local dx,dy=p[1]-from.x,p[2]-from.y
         v.length=clamp(type,'length',step(math.sqrt(dx*dx+dy*dy),grid and grid/2));v.angle=clamp(type,'angle',step(math.atan2(dx,-dy),turn))

@@ -58,7 +58,10 @@ function M.closure(e,ids)
     return list,set
 end
 function M.translate(e,ids,d)
-    local list=M.closure(e,ids)
+    local list,set=M.closure(e,ids)
+    -- The ends of chains stay on what moves.
+    local chains=mechanisms.carry(e,set,d)
+    for i,o in ipairs(e.objects) do if chains[o.id] then e.objects[i]=chains[o.id] end end
     for _,id in ipairs(list) do translate_object(find(e,id),d) end
     return list
 end

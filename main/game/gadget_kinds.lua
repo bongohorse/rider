@@ -4,7 +4,7 @@
 -- Pure: metres, seconds and radians; no engine calls.
 local dense=require 'main.game.dense'
 local spans=require 'main.game.gadget_spans'
-local M={MAX=48,MAX_BODIES=160,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2,LIP=.02}
+local M={MAX=48,MAX_BODIES=160,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2,LIP=.02,CHAIN=.26}
 -- The largest angle that survives the engine's 14-digit json.encode and stays within pi on reload.
 M.MAX_ANGLE=3.1415926535897
 -- Mass per square metre, friction and bounce. The buggy weighs 48 kg, a 1.2 m wooden crate 8 kg.
@@ -25,6 +25,7 @@ local function choice(key,label,default,choices,names) return {key=key,label=lab
 local function material(default,glass) return choice('material','Material',default,glass and {'rubber','wood','stone','metal','glass'} or {'rubber','wood','stone','metal'},{rubber='Rubber',wood='Wood',stone='Stone',metal='Metal',glass='Glass'}) end
 -- when: the row shows only while another setting has this value.
 local function delay() local f=number('delay','Holds for',.1,10,.8,'s');f.when={'breaks','load'};return f end
+local function ball_only(f) f.when={'carries','ball'};return f end
 M.KINDS={
     ball={name='Ball',group='bodies',body='dynamic',fields={number('radius','Radius',.2,2,.6,'m'),material('rubber')}},
     box={name='Box',group='bodies',body='dynamic',fields={number('width','Width',.3,8,1.2,'m'),number('height','Height',.2,8,1.2,'m'),angle('angle','Rotation',-180,180,0),material('wood',true),
@@ -38,7 +39,9 @@ M.KINDS={
     seesaw={name='Seesaw',group='moving',body='dynamic',joint=true,friction=.8,bounce=0,fields={number('length','Length',3,14,6,'m'),angle('limit','Tips up to',5,45,20),angle('angle','Starts at',-45,45,20)}},
     bridge={name='Rope bridge',group='moving',body='dynamic',joint=true,friction=.8,bounce=0,fields={number('length','Length',3,30,8,'m'),number('rise','Right end higher by',-8,8,0,'m'),number('slack','Slack',0,25,2,'%'),
         choice('breaks','Planks break','never',{'never','load'},{never='Never',load='Under weight'}),delay()}},
-    pendulum={name='Hanging weight',group='moving',body='dynamic',joint=true,fields={number('length','Chain length',1,15,4,'m'),number('radius','Radius',.3,2,.7,'m'),material('metal'),angle('angle','Starts at',-90,90,50)}},
+    pendulum={name='Hanging weight',group='moving',body='dynamic',joint=true,fields={number('length','Chain length',1,15,4,'m'),choice('carries','Carries','ball',{'ball','nothing'},{ball='A ball',nothing='Nothing'}),ball_only(number('radius','Radius',.3,2,.7,'m')),ball_only(material('metal')),angle('angle','Starts at',-90,90,50)}},
+    -- Its ends hold what they lie on at the start (M.grab); it has no body of its own.
+    chain={name='Chain',group='moving',joint=true,fields={number('length','Second end to the right by',-12,12,4,'m'),number('rise','Second end higher by',-12,12,0,'m'),number('slack','Slack',0,60,5,'%')}},
 }
 -- Tiles of the library in display order; a tile may place a kind with other settings.
 M.TILES={
@@ -48,7 +51,7 @@ M.TILES={
     {id='platform',kind='box',name='Platform',group='blocks',set={width=4,height=.4,hold='fixed'}},{id='weak_crate',kind='box',name='Weak crate',group='blocks',set={breaks='hit'}},
     {id='weak_floor',kind='box',name='Weak floor',group='blocks',set={width=3,height=.3,hold='fixed',breaks='load'}},{id='glass',kind='box',name='Glass',group='blocks',set={width=3,height=.25,material='glass',hold='fixed',breaks='hit'}},
     {id='turbo',kind='turbo'},{id='motor',kind='motor'},{id='spring',kind='spring'},{id='conveyor',kind='conveyor'},
-    {id='seesaw',kind='seesaw'},{id='bridge',kind='bridge'},{id='pendulum',kind='pendulum'},
+    {id='seesaw',kind='seesaw'},{id='bridge',kind='bridge'},{id='pendulum',kind='pendulum'},{id='chain',kind='chain'},
 }
 for _,t in ipairs(M.TILES) do t.name=t.name or M.KINDS[t.kind].name;t.group=t.group or M.KINDS[t.kind].group end
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<100000 end
@@ -65,6 +68,12 @@ local function kind_of(o) return M.KINDS[o.kind] and o.kind or o.type end
 local get=M.get
 -- Whether the body moves: a box can stand fixed in place.
 function M.body_type(o) local k=kind_of(o);return k=='box' and get(o,'hold')=='fixed' and 'static' or M.KINDS[k].body end
+-- What hangs on a pendulum's chain: a ball, or only the last link, which weighs little.
+local function weight(o) return get(o,'carries')=='nothing' and .15 or get(o,'radius') end
+-- How long a chain is: the way between its ends and its slack.
+function M.rope(o) return math.max(.3,math.sqrt(get(o,'length')^2+get(o,'rise')^2)*(1+get(o,'slack')/100)) end
+-- Both ends of a chain in the world.
+function M.ends(o) local x,y=o.position[1],o.position[2];return {{x,y},{x+get(o,'length'),y+get(o,'rise')}} end
 -- The joints of a bridge at rest in local axes, on the middle line of its planks.
 local function rest(o) return spans.points(get(o,'length'),get(o,'rise'),get(o,'slack')) end
 -- Local axes: u along the object, v away from the ground, turned by its angle (a crate has one as well).
@@ -96,7 +105,7 @@ function M.box(o)
     if k=='spring' then local w=get(o,'width')/2;return -w,w,-.12,M.LIP end
     if k=='conveyor' then local w=get(o,'length')/2;return -w,w,-M.THICK,M.LIP end
     -- The weight hangs below its anchor.
-    if k=='pendulum' then local r=get(o,'radius');return -r,r,-get(o,'length')-r,.15 end
+    if k=='pendulum' then local r=weight(o);return -r,r,-get(o,'length')-r,.15 end
     local w=get(o,'length')/2;return -w,w,-M.PLANK/2,M.PLANK/2
 end
 -- Corners of the convex body or of the zone in local axes, counter-clockwise.
@@ -113,6 +122,15 @@ function M.corners(o)
         local line=rest(o)
         for _,p in ipairs(line) do pts[#pts+1]={p[1],p[2]-M.PLANK} end
         for i=#line,1,-1 do pts[#pts+1]={line[i][1],line[i][2]} end
+        return pts
+    end
+    if k=='chain' then
+        local line=spans.hang(get(o,'length'),get(o,'rise'),M.rope(o),10)
+        for side=1,-1,-2 do for i=side>0 and 1 or #line,side>0 and #line or 1,side do
+            local a,b=line[math.max(1,i-1)],line[math.min(#line,i+1)];local dx,dy=b[1]-a[1],b[2]-a[2]
+            local l=math.max(1e-6,math.sqrt(dx*dx+dy*dy))/(M.CHAIN/2)*side
+            pts[#pts+1]={line[i][1]+dy/l,line[i][2]-dx/l}
+        end end
         return pts
     end
     local a,b,c,d=M.box(o)
@@ -132,7 +150,7 @@ function M.extents(o)
         local w=get(o,'length')/2;local h=math.sin(math.min(get(o,'limit'),math.pi/2))*w+M.PLANK
         return {o.position[1]-w,o.position[1]+w,o.position[2]-h,o.position[2]+h}
     end
-    if kind_of(o)=='pendulum' then local w=get(o,'length')+get(o,'radius');return {o.position[1]-w,o.position[1]+w,o.position[2]-w,o.position[2]+get(o,'radius')} end
+    if kind_of(o)=='pendulum' then local r=weight(o);local w=get(o,'length')+r;return {o.position[1]-w,o.position[1]+w,o.position[2]-w,o.position[2]+r} end
     local r={math.huge,-math.huge,math.huge,-math.huge}
     for _,p in ipairs(M.outline(o)) do r[1]=math.min(r[1],p[1]);r[2]=math.max(r[2],p[1]);r[3]=math.min(r[3],p[2]);r[4]=math.max(r[4],p[2]) end
     return r
@@ -145,6 +163,7 @@ function M.body(o)
     local area
     if k=='seesaw' then return {mass=3.4*get(o,'length'),friction=d.friction,bounce=0} end
     if k=='bridge' then return {mass=5.5,friction=d.friction,bounce=0} end
+    if k=='pendulum' and get(o,'carries')=='nothing' then return {mass=1.5,friction=.5,bounce=0} end
     if not m.density then return {mass=0,friction=.8,bounce=0} end -- pads stand still
     if k=='box' then area=get(o,'width')*get(o,'height')
     elseif k=='boulder' then area=2.6*get(o,'radius')^2
@@ -154,9 +173,9 @@ end
 -- How far a new object's position lies above the clicked point, so it stands on the ground.
 function M.lift(o)
     local k=kind_of(o)
-    if k=='spring' or k=='conveyor' or k=='bridge' then return 0 end
+    if k=='spring' or k=='conveyor' or k=='bridge' or k=='chain' then return 0 end
     -- The weight clears the ground when it swings through.
-    if k=='pendulum' then return get(o,'length')+get(o,'radius')+.15 end
+    if k=='pendulum' then return get(o,'length')+weight(o)+.15 end
     if k=='seesaw' then
         -- The upper edge of the low end meets the ground.
         local a=math.min(math.abs(get(o,'angle')),get(o,'limit'))
@@ -167,7 +186,8 @@ function M.lift(o)
 end
 -- The bodies of an object at its start: world pose, shape (corners in body axes or a radius) and mass.
 function M.pieces(o)
-    local k=kind_of(o);local v=M.body(o);local list={}
+    local k=kind_of(o);if k=='chain' then return {} end
+    local v=M.body(o);local list={}
     if k=='bridge' then
         local line=rest(o)
         for i=2,#line do
@@ -179,7 +199,7 @@ function M.pieces(o)
     end
     local _,_,a=M.axes(o);local p={x=o.position[1],y=o.position[2],angle=a,mass=v.mass,friction=v.friction,bounce=v.bounce}
     if k=='pendulum' then p.x,p.y=M.to_world(o,0,-get(o,'length')) end
-    if k=='ball' or k=='barrel' or k=='pendulum' then p.radius=get(o,'radius') else p.corners=M.corners(o) end
+    if k=='pendulum' then p.radius=weight(o) elseif k=='ball' or k=='barrel' then p.radius=get(o,'radius') else p.corners=M.corners(o) end
     -- How far it reaches to a pad: a radius, or the half sizes of a box.
     if k=='box' then p.half_size={get(o,'width')/2,get(o,'height')/2} else p.reach=p.radius or k=='boulder' and get(o,'radius') or nil end
     return {p}
@@ -197,11 +217,36 @@ function M.boxes(o)
     end
     return list
 end
--- What holds the bodies: a and b count the pieces, 0 is the ground; x, y in the world.
+-- What a chain's end holds: list has course objects and crates ({type='crate',position,angle}). Returns the place in
+-- the list and the piece whose body lies under the point, the one with the nearest middle, and its pose; nil: nothing
+-- there, the end is fixed in the air or in the ground. Pads lie in the road and count as ground.
+local CRATE={{-.6,-.6},{.6,-.6},{.6,.6},{-.6,.6}}
+local function under(p,x,y)
+    local c,s=math.cos(p.angle),math.sin(p.angle);local dx,dy=x-p.x,y-p.y;local u,v=dx*c+dy*s,-dx*s+dy*c
+    if p.radius then return dx*dx+dy*dy<=p.radius^2 and dx*dx+dy*dy,u,v end
+    for i,a in ipairs(p.corners) do local b=p.corners[i%#p.corners+1];if (b[1]-a[1])*(v-a[2])-(b[2]-a[2])*(u-a[1])<0 then return false end end
+    return dx*dx+dy*dy,u,v
+end
+function M.grab(list,x,y)
+    local best,index,piece,pose
+    for i,o in ipairs(list) do
+        local k=kind_of(o);local d=M.KINDS[k]
+        if k=='crate' or k=='box' or d and d.body=='dynamic' then
+            for j,p in ipairs(k=='crate' and {{x=o.position[1],y=o.position[2],angle=o.angle or 0,corners=CRATE}} or M.pieces(o)) do
+                local far,u,v=under(p,x,y)
+                if far and (not best or far<best) then best,index,piece,pose=far,i,j,{x=p.x,y=p.y,u=u,v=v} end
+            end
+        end
+    end
+    return index,piece,pose
+end
+-- What holds the bodies: a and b count the pieces, 0 is the ground; x, y in the world. A chain finds its bodies in the
+-- game (gadgets.lua, tie).
 function M.joints(o)
     local k,list=kind_of(o),{}
     if k=='seesaw' then return {{a=0,b=1,x=o.position[1],y=o.position[2],limit=get(o,'limit'),collide=true}} end
     if k=='pendulum' then return {{a=0,b=1,x=o.position[1],y=o.position[2],length=get(o,'length')}} end
+    if k=='chain' then return {{ends=M.ends(o),rope=M.rope(o)}} end
     if k=='bridge' then
         local line=rest(o)
         for i,p in ipairs(line) do list[i]={a=i-1,b=i<#line and i or 0,x=o.position[1]+p[1],y=o.position[2]+p[2]-M.PLANK/2} end

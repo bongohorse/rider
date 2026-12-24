@@ -2050,6 +2050,7 @@ local function canvas_move(self,action)
                 local t=doc_lib.copy(o);edit.translate_object(t,d)
                 preview[id]=t
             end
+            for id,o in pairs(mui.carry(drag.base,d)) do preview[id]=o end
             editor.set_preview(preview)
         end
     elseif self.box then self.box.to={p[1],p[2]}

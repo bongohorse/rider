@@ -1,6 +1,7 @@
 -- How a course object looks: a list of flat pictures in local axes (gadget_kinds.lua). The game and the
 -- editor draw the same list, so an object in Edit looks like the one that is driven. M.parts is pure.
 local kinds=require 'main.game.gadget_kinds'
+local spans=require 'main.game.gadget_spans'
 local M={ARROWS=8,SHARDS=8,FALL=1.3}
 local get=kinds.get
 local WHITE={1,1,1,1}
@@ -33,10 +34,16 @@ function M.parts(o)
         list[#list+1]=part('post',0,.35,.3,1.5,-.45)
         list[#list+1]=part('post',get(o,'length'),get(o,'rise')+.35,.3,1.5,-.45)
     elseif k=='pendulum' then
-        local l,r=get(o,'length'),get(o,'radius');local free=math.max(.1,l-r*.9);local n=math.max(1,math.ceil(free/.6))
-        list[1]=part('ball-'..get(o,'material'),0,-l,2*r,2*r,.2)
+        local ball=get(o,'carries')=='ball'
+        local l,r=get(o,'length'),get(o,'radius');local free=ball and math.max(.1,l-r*.9) or l;local n=math.max(1,math.ceil(free/.6))
+        list[1]=ball and part('ball-'..get(o,'material'),0,-l,2*r,2*r,.2) or part('hook',0,-l,.3,.3,.2)
         for i=1,n do list[#list+1]=part('chain',0,-(i-.5)/n*free,.26,free/n+.02,.1) end
         list[#list+1]=part('hook',0,.05,.5,.5,.12,{fixed=true})
+    elseif k=='chain' then
+        -- Its links from end to end, then a bolt at each end: the things it holds are behind both.
+        local dx,dy,l=get(o,'length'),get(o,'rise'),kinds.rope(o);local n=spans.links(l);local pts=spans.hang(dx,dy,l,n)
+        for i=1,n do local a,b=pts[i],pts[i+1];list[i]=part('chain',(a[1]+b[1])/2,(a[2]+b[2])/2,.26,l/n+.03,.3,{turn=math.atan2(b[2]-a[2],b[1]-a[1])-math.pi/2}) end
+        list[n+1]=part('hook',0,0,.38,.38,.32);list[n+2]=part('hook',dx,dy,.38,.38,.32)
     elseif k=='turbo' then
         local w,h=get(o,'length'),get(o,'height')
         list[1]=part('zone',0,0,w,h,-.6,{tint=shade(ORANGE,.8),slice=true})
@@ -139,6 +146,15 @@ function M.fall(look,dt)
     return true
 end
 function M.place(look,o) for i,id in ipairs(look.ids) do dress(msg.url(nil,id,'sprite'),look.parts[i],place(id,look.parts[i],o,look.time or 0,look.out)) end end
+-- Lays the links of a chain along the points (metres in the world); its last two pictures are the bolts at its ends.
+function M.lay(look,pts)
+    local k=sys.get_config_number('physics.scale',.01);local n=#pts-1
+    for i=1,n do
+        local a,b=pts[i],pts[i+1];local id=look.ids[i]
+        go.set_position(vmath.vector3((a[1]+b[1])/2/k,(a[2]+b[2])/2/k,look.parts[i].z),id);go.set_rotation(vmath.quat_rotation_z(math.atan2(b[2]-a[2],b[1]-a[1])-math.pi/2),id)
+    end
+    for i,p in ipairs({pts[1],pts[n+1]}) do go.set_position(vmath.vector3(p[1]/k,p[2]/k,look.parts[n+i].z),look.ids[n+i]) end
+end
 -- Moves travelling arrows and a spring that is out; everything else stays untouched.
 function M.animate(look,o,dt)
     look.time=(look.time or 0)+dt
