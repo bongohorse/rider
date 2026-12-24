@@ -62,7 +62,7 @@ end
 -- 4. At a gap's edge, in front of a run, on a line drawn right to left, on a prefab and in the air.
 do
     local d,e=level({{id='o1',type='line',points={{0,0},{20,0}}},{id='o2',type='line',points={{20,0},{20,-4}}},{id='o3',type='line',points={{26,-4},{26,0}}},{id='o4',type='line',points={{26,0},{60,0}}}},{{from='o1',to='o2'},{from='o3',to='o4'}})
-    assert(P.insert(e,ready.hill,{19.8,.2},4));valid(d);local x={D.reach};x=E.find(e,'o2').points;assert(x[1][1]==48 and x[1][2]==0 and x[2][2]==-4 and E.find(e,'o3').points[1][1]==54,'the gap is kept')
+    assert(P.insert(e,ready.hill,{19.8,.2},4));valid(d);local x=E.find(e,'o2').points;assert(x[1][1]==48 and x[1][2]==0 and x[2][2]==-4 and E.find(e,'o3').points[1][1]==54,'the gap is kept')
     assert(E.find(e,'o1').type=='line','a whole piece stays what it is')
     d,e=level({{id='o1',type='line',points={{0,0},{20,0}}}});assert(P.insert(e,ready.hill,{-1,.5},4));valid(d);assert(E.find(e,'o1').points[1][1]==28 and e.start.position[1]==-2)
     d,e=level({{id='o1',type='line',points={{60,0},{0,0}}}});assert(P.insert(e,ready.hill,{30,0},4));valid(d);local pts=chain(e,'o1');assert(pts[1][1]==0 and math.abs(pts[#pts][1]-88)<1e-6)
