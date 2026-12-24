@@ -1,4 +1,4 @@
-// A browser starts sound only during an input. Defold asks for it only on a mouse press or touch of the canvas, so
+// A browser starts sound only during an input. Defold asks for it only for the mouse and touch on the canvas, so
 // mobile.js does it for keys and the page's own buttons. Loads the real mobile.js in a stubbed page (touch off); the
 // real browser path is the gym case a10, whose first key comes after Defold's own try was refused.
 const {test}=require('node:test');
