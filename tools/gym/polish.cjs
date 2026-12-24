@@ -112,6 +112,9 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
    checkpoint('start:coin_path_editor');
    await require('../gameplay/check_coin_path_editor.cjs')(h);
    checkpoint('done:coin_path_editor');
+   checkpoint('start:terrain_pen_editor');
+   await require('../gameplay/check_terrain_pen_editor.cjs')(h);
+   checkpoint('done:terrain_pen_editor');
    checkpoint('start:drop_editor');
    await require('../gameplay/check_drop_editor.cjs')(h);
    checkpoint('done:drop_editor');

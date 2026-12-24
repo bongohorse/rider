@@ -51,7 +51,8 @@ local function nearest_segment(points,p,tol)
     end
     return bi
 end
-function M.press(p,tol,alt)
+function M.press(p,tol,held)
+    local alt=held.alt
     M.drag=nil;M.path()
     local e=editor.doc.editor
     if M.arm then
