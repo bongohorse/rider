@@ -10,7 +10,7 @@ function M.new(list)
     for _,o in ipairs(list) do if kinds.KINDS[o.kind].group=='zones' then s.list[#s.list+1]=o end end
     M.reset(s);return s
 end
-function M.reset(s) s.generation=s.generation+1;s.motor=nil;s.motor_off=false;s.rest={};s.fired={} end
+function M.reset(s) s.generation=s.generation+1;s.motor=nil;s.motor_off=false;s.boost=false;s.rest={};s.fired={} end
 local function inside(o,p) local a,b,c,d=kinds.box(o);local u,v=kinds.to_local(o,p.x,p.y);return u>=a and u<=b and v>=c and v<=d end
 -- How far a part reaches down to the pad from its middle.
 local function reach(o,p)
@@ -26,10 +26,10 @@ local function touches(o,p)
 end
 local function touching(o,g) for _,p in ipairs(g.parts) do if touches(o,p) then return true end end;return false end
 -- groups: {{key=,vehicle=bool,slides=bool,parts={{x,y,vx,vy,r | w,h,a}}}}; the first part speaks for the
--- group. Sets g.dx and g.dy (m/s) on every group. What slides is carried by the friction of the moving belt
+-- group. Sets g.dx and g.dy (m/s) on every group, s.boost while a turbo pushes the buggy. What slides is carried by the friction of the moving belt
 -- (gadgets.lua) alone; what rolls would only spin on it, so the belt pushes it here. s.fired holds the springs that launched in this tick.
 function M.tick(s,dt,groups)
-    s.fired={}
+    s.fired={};s.boost=false
     local off_inside=false
     for _,g in ipairs(groups) do
         local lead=g.parts[1];local vx,vy=lead.vx,lead.vy
@@ -38,7 +38,7 @@ function M.tick(s,dt,groups)
             if o.kind=='turbo' then
                 if inside(o,lead) then
                     local add=math.min(get(o,'push')*dt,get(o,'limit')-(vx*c+vy*sn))
-                    if add>0 then vx,vy=vx+c*add,vy+sn*add end
+                    if add>0 then vx,vy=vx+c*add,vy+sn*add;s.boost=s.boost or g.vehicle==true end
                 end
             elseif o.kind=='motor' then
                 if g.vehicle and inside(o,lead) then

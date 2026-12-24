@@ -41,7 +41,7 @@ module.exports=async function(h){
  // 2. Settings: numbers with limits, choices, a refusal that keeps the value.
  await param(ids.ball,'Radius','1');assert.equal((await find(ids.ball)).radius,1);
  await param(ids.ball,'Material');assert.equal((await find(ids.ball)).material,'wood');
- await param(ids.spring,'Launch speed','11');assert.equal((await find(ids.spring)).power,11);
+ await param(ids.spring,'Launch speed','4');assert.equal((await find(ids.spring)).power,4);
  const before=await snapshot();
  await param(ids.ball,'Radius','9');let e=await ed();assert.match(e.message,/Radius must be 0\.2 to 2 m\. The previous value is kept\./);await key('Escape');await settle();await unchanged(before,'radius over its limit');
  cases.push('course_object_settings_bounded');

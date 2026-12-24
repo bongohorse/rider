@@ -7,6 +7,7 @@ json={encode=function(t)serial=serial+1;encoded[tostring(serial)]=t;return tostr
 require('main.game.custom').sync_state=function()return state end
 local P=require 'main.game.level_progress';local C=require 'main.game.course_catalog';local p=P.new();P.poll(p)
 assert(C.unlocked(p.completed,'first-run') and not C.unlocked(p.completed,'rolling-hills'))
+assert(C.unlocked(p.completed,'playground') and C.next('playground')==nil,'the playground is open from the start')
 assert(not P.offer(p,'rolling-hills',true));assert(not P.offer(p,'first-run',false));assert(not P.offer(p,'custom',true))
 assert(P.offer(p,'first-run',true));assert(not P.offer(p,'first-run',true));P.poll(p)
 assert(not C.unlocked(p.completed,'rolling-hills'));state='syncing';P.poll(p);assert(not p.completed['first-run'])

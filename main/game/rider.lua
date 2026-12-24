@@ -23,11 +23,14 @@ function M.attach(v)
     assert(math.abs(b2d.body.get_mass(v.chassis)-mass)<0.01,"Head sensor changed vehicle mass")
     M.rest(v)
 end
+-- v.soft: bodies that do not hurt the rider (rubber course objects, gadgets.lua). Sensors, such as the area a gate
+-- watches, are not things to hit either.
+local function soft(v,body) for _,b in ipairs(v.soft or {}) do if b==body then return true end end;return false end
 function M.contact(v)
     assert(b2d.shape.is_valid(v.head),"Stale head sensor")
     for _,shape in ipairs(b2d.shape.get_sensor_overlaps(v.head)) do
         local body=b2d.shape.get_body(shape.shape_id)
-        if body~=v.chassis and body~=v.wheels[1] and body~=v.wheels[2] then return true end
+        if not b2d.shape.is_sensor(shape.shape_id) and body~=v.chassis and body~=v.wheels[1] and body~=v.wheels[2] and not soft(v,body) then return true end
     end
     return false
 end

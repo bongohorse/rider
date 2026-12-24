@@ -1,7 +1,7 @@
 -- How a course object looks: a list of flat pictures in local axes (gadget_kinds.lua). The game and the
 -- editor draw the same list, so an object in Edit looks like the one that is driven. M.parts is pure.
 local kinds=require 'main.game.gadget_kinds'
-local M={ARROWS=8}
+local M={ARROWS=8,SHARDS=8,FALL=1.3}
 local get=kinds.get
 local WHITE={1,1,1,1}
 local ORANGE,GREEN,RED={1,.62,.18,1},{.42,.86,.42,1},{.95,.36,.33,1}
@@ -24,8 +24,19 @@ function M.parts(o)
     elseif k=='box' then
         local w,h=get(o,'width'),get(o,'height')
         local long=w>=2*h or h>=2*w
-        if long and h>w then list[1]=part('beam-'..get(o,'material'),0,0,h,w,.2,{turn=math.pi/2})
-        else list[1]=part((long and 'beam-' or 'box-')..get(o,'material'),0,0,w,h,.2) end
+        -- What can break shows cracks.
+        local image=(get(o,'breaks')~='never' and 'weak-' or '')..(long and 'beam-' or 'box-')..get(o,'material')
+        if long and h>w then list[1]=part(image,0,0,h,w,.2,{turn=math.pi/2}) else list[1]=part(image,0,0,w,h,.2) end
+    elseif k=='bridge' then
+        -- One picture per plank with its piece of the hand rope; all of it behind the buggy.
+        for i,p in ipairs(kinds.pieces(o)) do list[i]=part(get(o,'breaks')~='never' and 'weak-bridge' or 'bridge',p.x-o.position[1],p.y-o.position[2],2*p.half+.02,2.2,-.5,{turn=p.angle}) end
+        list[#list+1]=part('post',0,.35,.3,1.5,-.45)
+        list[#list+1]=part('post',get(o,'length'),get(o,'rise')+.35,.3,1.5,-.45)
+    elseif k=='pendulum' then
+        local l,r=get(o,'length'),get(o,'radius');local free=math.max(.1,l-r*.9);local n=math.max(1,math.ceil(free/.6))
+        list[1]=part('ball-'..get(o,'material'),0,-l,2*r,2*r,.2)
+        for i=1,n do list[#list+1]=part('chain',0,-(i-.5)/n*free,.26,free/n+.02,.1) end
+        list[#list+1]=part('hook',0,.05,.5,.5,.12,{fixed=true})
     elseif k=='turbo' then
         local w,h=get(o,'length'),get(o,'height')
         list[1]=part('zone',0,0,w,h,-.6,{tint=shade(ORANGE,.8),slice=true})
@@ -92,6 +103,40 @@ function M.create(o,first)
         dress(url,p,place(id,p,o,0))
     end end
     return look
+end
+-- Sprites of a body or a look on or off.
+function M.show(ids,on) for _,id in ipairs(ids) do msg.post(msg.url(nil,id,'sprite'),on and 'enable' or 'disable') end end
+-- A plank under weight turns red before it breaks.
+function M.strain(id,k) go.set(msg.url(nil,id,'sprite'),'tint',vmath.vector4(1,1-.45*k,1-.6*k,1)) end
+-- The pieces of something that broke: pictures only, thrown apart from where the body was (at: metres and m/s).
+function M.shatter(o,piece,at)
+    local k=sys.get_config_number('physics.scale',.01)
+    local w,h=piece.half and piece.half*2 or get(o,'width'),piece.half and kinds.PLANK or get(o,'height')
+    local seed=math.floor(math.abs(at.x*733+at.y*271))%9973+1
+    local function random() seed=(seed*1103+7919)%99991;return seed/99991 end
+    local look={ids={},parts={},bits={},time=0};local c,s=math.cos(at.angle),math.sin(at.angle)
+    for i=1,M.SHARDS do
+        local u,v=((i-.5)/M.SHARDS-.5)*w,(random()-.5)*h
+        if h>w then u,v=(random()-.5)*w,((i-.5)/M.SHARDS-.5)*h end
+        local size=math.max(.18,math.min(.7,math.sqrt(w*h/M.SHARDS)*1.5))*(.7+.6*random())
+        local bit={x=at.x+u*c-v*s,y=at.y+u*s+v*c,vx=at.vx*.6+u*c*2+(random()-.5)*2,vy=at.vy*.4+1.5+random()*2.5,angle=random()*6.3,spin=(random()-.5)*12}
+        local id=factory.create('#gadget_look',vmath.vector3(bit.x/k,bit.y/k,.4),vmath.quat_rotation_z(bit.angle));local url=msg.url(nil,id,'sprite')
+        sprite.play_flipbook(url,hash('shard-'..(o.kind=='bridge' and 'wood' or get(o,'material'))));go.set(url,'size',vmath.vector3(size/k,size/k,0))
+        look.ids[i]=id;look.bits[i]=bit
+    end
+    return look
+end
+-- Lets the pieces fall and fade; false once they are gone.
+function M.fall(look,dt)
+    local k=sys.get_config_number('physics.scale',.01);look.time=look.time+dt
+    if look.time>=M.FALL then return false end
+    local alpha=math.min(1,(M.FALL-look.time)/.5)
+    for i,b in ipairs(look.bits) do
+        b.vy=b.vy-9.81*dt;b.x,b.y,b.angle=b.x+b.vx*dt,b.y+b.vy*dt,b.angle+b.spin*dt
+        go.set_position(vmath.vector3(b.x/k,b.y/k,.4),look.ids[i]);go.set_rotation(vmath.quat_rotation_z(b.angle),look.ids[i])
+        go.set(msg.url(nil,look.ids[i],'sprite'),'tint',vmath.vector4(1,1,1,alpha))
+    end
+    return true
 end
 function M.place(look,o) for i,id in ipairs(look.ids) do dress(msg.url(nil,id,'sprite'),look.parts[i],place(id,look.parts[i],o,look.time or 0,look.out)) end end
 -- Moves travelling arrows and a spring that is out; everything else stays untouched.

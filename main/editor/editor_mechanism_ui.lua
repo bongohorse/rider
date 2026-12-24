@@ -11,6 +11,7 @@ local geometry=require 'main.editor.editor_geometry'
 local overlay=require 'main.editor.editor_overlay'
 local C=require('main.editor.editor_ui').c
 local gadgets=require 'main.game.gadget_kinds'
+local handles=require 'main.editor.editor_object_handles'
 local M={is=mech.is,KINDS={crate=true,plate=true,gate=true}}
 for _,t in ipairs(gadgets.TILES) do M.KINDS[t.id]=true end
 -- Lines that object outlines may take from the overlay's pool of 192; links and gate travel need up to 104.
@@ -24,10 +25,24 @@ local function remember(self,key,message)
     editor.message=message
 end
 function M.rows(o) return mech.rows(o,editor.doc.editor) end
+-- Drag handles (editor_object_handles.lua): the values a drag starts from, its result, and how it is applied.
+function M.values(o) return handles.values(o) end
+function M.drag(o,name,from,d,steps) return handles.drag(o.type,name,from,d,steps) end
+-- The pointer's way for a handle that snaps, from where the handle was to the snapped point q.
+function M.snaps(name) return handles.SNAPS[name]==true end
+function M.way(o,name,from,q) local h=handles.point(o.type,from,name);return {q[1]-h[1],q[2]-h[2]} end
+function M.drag_text(o,values,from) return handles.describe(o.type,values,from) end
+function M.assign(e,id,values)
+    for _,o in ipairs(e.objects) do if o.id==id and mech.is(o) then handles.assign(o,values);return {id} end end
+    return nil,'Select an object first'
+end
 -- One sentence per kind for the message after placing it.
 local HINTS={ball='It rolls as soon as you play.',box='Set its size and material in Properties.',barrel='It rolls as soon as you play.',boulder='Heavy: it rolls down slopes and pushes back.',
     turbo='Pushes along its arrows; turn it with Direction.',motor='No drive inside; Motor can also switch it off or on for good.',spring='Launch speed sets the height, Tilt the direction.',
-    conveyor='A negative speed turns it around.',seesaw='Set length and how far it tips in Properties.'}
+    conveyor='A negative speed turns it around.',seesaw='Set length and how far it tips in Properties.',
+    bridge='Drag its ends onto the road, or the middle for more slack.',pendulum='Drag the weight to set the chain and where it starts.'}
+-- The library shows some kinds several times; these tiles say what is special about them.
+local TILE_HINTS={platform='It stands fixed in the air.',weak_crate='It breaks when something hits it hard.',weak_floor='It breaks after a moment under weight.',glass='It breaks when something hits it hard.'}
 -- The library's Objects tab: groups and tiles with their pictures.
 function M.palette()
     local track=require 'main.editor.editor_track'
@@ -46,8 +61,11 @@ function M.place(kind,q)
     if tile then
         if mech.gadget_count(e)>=gadgets.MAX then editor.message='A course holds at most '..gadgets.MAX..' objects of this sort; delete one first.';return nil end
         local id
+        -- A bridge that is placed at a gap in the road spans it.
+        local gap=tile.kind=='bridge' and require('main.editor.editor_gaps').at(e,q)
+        if gap then tile={kind='bridge',name=tile.name,set={length=gap.length,rise=gap.rise}};q=gap.from end
         if not editor.commit(function(x) id=editor.new_id();x.objects[#x.objects+1]=mech.new_gadget(tile,id,q) end,true) then return nil end
-        editor.select(id);editor.message=tile.name..' '..id..' placed. '..HINTS[tile.kind]
+        editor.select(id);editor.message=tile.name..' '..id..' placed'..(gap and ' across the gap. ' or '. ')..(TILE_HINTS[tile.id] or HINTS[tile.kind])
         return id
     end
     if mech.count(e,kind)>=8 then editor.message='A course holds at most 8 '..NAMES[kind]..'; delete one first.';return nil end

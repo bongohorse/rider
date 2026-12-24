@@ -13,7 +13,7 @@ local function arc(x,y,v,deg,n,step)
     return out
 end
 M.arc=arc
-M.order={'first-run','rolling-hills','ridge-run'}
+M.order={'first-run','rolling-hills','ridge-run','playground'}
 M.courses={}
 M.courses['first-run']={
     name='First run',preset='meadow',revision=3,start={2,1.7},finish={282,0},
@@ -63,10 +63,33 @@ M.courses['ridge-run']={
     },
     coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={}
 }
+-- City: every course object once, to drive and to copy from in the editor. `things` are {library tile, x, ground y,
+-- settings}; `links` name a plate and the gate it opens by their place in `things`.
+M.courses['playground']={
+    name='Playground',preset='city',revision=1,start={2,1.7},finish={340,-2},
+    medals={version=1,gold=30,silver=35,bronze=50},
+    runs={
+        {{-14,0,0},{10,0,0},{36,0,0}},
+        {{48,1,0},{62,1,0},{76,0,0},{90,0,0},{98,1,12},{104,3,21}},
+        {{117,2.4,-5},{126,1.4,-10},{142,-2,0},{156,-2,0},{204,-2,0}},
+        {{208,-2,0},{222,-2,0},{236,1,0},{250,-2,0},{372,-2,0}}
+    },
+    things={
+        {'weak_crate',20,0},{'weak_crate',21.3,0},{'weak_crate',20.65,1.2},{'bridge',36,0,{length=12,rise=1}},
+        {'pendulum',62,1.5,{length=5.2,radius=.8,material='rubber',angle=.9}},{'turbo',88,.2},
+        {'seesaw',158,-2,{length=8}},{'conveyor',174,-2,{length=8,speed=8}},{'glass',188,-2,{width=.3,height=3}},
+        {'weak_floor',206,-2.3,{width=4,delay=.5}},{'motor',229,-1.5,{length=12,height=6}},
+        {'spring',262,-2},{'barrel',268,-2},{'barrel',269.05,-2},{'barrel',270.1,-2},
+        {'plate',288,-2,{mode='toggle'}},{'gate',314,-2,{speed=2,travel=3.5}},{'ball',324,-2,{radius=1.1}}
+    },
+    links={{16,17}},
+    coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={}
+}
 local function coins(id,list) for _,p in ipairs(list) do table.insert(M.courses[id].coins,p) end end
 coins('first-run',arc(59,2.2,11,24,4,.17));coins('first-run',arc(113,1.9,11,16,3,.15))
 coins('first-run',arc(184,2.8,8.6,32,4,.19));coins('first-run',arc(255,2.4,10.6,24,5,.17))
 coins('rolling-hills',{{24,3.3},{48,3.7},{74,4.4}});coins('rolling-hills',arc(100,1.4,10,24,4,.17))
 coins('rolling-hills',{{111,2},{114,2},{117,2}});coins('rolling-hills',arc(172,1.6,10,20,4,.17));coins('rolling-hills',{{228,4},{231,2.2},{234,1.4}});coins('rolling-hills',arc(264,-.4,10,22,4,.18))
 coins('ridge-run',{{30,5.6},{34,7}});coins('ridge-run',arc(82,.8,8.5,26,4,.17));coins('ridge-run',arc(208,5,11,26,6,.19));coins('ridge-run',{{305,5.2},{308,3.2},{311,2.3}});coins('ridge-run',arc(342,.8,11,26,5,.19))
+coins('playground',arc(104,3,16.3,21,7,.17));coins('playground',arc(262,-2.4,15.2,36.4,5,.21))
 return M

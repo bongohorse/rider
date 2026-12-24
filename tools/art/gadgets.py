@@ -207,6 +207,16 @@ def slab(material, w, h):
                 for _ in range(5):
                     x, y, q = rng.uniform(b[0]+6*SS, b[2]-6*SS), rng.uniform(b[1]+6*SS, b[3]-6*SS), rng.uniform(.8, 2.2)*SS
                     d.ellipse((x-q, y-q*.7, x+q, y+q*.7), fill=solid(mix(*STONE, t-.22)))
+    elif material == 'glass':
+        image, d, W, H = canvas(w, h)
+        d.rounded_rectangle((0, 0, W-1, H-1), radius=e*1.5, fill=(74, 128, 156, 255))
+        d.rounded_rectangle((e, e, W-e-1, H-e-1), radius=e, fill=(170, 226, 244, 150))
+        for x, q in ((.12, .10), (.27, .035), (.62, .07), (.74, .03)):
+            d.polygon([(W*x+H*.22, e), (W*(x+q)+H*.22, e), (W*(x+q)-H*.22, H-e-1), (W*x-H*.22, H-e-1)], fill=(236, 252, 255, 190))
+        d.line((e*2, e*1.4, W-e*2, e*1.4), fill=(255, 255, 255, 235), width=SS*2)
+        clip = Image.new('L', image.size, 0)
+        ImageDraw.Draw(clip).rounded_rectangle((0, 0, W-1, H-1), radius=e*1.5, fill=255)
+        image.putalpha(Image.composite(image.getchannel('A'), Image.new('L', image.size, 0), clip))
     else:
         shade_box(d, box, RUBBER[2], RUBBER[0], 12, True)
         shade_box(d, (e+5*SS, e+5*SS, W-e-5*SS, H-e-5*SS), mix(RUBBER[1], RUBBER[2], .25), mix(RUBBER[1], RUBBER[0], .35), 12, True)
@@ -215,6 +225,106 @@ def slab(material, w, h):
             d.ellipse((W*.30, H*.32, W*.70, H*.72), fill=solid((252, 238, 216)))
             d.ellipse((W*.38, H*.40, W*.62, H*.64), fill=solid(RUBBER[1]))
     return done(image, w, h)
+
+
+def weak(image, seed):
+    """The same picture with cracks: this one breaks."""
+    w, h = image.size
+    layer, d, W, H = canvas(w, h)
+    rng = random.Random(SEED+seed)
+    dark = (58, 40, 44, 235)
+    for k in range(max(2, round(w/h))+1):
+        x, y = W*(k+.5+rng.uniform(-.2, .2))/(max(2, round(w/h))+1), 0
+        while y < H:
+            nx, ny = x+rng.uniform(-.16, .16)*H, y+rng.uniform(.14, .26)*H
+            d.line((x, y, nx, ny), fill=dark, width=round(2.6*SS))
+            d.line((x+SS*1.5, y, nx+SS*1.5, ny), fill=(255, 244, 224, 120), width=SS)
+            if rng.random() < .55:
+                d.line((nx, ny, nx+rng.choice((-1, 1))*rng.uniform(.12, .26)*H, ny+rng.uniform(.0, .14)*H), fill=dark, width=round(1.8*SS))
+            x, y = nx, ny
+    layer = done(layer, w, h)
+    layer.putalpha(Image.composite(layer.getchannel('A'), Image.new('L', layer.size, 0), image.getchannel('A').point(lambda v: 255 if v > 60 else 0)))
+    out = image.copy()
+    out.alpha_composite(layer)
+    return out
+
+
+def shard(material):
+    """One splinter of something that broke."""
+    image, d, w, h = canvas(64, 64)
+    tones = {'wood': WOOD, 'metal': METAL, 'rubber': RUBBER, 'stone': (STONE[0], mix(*STONE, .6), STONE[1]), 'glass': ((74, 128, 156), (170, 226, 244), (240, 253, 255))}[material]
+    shape = {'wood': [(.04, .40), (.62, .22), (.97, .42), (.70, .62), (.30, .76), (.10, .62)], 'glass': [(.10, .80), (.42, .06), (.94, .66)]}.get(
+        material, [(.12, .36), (.48, .08), (.92, .32), (.84, .78), (.36, .94), (.06, .68)])
+    d.polygon([(w*x, h*y) for x, y in shape], fill=solid(INK if material != 'glass' else tones[0]))
+    cx, cy = sum(p[0] for p in shape)/len(shape), sum(p[1] for p in shape)/len(shape)
+    inner = [(cx+(x-cx)*.84, cy+(y-cy)*.84) for x, y in shape]
+    d.polygon([(w*x, h*y) for x, y in inner], fill=solid(tones[1]))
+    d.polygon([(w*x, h*y) for x, y in (inner[0], inner[1], (cx, cy))], fill=solid(tones[2]))
+    d.polygon([(w*x, h*y) for x, y in (inner[-1], inner[-2], (cx, cy))], fill=solid(mix(tones[0], tones[1], .4)))
+    return done(image, 64, 64)
+
+
+def bridge():
+    """One plank with its piece of the hand rope; the middle of the picture is the middle of the plank."""
+    image, d, w, h = canvas(128, 256)
+    m, t = h/2, h*.09/2.2
+    rope, lit = (120, 84, 48), (214, 170, 104)
+    top = h*(.5-.86/2.2)
+    for x in (0, w):  # each neighbour draws the other half of the hanger
+        d.line((x, top, x, m), fill=solid(INK), width=9*SS)
+        d.line((x, top, x, m), fill=solid(rope), width=6*SS)
+    d.line((0, top, w, top), fill=solid(INK), width=9*SS)
+    d.line((0, top, w, top), fill=solid(rope), width=6*SS)
+    for k in range(9):
+        x = w*k/8
+        d.line((x-2*SS, top+2*SS, x+3*SS, top-2*SS), fill=solid(lit), width=2*SS)
+    d.rounded_rectangle((SS, m-t, w-SS, m+t), radius=3*SS, fill=solid(INK))
+    d.rounded_rectangle((3*SS, m-t+2*SS, w-3*SS, m+t-2*SS), radius=2*SS, fill=solid(WOOD[1]))
+    d.rectangle((4*SS, m-t+2*SS, w-4*SS, m-t+5*SS), fill=solid(WOOD[2]))
+    d.rectangle((4*SS, m+t-5*SS, w-4*SS, m+t-2*SS), fill=solid(mix(WOOD[0], WOOD[1], .3)))
+    for x in (12*SS, w-12*SS):
+        d.ellipse((x-2.4*SS, m-2.4*SS, x+2.4*SS, m+2.4*SS), fill=solid((74, 58, 52)))
+    return done(image, 128, 256)
+
+
+def weak_bridge():
+    whole = bridge()
+    plank_only = whole.crop((0, 116, 128, 140))
+    out = whole.copy()
+    out.paste(weak(plank_only, 77), (0, 116))
+    return out
+
+
+def post():
+    image, d, w, h = canvas(48, 224)
+    d.rounded_rectangle((w*.12, 0, w*.88, h-1), radius=6*SS, fill=solid(INK))
+    shade_box(d, (w*.12+3*SS, 4*SS, w*.88-3*SS, h-4*SS), WOOD[2], WOOD[0], 10)
+    for y in (.16, .24):
+        d.rectangle((w*.08, h*y, w*.92, h*(y+.045)), fill=solid(INK))
+        d.rectangle((w*.08+2*SS, h*y+2*SS, w*.92-2*SS, h*(y+.045)-2*SS), fill=solid((214, 170, 104)))
+    return done(image, 48, 224)
+
+
+def chain():
+    """One repeat of the chain: a link seen from the front and one from the side."""
+    image, d, w, h = canvas(48, 112)
+    d.rounded_rectangle((w*.36, h*.46, w*.64, h*1.04), radius=6*SS, fill=solid(INK))
+    d.rounded_rectangle((w*.42, h*.48, w*.58, h*1.02), radius=4*SS, fill=solid(METAL[1]))
+    d.rounded_rectangle((w*.36, -h*.04, w*.64, h*.06), radius=6*SS, fill=solid(INK))
+    d.rounded_rectangle((w*.12, 0, w*.88, h*.60), radius=15*SS, outline=solid(INK), width=12*SS)
+    d.rounded_rectangle((w*.12+2.5*SS, 2.5*SS, w*.88-2.5*SS, h*.60-2.5*SS), radius=13*SS, outline=solid(METAL[1]), width=7*SS)
+    d.arc((w*.12+3*SS, 3*SS, w*.88-3*SS, h*.42), 180, 280, fill=solid(METAL[2]), width=3*SS)
+    return done(image, 48, 112)
+
+
+def hook():
+    image, d, w, h = canvas(96, 96)
+    d.ellipse((w*.06, h*.06, w*.94, h*.94), fill=solid(INK))
+    d.ellipse((w*.11, h*.11, w*.89, h*.89), fill=solid(METAL[0]))
+    d.ellipse((w*.13, h*.11, w*.83, h*.81), fill=solid(METAL[1]))
+    d.ellipse((w*.30, h*.30, w*.70, h*.70), fill=solid(INK))
+    d.ellipse((w*.36, h*.34, w*.66, h*.64), fill=solid((246, 194, 62)))
+    return done(image, 96, 96)
 
 
 def chevron():
@@ -355,13 +465,29 @@ def tile(name):
         image = image.rotate(turn, Image.Resampling.BICUBIC, expand=True)
         sheet.alpha_composite(image, (round(x-image.width/2), round(y-image.height/2)))
 
-    whole = {'ball': 'ball-rubber', 'steel_ball': 'ball-metal', 'crate': 'box-wood', 'metal_box': 'box-metal', 'barrel': 'barrel', 'boulder': 'boulder'}
+    whole = {'weak_crate': 'weak-box-wood', 'ball': 'ball-rubber', 'steel_ball': 'ball-metal', 'crate': 'box-wood', 'metal_box': 'box-metal', 'barrel': 'barrel', 'boulder': 'boulder'}
     if name in whole:
         put(IMAGES[whole[name]], 128, 128, 216, 216)
     elif name == 'box':
         put(IMAGES['box-wood'], 128, 128, 252, 252)
     elif name == 'beam':
         put(IMAGES['beam-wood'], 128, 128, 250, 44, 18)
+    elif name == 'platform':
+        put(IMAGES['beam-wood'], 128, 128, 252, 52)
+    elif name == 'weak_floor':
+        put(IMAGES['weak-beam-wood'], 128, 128, 252, 52)
+    elif name == 'glass':
+        put(IMAGES['weak-beam-glass'], 128, 128, 252, 52)
+    elif name == 'bridge':
+        for k, y in ((0, 150), (1, 170), (2, 150)):
+            put(IMAGES['bridge'], 46+82*k, y, 86, 172, (-13, 0, 13)[k])
+        for x in (12, 244):
+            put(IMAGES['post'], x, 118, 24, 112)
+    elif name == 'pendulum':
+        for k in range(3):
+            put(IMAGES['chain'], 62+26*k, 40+38*k, 20, 48, 35)
+        put(IMAGES['ball-metal'], 164, 176, 140, 140)
+        put(IMAGES['hook'], 48, 24, 44, 44)
     elif name in ('turbo', 'motor'):
         tint = (1, .62, .18, 1) if name == 'turbo' else (.95, .36, .33, 1)
         put(IMAGES['zone'], 128, 128, 250, 200, 0, tint)
@@ -388,12 +514,17 @@ def tile(name):
     return sheet.resize((64, 64), Image.Resampling.LANCZOS)
 
 
-TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate')
+TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'platform', 'weak_crate', 'weak_floor', 'glass', 'bridge', 'pendulum', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate')
 MATERIALS = ('rubber', 'wood', 'stone', 'metal')
+BLOCKS = (*MATERIALS, 'glass')
 IMAGES = {
     **{f'ball-{m}': (lambda m=m: ball(m)) for m in MATERIALS},
-    **{f'box-{m}': (lambda m=m: slab(m, 160, 160)) for m in MATERIALS},
-    **{f'beam-{m}': (lambda m=m: slab(m, 384, 48)) for m in MATERIALS},
+    **{f'box-{m}': (lambda m=m: slab(m, 160, 160)) for m in BLOCKS},
+    **{f'beam-{m}': (lambda m=m: slab(m, 384, 48)) for m in BLOCKS},
+    **{f'weak-box-{m}': (lambda m=m: weak(slab(m, 160, 160), len(m))) for m in BLOCKS},
+    **{f'weak-beam-{m}': (lambda m=m: weak(slab(m, 384, 48), len(m)+9)) for m in BLOCKS},
+    **{f'shard-{m}': (lambda m=m: shard(m)) for m in BLOCKS},
+    'bridge': bridge, 'weak-bridge': weak_bridge, 'post': post, 'chain': chain, 'hook': hook,
     'barrel': barrel, 'boulder': boulder, 'chevron': chevron, 'zone': zone, 'spring-pad': spring_pad, 'spring-coil': spring_coil,
     'belt': belt, 'plank': plank, 'pivot': pivot, 'motor-on': lambda: bolt(False), 'motor-off': lambda: bolt(True),
     'plate': plate, 'gate': gate,

@@ -19,7 +19,10 @@ local populate=require 'main.decorations.populate'
 local backgrounds=require 'main.backgrounds.source'
 local station=require 'main.game.station_data'
 local source=require 'tools.gameplay.courses'
+local mechanisms=require 'main.editor.editor_mechanisms'
 local WORLDS={
+    city={
+        {assets={'tree-city','lamp','tree-city','cone','tyres'},placement='behind',tilt=false,density=.9,spacing=5,size_min=.9,size_max=1.15,slope=20,seed=11}},
     meadow={
         {assets={'tree-oak','tree-pine','bush-round'},placement='behind',tilt=false,density=1.6,spacing=3,size_min=.8,size_max=1.35,slope=35,seed=7},
         {assets={'hay','rock-large'},placement='behind',tilt=true,density=.35,spacing=3,size_min=.8,size_max=1.1,slope=15,seed=3},
@@ -62,6 +65,16 @@ local function build(id)
         if i<#c.runs then connect(road,wall({b[1],b[2]},{b[1],b[2]-CLIFF})) end
     end
     for _,p in ipairs(c.platforms or {}) do add({type='prefab',kind='platform',name=p.name,at={p[1],p[2]},params={width=p[3],height=p[4]}}) end
+    local ids={}
+    for i,t in ipairs(c.things or {}) do
+        local tile=mechanisms.tile(t[1]);local gadget={}
+        if tile then gadget={kind=tile.kind,set={}};for _,set in ipairs({tile.set or {},t[4] or {}}) do for k,v in pairs(set) do gadget.set[k]=v end end end
+        local id='o'..e.next_id
+        local o=tile and mechanisms.new_gadget(gadget,id,{t[2],t[3]}) or mechanisms.defaults(t[1],id,{t[2],t[3]})
+        if not tile then for k,v in pairs(t[4] or {}) do o[k]=v end end
+        o.position={round(o.position[1]),round(o.position[2])};ids[i]=add(o).id
+    end
+    for _,l in ipairs(c.links or {}) do e.mechanism_links=e.mechanism_links or {};e.mechanism_links[#e.mechanism_links+1]={from=ids[l[1]],event='active',to=ids[l[2]],action='open'} end
     local function pickup(p,kind,id) local o=add({type='coin',kind=kind,position={round(p[1]),round(p[2])}});o.pickup_id=id or 'coin-'..o.id end
     for _,p in ipairs(c.coins or {}) do pickup(p) end
     -- A claimed gem is saved under its ID: the ID names the course revision and the gem, never its place in the file.

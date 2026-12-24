@@ -32,4 +32,14 @@ end
 v.reversing=true;assert(assist(300,{brake=1,front=true,reverse=true,speed=-3})==0 and v.reversing,'Tip assist active: reversing');v.reversing=false
 assert(assist(0,{throttle=1,rear=true})==0 and assist(0,{brake=1,front=true})==0,'Tip assist without the key')
 assert(assist(300,{throttle=1,rear=true,lean=1})>0 and not v.tipping,'Held lean must still wheelie')
-print('PASS actual forward/reverse motor cutoff, reverse delay after recovery, braking/coast torque and lean retention; powered input excludes braking')
+-- The wheels glide only while a turbo's speed is above the motor's own: a weak turbo must not take the grip away.
+config.tip_assist,config.motor_speed,config.wheel_radius=0,-44,28;omega=0;contacts={[1]=true,[2]=true}
+local friction={};b2d.body.get_shapes=function(b)return {{shape_id=b}}end;b2d.shape={set_friction=function(id,f)friction[id]=f end}
+local g={chassis=0,wheels={1,2},joints={1,2},grip=.9,friction=.9}
+local function glide(mps,o) speed=mps*100;V.apply(g,{throttle=o.brake and 0 or 1,brake_reverse=o.brake and 1 or 0,allow_reverse=false,lean=0,boost=o.boost},.1);assert(friction[1]==friction[2]);return friction[1]==V.GLIDE end
+assert(not glide(0,{boost=true}) and not glide(12,{boost=true}),'grip in a turbo below the motor speed')
+assert(glide(14,{boost=true}) and glide(16,{}) and glide(12.5,{}),'glides on behind the turbo')
+assert(not glide(15,{brake=true}) and glide(14.5,{}),'the brake grips at once, and only while it is held')
+contacts={};assert(glide(9,{}),'a jump keeps the state');contacts={[1]=true,[2]=true}
+assert(not glide(12,{}) and not glide(14,{}),'back at the motor speed it is over, also downhill')
+print('PASS actual forward/reverse motor cutoff, reverse delay after recovery, braking/coast torque and lean retention; powered input excludes braking; wheels glide only above the motor speed after a turbo')

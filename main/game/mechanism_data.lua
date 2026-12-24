@@ -63,9 +63,11 @@ function M.cost(d)
  local r={bodies=c+p+g,shapes=c+2*p+2*g,joints=g,sprites=3*c+p+3*g,vertices=4*(c+2*p+2*g),gadget_sprites=0,plain=0}
  for _,o in ipairs(d.gadgets or {}) do
   local def=gadgets.KINDS[o.kind]
-  if def.body then r.bodies,r.shapes=r.bodies+1,r.shapes+1;r.vertices=r.vertices+#gadgets.corners(o) end
-  if def.body=='static' then r.plain=r.plain+1 end -- its object carries no sprite
-  if def.joint then r.joints=r.joints+1 end
+  if def.body then for _,p in ipairs(gadgets.pieces(o)) do r.bodies,r.shapes=r.bodies+1,r.shapes+1;r.vertices=r.vertices+(p.corners and #p.corners or 16) end end
+  if gadgets.body_type(o)=='static' then r.plain=r.plain+1 end -- its object carries no sprite
+  r.joints=r.joints+#gadgets.joints(o)
+  -- The pieces of everything that can break are pictures of their own.
+  if gadgets.field(o.kind,'breaks') and gadgets.get(o,'breaks')~='never' then r.gadget_sprites=r.gadget_sprites+gadgets.count(o)*require('main.game.gadget_look').SHARDS end
   r.gadget_sprites=r.gadget_sprites+#require('main.game.gadget_look').parts(o)
  end
  r.sprites=r.sprites+r.gadget_sprites

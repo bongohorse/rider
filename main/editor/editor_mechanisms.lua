@@ -141,7 +141,10 @@ local function crate_label(o) return o.name and o.name~='' and o.name..' ('..o.i
 function M.rows(o,e)
     local list={number('x','Position X',-data.MAX_COORD,data.MAX_COORD,'m'),number('y','Position Y',-data.MAX_COORD,data.MAX_COORD,'m')}
     local function add(f) list[#list+1]=f end
-    if M.gadget(o) then for _,f in ipairs(gadgets.KINDS[o.type].fields) do add(f) end;return list end
+    if M.gadget(o) then -- A setting that means nothing yet stays out of sight, like the time under weight of a box that never breaks.
+        for _,f in ipairs(gadgets.KINDS[o.type].fields) do if not f.when or gadgets.get(o,f.when[1])==f.when[2] then add(f) end end
+        return list
+    end
     if o.type=='crate' then
         add(number('angle','Rotation',-180,180,'deg'));add(number('mass','Mass',1,40,'kg'));add(number('friction','Friction',0,1.5));add(number('restitution','Bounce',0,.5))
     elseif o.type=='plate' then
@@ -199,8 +202,8 @@ function M.set(e,id,key,value)
     if key=='x' or key=='y' then o.position[key=='x' and 1 or 2]=value
     elseif M.gadget(o) then
         -- A new size keeps the object standing where it stands: its lowest point stays. A seesaw's foot grows with
-        -- its angles as well; everything else turns about its middle.
-        local before=(key~='angle' or o.type=='seesaw') and gadgets.lift(o)
+        -- its angles as well; everything else turns about its middle. A hanging weight keeps its hook.
+        local before=(key~='angle' or o.type=='seesaw') and o.type~='pendulum' and gadgets.lift(o)
         o[key]=fd.degrees and math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,math.rad(value))) or value
         if before then o.position[2]=o.position[2]+gadgets.lift(o)-before end
     elseif key=='angle' then o.angle=math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,value*math.pi/180))
@@ -239,6 +242,10 @@ function M.mirror(o)
         local a=math.pi-gadgets.get(o,'angle');if a>math.pi then a=a-2*math.pi end
         o.angle=math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,a))
     elseif gadgets.field(o.type,'angle') then o.angle=-gadgets.get(o,'angle') end
+    -- A bridge is held at its left end, which was its right one.
+    if o.type=='bridge' then
+        local l,r=gadgets.get(o,'length'),gadgets.get(o,'rise');o.position={o.position[1]-l,o.position[2]+r};o.rise=-r
+    end
     if o.type=='conveyor' then o.speed=-gadgets.get(o,'speed') end
 end
 -- Links touching id, in document order.
