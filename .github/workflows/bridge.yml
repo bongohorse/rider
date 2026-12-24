@@ -30,10 +30,14 @@ jobs:
         with:
           path: .cache/g1/bob.jar
           key: bob-v1-${{ hashFiles('tools/toolchain-lock.json') }}
+      - name: Pinned JDK archive
+        id: jdk
+        run: python tools/g1/jdk.py
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
-          distribution: temurin
-          java-version: '25.0.4+101.0.LTS'
+          distribution: jdkfile
+          jdk-file: ${{ steps.jdk.outputs.file }}
+          java-version: ${{ steps.jdk.outputs.version }}
       - name: Native graphics runtime dependencies
         run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglu1-mesa libopenal1 libxi6 libxrandr2 libxinerama1 libxcursor1
       - name: Exact Bridge install and owned debug/release capability smoke
