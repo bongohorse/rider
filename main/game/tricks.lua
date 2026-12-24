@@ -84,7 +84,7 @@ function M.step(t,s,dt)
         else p.settled=0 end
         p.roof=s.body and not s.rear and not s.front and p.roof+dt or 0
         if p.settled>=M.SETTLE then bank(t,events) elseif p.roof>=M.ROOF then t.pending=nil end
-    end
+    elseif p then p.settled=0 end
     return events
 end
 -- The finish line: what is going on counts as it stands, nothing is added afterwards.

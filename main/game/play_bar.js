@@ -435,7 +435,8 @@ function strip() {
     }
     box = s.getBoundingClientRect();
   } else stripKey = '';
-  const showProg = !!(!s.hidden && prog && prog.enabled && !prog.modal && !window.riderTelemetry?.ui_captured);
+  // Not for the tricks alone: a level that shows no progress must not start to in the middle of a drive.
+  const showProg = !!(!s.hidden && (run || hasCoins || hasFuel) && prog && prog.enabled && !prog.modal && !window.riderTelemetry?.ui_captured);
   p.hidden = !showProg;
   if (showProg) {
     const w = Math.min(360, box.width);

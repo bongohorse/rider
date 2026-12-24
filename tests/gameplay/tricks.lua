@@ -48,6 +48,9 @@ do
     t,said=drive({{1,'both'},{1.5,'air',360},{.1,'both'}});is(said,'Backflip!');assert(T.new().bonus==0 and t.bonus==0)
     -- Thrown up again after the touch: counted, but not clean.
     t,said=drive({{1,'both'},{1.5,'air'},{.1,'both'},{.3,'air'},{1,'both'}});is(said,'Air 1.5 s +80')
+    -- It has to stand for a quarter of a second in one go: touches between hops do not add up, and a crash after them pays nothing.
+    t,said=drive({{1,'both'},{1.2,'air',360},{.2,'both'},{.7,'air'},{.083,'both'},{3,'body'}});is(said,'Backflip!');assert(t.bonus==0)
+    t,said=drive({{1,'both'},{1.2,'air',360},{.083,'both'},{.133,'air'},{.083,'both'},{.133,'air'},{.083,'both'},{.133,'air'},{.083,'both'},{3,'body'}});is(said,'Backflip!');assert(t.bonus==0)
 end
 -- Wheelie: rear wheel, nose up, forwards; a short hop of the rear wheel does not end it.
 do
