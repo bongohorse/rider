@@ -1,4 +1,6 @@
 -- The shipped courses as authored source: road, pickups, signs, world. Metres and degrees.
+-- `scenes` are decorations with a place of their own {x, asset, settings}, `dressing` what is scattered between them,
+-- stretch by stretch; a course without them gets the scatter of its world.
 -- Road: every run is one drivable stretch of anchors {x, y, slope[, slope after a kink]}; between two runs is an
 -- open jump gap. `wall` closes the cut end of a run downwards. build_courses.lua turns this into editor levels, so
 -- every course opens in the editor as curves that can be edited like an own level.
@@ -27,7 +29,27 @@ M.courses['first-run']={
     coins={{20,1.9},{24,2.5},{28,2.6}},
     fuel_cans={{100,.6},{209,.2}},
     gems={{147.5,2.9},{193,3.4}},
-    signs={}
+    signs={},
+    -- A farm at the start, a wood before the first gap, pastures on the hills, a flower meadow, and the farm again.
+    scenes={
+        {-11,'fence-wood',{to=11}},{-7,'hay',{scale=1.1}},{-5.2,'hay'},{-3.2,'cow',{offset=.2}},{7,'sheep',{offset=.2}},{9.4,'sheep',{offset=.2,scale=.8}},{13.5,'tree-oak',{scale=1.35}},
+        {16.4,'sign'},{22,'bush-berry'},{30,'fence-wood',{to=49}},{38.2,'cow',{offset=.2}},{41.6,'cow',{offset=.2,scale=.85}},{45,'hay'},{52,'arrow',{tilt=true}},
+        {62.4,'hay'},{64.2,'hay',{scale=1.15}},{72,'tree-oak',{scale=1.1}},
+        {82,'stump'},{98.2,'stump',{scale=.9}},{105,'arrow',{tilt=true}},
+        {121.5,'rock-large'},{127,'fence-wood',{to=146}},{130.6,'sheep',{offset=.2}},{132.8,'sheep',{offset=.2,scale=.85}},{134.2,'sheep',{offset=.2,scale=.65}},{139,'tree-oak',{scale=1.3}},{149.4,'cow',{offset=.2}},
+        {158,'fence-wood',{to=173}},{161,'pig',{offset=.2}},{163.4,'pig',{offset=.2,scale=.85}},{166.2,'hay'},{169.2,'pig',{offset=.2,scale=.95}},{175.5,'arrow',{tilt=true}},
+        {190,'tree-oak',{scale=1.15}},{196,'rock-large',{scale=1.1}},{212,'stump'},{218,'bush-berry'},{226.6,'tree-oak',{scale=1.4}},{230.8,'cow',{offset=.2}},
+        {249,'arrow',{tilt=true}},{258.6,'hay'},{266.5,'fence-wood',{to=298}},{272.4,'sheep',{offset=.2}},{275.4,'hay',{scale=1.1}},{277.4,'hay'},{286.4,'cow',{offset=.2}},{290,'pig',{offset=.2}},{292.5,'hay'},{296,'tree-oak',{scale=1.3}}
+    },
+    dressing={
+        {assets={'bush-round','tree-oak'},stretch={-12,78},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.15,slope=35,seed=7},
+        {assets={'tree-pine','tree-pine','tree-pine','bush-round','tree-pine'},stretch={79,117},placement='behind',tilt=false,density=11,spacing=1.1,size_min=.75,size_max=1.45,slope=40,seed=9},
+        {assets={'bush-round','tree-oak'},stretch={118,184},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.2,slope=35,seed=4},
+        {assets={'tree-pine','bush-round','tree-oak'},stretch={187,265},placement='behind',tilt=false,density=1.5,spacing=3.5,size_min=.8,size_max=1.35,slope=35,seed=12},
+        {assets={'mushrooms','grass-tall','mushrooms'},stretch={79,117},placement='behind',tilt=true,density=3,spacing=1.2,size_min=.7,size_max=1,slope=40,seed=2},
+        {assets={'flowers','flowers','grass-tuft'},stretch={196,246},placement='behind',tilt=true,density=6,spacing=.9,size_min=.7,size_max=1.15,slope=40,seed=3},
+        {assets={'grass-tuft','grass-tall','flowers'},placement='behind',tilt=true,density=4,spacing=1.2,size_min=.7,size_max=1.1,slope=40,seed=21}
+    }
 }
 -- Quarry: two roads. Speed and a long jump lead over the high shelf with the gem; the low road is safe and slower.
 M.courses['rolling-hills']={
@@ -42,7 +64,8 @@ M.courses['rolling-hills']={
         {{272,-.6,-14},{284,-3,0},{298,.2,14},{308,1.4,0},{345,1.4,0}}
     },
     platforms={{107,.7,20,.5,name='High shelf'}},
-    coins={},fuel_cans={{88,-.4},{190,-.9}},gems={{122,2.1}},signs={}
+    coins={},fuel_cans={{88,-.4},{190,-.9}},gems={{122,2.1}},signs={},
+    scenes={{92.5,'arrow',{tilt=true}},{164,'arrow',{tilt=true}},{256,'arrow',{tilt=true}}}
 }
 -- Volcano: steep climbs that lift the nose, short islands and one long jump at the end.
 M.courses['ridge-run']={
@@ -61,7 +84,8 @@ M.courses['ridge-run']={
         {{317,.3,-14},{330,-2,0},{342,.8,26}},
         {{350.5,.6,-14},{362,-.6,0},{390,-.6,0}}
     },
-    coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={}
+    coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={},
+    scenes={{76,'arrow',{tilt=true}},{201,'arrow',{tilt=true}},{335,'arrow',{tilt=true}}}
 }
 -- City: every course object once, to drive and to copy from in the editor. `things` are {library tile, x, ground y,
 -- settings}; `links` name a plate and the gate it opens by their place in `things`.
@@ -84,7 +108,8 @@ M.courses['playground']={
         {'plate',288,-2,{mode='toggle'}},{'gate',314,-2,{speed=2,travel=3.5}},{'ball',324,-2,{radius=1.1}}
     },
     links={{18,19}},
-    coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={}
+    coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={},
+    scenes={{97,'arrow',{tilt=true}}}
 }
 local function coins(id,list) for _,p in ipairs(list) do table.insert(M.courses[id].coins,p) end end
 coins('first-run',arc(59,2.2,11,24,4,.17));coins('first-run',arc(113,1.9,11,16,3,.15))
