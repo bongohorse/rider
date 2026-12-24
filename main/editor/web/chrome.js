@@ -6,7 +6,7 @@
 if (window.riderChrome) return;
 const UI = window.riderUI;
 const queue = [];
-let root = null, state = null, last = '', menuOpen = false;
+let root = null, state = null, last = '', menuOpen = false, newOpen = false;
 // #685 library: the tab is view state of the chrome; everything else comes from Lua.
 let tab = 'play', libKey = '', lastTool = null, lastSel = null, lastList = '';
 // #705 Decor tab: presets from Lua (palette(), sent once) and the chrome's own view state: world, category,
@@ -42,6 +42,14 @@ const ART = {
   wave:`<path d="M4 42V30c6-10 12-10 18 0s12 10 22 0v12z" fill="#4cc9ff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
 };
 const art = k => `<svg class="art" viewBox="0 0 48 48" aria-hidden="true">${ART[k] || ART.crate}</svg>`;
+// #749: the worlds of a new course: [id, name, sky top, sky bottom, far hills, ground].
+const WORLDS = [['meadow','Meadow','#6ec6ff','#d8f3ff','#7fb98a','#5fae4d'],['quarry','Quarry','#f2b46b','#ffe6bd','#b98256','#8d6a4d'],
+  ['city','City','#5b6fd6','#ffb48a','#4a4f7d','#6c7686'],['volcano','Volcano','#3a1f3f','#ff7a45','#5a2b35','#3b3338']];
+const worldArt = ([id, , a, b, c, d]) => `<svg viewBox="0 0 96 56" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="nw-${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="96" height="56" fill="url(#nw-${id})"/>${
+  {meadow: `<circle cx="76" cy="13" r="6" fill="#fff6c9"/><path d="M0 38c14-14 26-14 40-3s34 6 56-6v27H0z" fill="${c}"/>`,
+    quarry: `<path d="M0 36l14-14h16l8 8h14l10-14h18l16 14v26H0z" fill="${c}"/>`,
+    city: `<path d="M4 44V22h10v22M18 44V14h12v30M34 44V26h9v18M48 44V10h11v34M64 44V20h13v24M81 44V28h10v16" fill="${c}"/>`,
+    volcano: `<path d="M10 44l26-28h12l28 28z" fill="${c}"/><path d="M36 16h12l-3 7-3-3-3 5z" fill="#ffb02e"/>`}[id]}<path d="M0 44c18-8 30 3 48 0s28-8 48-2v14H0z" fill="${d}" stroke="${INK}" stroke-width="2"/></svg>`;
 const GAMEPLAY = [['start','Start'],['finish','Finish'],['coin','Coin'],['coin_path','Coin path'],['fuel','Fuel'],['gem','Gem']];
 const GAME_TOOLS = new Set(GAMEPLAY.map(g => g[0]));
 // Rail: one tab per library page; tabs are view state of the chrome and publish as lib_<id>.
@@ -73,6 +81,13 @@ body.rider-portrait #rider-chrome{visibility:hidden}
 #rider-chrome .chrome-sys{right:12px;top:8px}
 #rider-chrome .b.warnings-on{color:var(--accent)}#rider-chrome .b.warnings-block{color:var(--danger)}
 #rider-chrome button *{pointer-events:none}
+#rider-chrome .chrome-new{display:none;position:absolute;top:calc(100% + 8px);right:0;background:var(--panel);border:var(--ol) solid var(--ink);border-radius:16px;padding:8px;gap:8px;box-shadow:0 5px 0 var(--ink)}
+#rider-chrome .chrome-new.open{display:grid;grid-template-columns:repeat(2,124px)}
+#rider-chrome .neww{position:relative;height:72px;padding:0;overflow:hidden;border:var(--ol) solid var(--ink);border-radius:12px;background:var(--panel2);box-shadow:0 3px 0 var(--ink);cursor:pointer}
+#rider-chrome .neww svg{position:absolute;inset:0;width:100%;height:100%}
+#rider-chrome .neww span{position:absolute;left:0;right:0;bottom:0;padding:3px 0;background:#0d0f13b3;color:#fff;font:800 12px var(--body);text-align:center}
+#rider-chrome .neww.empty{grid-column:1/-1;height:34px}#rider-chrome .neww.empty span{position:static;background:none;color:var(--muted)}
+#rider-chrome .neww:hover{outline:3px solid var(--accent);outline-offset:-1px}
 #rider-chrome .chrome-files{display:contents}#rider-chrome .chrome-more{display:none}
 @media (max-width:1100px){#rider-chrome .chrome-more{display:inline-flex}#rider-chrome .chrome-files{display:none}
  #rider-chrome .chrome-files.open{display:flex;flex-direction:column;gap:6px;position:absolute;top:calc(100% + 8px);right:0;background:var(--panel);border:var(--ol) solid var(--ink);border-radius:14px;padding:6px;box-shadow:0 5px 0 var(--ink)}
@@ -214,7 +229,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   root.addEventListener('input', e => { if (e.target.matches('.lib-find')) { find = e.target.value; decorGrid(); } });
   root.addEventListener('keydown', e => { if (e.target.matches('.kf:not(.lib-find)') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); document.querySelector('canvas')?.focus(); return; }
     if (e.target.matches('.lib-find') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); if (e.key === 'Escape') { find = e.target.value = ''; decorGrid(); } document.querySelector('canvas')?.focus(); } });
-  const closeMenu = () => { if (menuOpen) { menuOpen = false; render(state); } };
+  const closeMenu = () => { if (menuOpen || newOpen) { menuOpen = newOpen = false; render(state); } };
   document.addEventListener('pointerdown', e => { if (!root.contains(e.target) || e.target.closest('.insp-host')) closeMenu(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); }, true);
   // #687: minimap press and drag.
@@ -234,7 +249,8 @@ body.rider-portrait #rider-chrome{visibility:hidden}
     const b = e.target.closest('button'); if (!b || b.closest('.insp-host')) return;
     e.preventDefault();
     if (e.button !== 0 || !e.isPrimary || b.disabled) return;
-    if (b.dataset.act === 'chrome-menu') { menuOpen = !menuOpen; render(state); return; }
+    if (b.dataset.act === 'chrome-menu') { menuOpen = !menuOpen; newOpen = false; render(state); return; }
+    if (b.dataset.act === 'chrome-new') { newOpen = !newOpen; menuOpen = false; render(state); return; }
     if (b.dataset.act === 'minimap') { mapOn = !mapOn; try { localStorage.setItem('rider.editor.minimap', mapOn ? 'on' : 'off'); } catch (err) { /* per session */ } viewKey = ''; viewBar(state); return; }
     if (b.dataset.tab) {
       document.querySelector('canvas')?.focus(); tab = b.dataset.tab; libKey = ''; if (state?.lib?.collapsed) queue.push('collapse_tools');
@@ -247,7 +263,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
     if (b.dataset.look) { look(b.dataset); document.querySelector('canvas')?.focus(); return; }
     if (b.dataset.fav) { const id = b.dataset.fav; if (favs.has(id)) favs.delete(id); else favs.add(id); try { localStorage.setItem(FAVS, JSON.stringify([...favs])); } catch (e) { /* favourites stay for this session */ } decorGrid(); return; }
     if (!b.dataset.cmd) return;
-    if (menuOpen) { menuOpen = false; render(state); }
+    if (menuOpen || newOpen) { menuOpen = newOpen = false; render(state); }
     queue.push(b.dataset.cmd);
     document.querySelector('canvas')?.focus();
   });
@@ -262,12 +278,14 @@ function build() {
     + '<span class="sep"></span>'
     + UI.play({act: null, title: 'Play from START [E]'}).replace('<button', '<button data-cmd="play"');
   // New, Open, Import and Export fold into a menu on narrow screens (.chrome-files).
-  const files = UI.button({icon: 'filenew', title: 'New level', d: {cmd: 'new'}})
+  const worlds = WORLDS.map(w => `<button type="button" class="neww" data-cmd="new_${w[0]}" title="New course: ${w[1]}">${worldArt(w)}<span>${w[1]}</span></button>`).join('')
+    + '<button type="button" class="neww empty" data-cmd="new" title="New level without anything in it"><span>Empty</span></button>';
+  const files = UI.button({icon: 'filenew', title: 'New course', act: 'chrome-new'})
     + UI.button({icon: 'folder', title: 'Open levels and templates', d: {cmd: 'open'}})
     + UI.button({icon: 'upload', title: 'Import JSON', d: {cmd: 'import'}})
     + UI.button({icon: 'download', title: 'Export JSON', d: {cmd: 'export'}});
   const sys = UI.button({icon: 'history', title: 'Versions: restore saved versions and named snapshots', d: {cmd: 'versions'}})
-    + `<span class="chrome-files">${files}</span>`
+    + `<span class="chrome-files">${files}</span><span class="chrome-new" role="group" aria-label="New course: choose a world">${worlds}</span>`
     + UI.button({icon: 'menu', title: 'Level files', act: 'chrome-menu'}).replace('class="b', 'class="b chrome-more')
     + UI.button({icon: 'check', title: 'Problems', tag: '', d: {cmd: 'warnings'}})
     + UI.button({icon: 'help', title: 'Help [H]', d: {cmd: 'view_help'}});
@@ -292,6 +310,8 @@ function update(s) {
   q('[data-cmd="redo"]').disabled = !s.redo;
 
   q('.chrome-files').classList.toggle('open', menuOpen);
+  q('.chrome-new').classList.toggle('open', newOpen);
+  setOn(q('[data-act="chrome-new"]'), newOpen);
   setOn(q('[data-act="chrome-menu"]'), menuOpen);
   const w = s.warnings || {}, warn = q('[data-cmd="warnings"]'), alert = w.count > 0 || w.blocking;
   warn.classList.toggle('warnings-block', !!w.blocking);
@@ -314,9 +334,9 @@ function fit() {
 function render(s) {
   if (!root) { mount(); build(); fit(); addEventListener('resize', fit); }
   state = s;
-  if (!s.visible) { menuOpen = false; queue.length = 0; }
+  if (!s.visible) { menuOpen = newOpen = false; queue.length = 0; }
   root.hidden = !s.visible;
-  const key = JSON.stringify(s) + menuOpen;
+  const key = JSON.stringify(s) + menuOpen + newOpen;
   if (key === last || !s.visible) return;
   last = key;
   update(s);
@@ -629,12 +649,12 @@ function rects() {
   if (!root || root.hidden) return JSON.stringify(out);
   const c = document.querySelector('canvas'); if (!c) return JSON.stringify(out);
   const r = c.getBoundingClientRect();
-  for (const b of root.querySelectorAll('[data-cmd],[data-tab]')) {
+  for (const b of root.querySelectorAll('[data-cmd],[data-tab],[data-act="chrome-new"]')) {
     const q = b.getBoundingClientRect(); if (!q.width) continue;
     const clip = (b.closest('.lib-rows') || b.closest('.pbody') || b.closest('.insp-body') || b.closest('.chrome-dock .rail'))?.getBoundingClientRect();
     if (q.bottom <= 0 || q.top >= innerHeight || q.right <= 0 || q.left >= innerWidth) continue;
     if (clip && (q.top < clip.top - 1 || q.bottom > clip.bottom + 1)) continue;
-    const name = b.dataset.cmd || 'lib_' + b.dataset.tab;
+    const name = b.dataset.cmd || (b.dataset.tab ? 'lib_' + b.dataset.tab : 'new_menu');
     const kx = c.width / r.width, ky = c.height / r.height;
     const x = q.x + q.width / 2 - r.x, y = q.y + q.height / 2 - r.y;
     // x/y: centre in canvas pixels, y up (like Defold screen positions); left/top/w/h: canvas pixels, y down.

@@ -1,5 +1,5 @@
 // #562-#564 terrain pen and smoothing brush through real pointer and keyboard input: draw a hill on flat ground (preview
-// first, one Undo step on release), undo, redo, Esc; soften a spike, undo; the level then drives.
+// first, one Undo step on release), undo, redo, Esc; soften a spike, undo; the level then drives. #749: a new course in a world.
 const assert=require('node:assert/strict'),path=require('node:path'),pointer=require('../gym/pointer.cjs');
 module.exports=async function(h){
  const {page,ed,doc,key,played,importText,settle,revision,button,canvas,edit,out,cases,measurements}=h;
@@ -43,6 +43,14 @@ module.exports=async function(h){
  await page.keyboard.down('ArrowUp');
  try{await page.waitForFunction(()=>window.riderTelemetry.station_distance>25,null,{timeout:20000});}finally{await page.keyboard.up('ArrowUp');}
  const crossed=await page.evaluate(()=>window.riderTelemetry.station_distance);await page.screenshot({path:path.join(out,'terrain-pen-driven.png')});
+ await key('e');await edit();
+ // #749: New -> Quarry gives a course that drives at once, with the pen in hand; Empty is covered by the other cases.
+ await button('new_quarry');await page.waitForFunction(()=>/^my-level-/.test(window.riderEditor.id)&&window.riderEditor.tool==='pen');await settle();d=await doc();
+ assert.equal(d.backgrounds.preset,'quarry');assert.equal(d.material.preset,'quarry');assert.equal(d.objects.length,1);assert.equal(d.finish.position[0],55);assert.equal((await ed()).errors.length,0);
+ const fresh=(await ed()).revision;await drag(hill);await revision(fresh+1);d=await doc();assert.equal(d.objects.length,1);assert.ok(top(anchors(d),6,24)>3.5);
+ await page.screenshot({path:path.join(out,'new-course-quarry.png')});
+ const made=(await ed()).id;assert.match((await ed()).message,/Replaced the ground/);await key('e');await played(made);assert.equal((await ed()).message,'','the hint stays in the editor');await page.keyboard.down('ArrowUp');
+ try{await page.waitForFunction(()=>window.riderTelemetry.station_distance>12,null,{timeout:20000});await page.screenshot({path:path.join(out,'new-course-driven.png')});}finally{await page.keyboard.up('ArrowUp');}
  await key('e');await edit();
  measurements.terrain_pen={anchors:drawn,hill_m:top(a,6,24),spike_m:[2.5,once,twice],driven_m:crossed};
  cases.push('g563_terrain_pen_and_smooth_brush_undo_and_drive');

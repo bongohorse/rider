@@ -63,7 +63,7 @@ function M.release(p)
         if not id then return nil,said end
         note=said
     end,true)
-    editor.message=ok and (note or '') or err or 'Edit refused'
+    M.said=ok and note or nil;editor.message=ok and (note or '') or err or 'Edit refused'
     preview();editor.touch()
 end
 function M.busy() return M.drag==true end
@@ -71,9 +71,12 @@ function M.cancel() clear();editor.message='';editor.touch() end
 function M.reset() clear();M.hover=nil end
 -- One line for the status bar when the tool is chosen or its brush changes.
 function M.hint()
-    return smoothing() and string.format('Drag along the ground to soften it, again for more. Brush %.1f m: - / + change it.',M.radius)
+    M.said=smoothing() and string.format('Drag along the ground to soften it, again for more. Brush %.1f m: - / + change it.',M.radius)
         or 'Hold the button and drag a hill: from ground to ground it replaces the part between; ending in the air makes a ramp.'
+    return M.said
 end
+-- Before Play: hints belong to the editor, only refusals and save errors may show while driving.
+function M.quiet() if M.said and editor.message==M.said then editor.message='' end;M.said=nil end
 -- Typed - and + change the brush (any keyboard layout).
 function M.text(t)
     if not smoothing() or (t~='-' and t~='+') then return end

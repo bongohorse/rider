@@ -361,6 +361,9 @@ Both work on the terrain by dragging with the mouse button held. The level chang
 - **Smooth [N].** Softens the ground from the leftmost to the rightmost point of the drag, plus one brush radius (1–8 m, typed `-`/`+`), fading out to nothing at both ends. Each pass softens more. Pieces keep their number, names, looks and connections; the ends of a run or a jump stay where they are. A pass that would move less than 5 mm is refused, so it leaves no Undo step.
 - Locked pieces, full documents and other limits refuse the whole stroke with the usual reason.
 
+### New course (#749)
+"New" asks for the world: Meadow, Quarry, City, Volcano or Empty. A world (`editor_starter.lua`) is a complete small course: its sky (nearest layer off), the matching ground material, flat ground from −10 to 60 m, START at 0, FINISH at 55 m; the terrain pen is chosen and the level fits the view. Empty is `editor_doc.blank`, a page with nothing in it.
+
 ### Document management (LE4)
 
 Implemented in `main/game/custom.lua` (My levels storage), `editor.lua` (document instances, keys, clipboard), `editor_doc.lua` (blank level, R1 compatibility), `editor_edit.lua` (copy/paste), `editor.gui_script`, `custom.js` (export download) and `boot.script`. Debug case `le4` ([gym notes](../../main/gym/README.md#level-editor)).
