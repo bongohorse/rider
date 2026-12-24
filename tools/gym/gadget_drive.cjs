@@ -105,17 +105,24 @@ module.exports=async function(h){
  // The counter is tapped once this session's own HUD is up.
  await wait(g=>window.riderReplay.generation>g&&window.riderReplay.ticks>60&&window.riderMechanisms?.sequence>=2&&window.riderFpsCounter,last);
  // First the taps: they are timed in browser frames, and a tap between two frames of the engine gets lost.
- for(const cap of [90,120]){
+ for(const cap of [90,120,144,0]){
   await pointer.tap(page,await pointer.hudPoint(page,'fps'),{label:'cap '+cap});await wait(cap=>window.riderFpsCounter.cap===cap,cap);
  }
- await page.evaluate(()=>{const raf=window.requestAnimationFrame.bind(window);window.riderFast=true;window.requestAnimationFrame=cb=>window.riderFast?setTimeout(()=>cb(performance.now()),2):raf(cb);});
+ // Frames come as fast as the machine can, without a cap, and the page's clocks run at 0.35 of their speed: for the
+ // engine that is a screen almost three times as fast, on a busy runner too.
+ await page.evaluate(()=>{
+  const raf=window.requestAnimationFrame.bind(window);window.riderFast=true;
+  window.requestAnimationFrame=cb=>window.riderFast?setTimeout(()=>cb(performance.now()),2):raf(cb);
+  const slow=real=>{const from=real();let lag;return ()=>window.riderFast?from+(real()-from)*.35:real()-(lag??=(real()-from)*.65);};
+  performance.now=slow(performance.now.bind(performance));Date.now=slow(Date.now.bind(Date));
+ });
  await wait(()=>window.riderFpsCounter.fps>100);measurements.objects_fast_fps=(await page.evaluate(()=>window.riderFpsCounter)).fps;
  for(let i=0;i<12;i++){
   const before=(await state()).session_generation;await key('e');await edit();await key('e');
   await wait(g=>window.riderMechanisms?.session_generation>g&&window.riderMechanisms.sequence>=2,before);
  }
  await page.evaluate(()=>{window.riderFast=false;});console.log('fast '+measurements.objects_fast_fps);
- for(const cap of [144,0,30,60]){await pointer.tap(page,await pointer.hudPoint(page,'fps'),{label:'cap '+cap});await wait(cap=>window.riderFpsCounter.cap===cap,cap);}
+ for(const cap of [30,60]){await pointer.tap(page,await pointer.hudPoint(page,'fps'),{label:'cap '+cap});await wait(cap=>window.riderFpsCounter.cap===cap,cap);}
  cases.push('course_objects_load_on_fast_screens');
  await key('e');await edit();
  return cases;
