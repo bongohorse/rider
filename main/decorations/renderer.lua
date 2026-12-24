@@ -2,7 +2,7 @@
 local layout=require 'main.decorations.layout'
 local motion=require 'main.decorations.motion'
 local assets=require('main.decorations.assets').ASSETS
-local M={}
+local M={SHADOWS=8,SHADES=1.4} -- at most so many shadows on the road; square metres of picture from which a thing casts one
 local ENABLE,DISABLE=hash('enable'),hash('disable')
 local function tint_for(item,selected)
     if item.stale then return 1,.3,.3,.8 end
@@ -118,6 +118,23 @@ function M.update(s,camera_x,camera_y,half_width,half_height)
         local on=layout.visible(o.t,left,right,bottom,top)
         if on~=o.on then o.on=on;s.visible=s.visible+(on and 1 or -1);msg.post(o.url,on and ENABLE or DISABLE) end
     end
+end
+-- What stands behind the road near x (engine units) and is big enough to shade it, nearest first: x, y, half width in
+-- metres and strength for the ground shader. The sun stands in the upper left, so a shadow lies a little to the right.
+function M.shade(s,x)
+    local list={}
+    for _,o in ipairs(s.items) do
+        local a=o.on and o.placement=='behind' and assets[o.asset]
+        if a and a.width*a.height>=M.SHADES then list[#list+1]=o end
+    end
+    table.sort(list,function(a,b) return math.abs(a.t.x-x)<math.abs(b.t.x-x) end)
+    local scale,out=sys.get_config_number('physics.scale',.01),{}
+    for i=1,math.min(M.SHADOWS,#list) do
+        local o=list[i];local a=assets[o.asset];local size=o.t.scale*scale*layout.PPM;local foot=a.height/2-a.sink
+        out[i]=vmath.vector4(o.t.x*scale+math.sin(o.t.angle)*foot*size+.2*a.width*size,o.t.y*scale-math.cos(o.t.angle)*foot*size,
+            .5*a.width*size,a.height>=2.5 and .5 or .35)
+    end
+    return out
 end
 -- Read-only debug report of the engine's actual transforms.
 function M.report(s)

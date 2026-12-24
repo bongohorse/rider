@@ -82,6 +82,8 @@ Static light bakes into existing colour data and never follows the camera. It co
 | Body darkening | `mix(0.7, 1, exp(-drop / 5 m))` |
 | Surface back edge | 0.86 |
 
+What stands behind the road shades it ([#661](https://github.com/bongohorse/rider/issues/661)): the ground shader darkens the Surface under the eight nearest decorations placed "Behind" with a picture of at least 1.4 m². The shadow starts at the back edge, leans to the right away from the sun and ends a little below the driving line. `main/decorations/renderer.lua` (`shade`) picks them once a frame from what is on screen; the render script hands them to the ground as the constant `shade`. Nothing is baked into a level.
+
 ## Vehicle shadow
 
 A soft ellipse lies on the driving line below the vehicle and follows the slope. It gets smaller and lighter with height. Over a gap with no ground below it disappears. It reads wheel positions and driving lines, not physics state, and its lookup must stay cheap on a full-size level. Starting values, which Claudio judges in the [#572](https://github.com/bongohorse/rider/issues/572) drive test:

@@ -240,4 +240,15 @@ do
     html5=nil;package.loaded[name]=motion
 end
 near(motion.push(0),0);near(motion.push(6),motion.PUSH/2);near(motion.push(60),motion.PUSH);near(motion.push(-60),-motion.PUSH)
+-- #661: what shades the road: large things behind it that are on screen, the nearest eight, a little to the right of the foot.
+do
+    hash=hash or function(n) return n end
+    vmath=vmath or {};vmath.vector4=function(x,y,z,w) return {x=x,y=y,z=z,w=w} end
+    local render=require 'main.decorations.renderer'
+    local function thing(asset,x,o) o=o or {};local item={asset=asset,position={x,2},angle=0,placement=o.placement or 'behind',scale=o.scale};return {asset=asset,placement=item.placement,on=o.on~=false,t=L.transform(item,.01)} end
+    local list=render.shade({items={thing('tree-oak',30),thing('tree-oak',10,{scale=2}),thing('grass-tuft',11),thing('tree-oak',12,{placement='front'}),thing('tree-oak',13,{on=false}),thing('hay',14)}},1000)
+    assert(#list==3);near(list[1].x,10+.2*3*2);near(list[1].y,2);near(list[1].z,3);near(list[2].x,14.3);near(list[3].x,30.6);assert(list[1].w>list[2].w,'a tree is darker than hay')
+    local many={};for i=1,20 do many[i]=thing('tree-pine',i*3) end
+    list=render.shade({items=many},3000);assert(#list==render.SHADOWS and render.SHADOWS==8);for _,s in ipairs(list) do assert(math.abs(s.x-30.4)<=12.01,s.x) end
+end
 print('PASS decorations')
