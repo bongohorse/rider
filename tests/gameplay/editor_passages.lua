@@ -166,6 +166,19 @@ do
     -- A pillar belongs to the road it stands on, not to the one it carries.
     d,e=level({line('o1',0,0,100,0),line('o2',10,8,90,8),hull('o3',{50,0},{52,0},{52,8},{50,8})});assert(types(assert(P.cut(e,{40,0},{60,0},4))).hull==1 and not types(assert(P.cut(e,{40,8},{60,8},4))).hull)
     d,e=level({line('o1',0,0,30,0),line('o2',30,0,60,0)});for _,x in ipairs({29.8,30,30.2}) do assert(math.abs(P.shape(assert(P.cut(e,{x,0},{50,0},4))).exit.p[1]-20)<.5) end
+    -- A road that ends or begins below a jump does not take the jump away.
+    d,e=level({line('o1',0,0,30,0),line('o2',40,0,100,0),line('o3',0,-5,38,-5),coin('o4',33,1.5),coin('o5',35,2),coin('o6',37,1.5)});assert(P.insert(e,ready.hill,{20,0},4));valid(d)
+    for i,x in ipairs({33,35,37}) do assert(E.find(e,'o'..i+3).position[1]==x+28,'coin over a jump '..x) end
+    d,e=level({line('o1',0,0,30,0),line('o2',40,0,100,0),line('o3',31,-5,120,-5),coin('o4',33,1.5),coin('o5',35,2),coin('o6',38,1.5)});assert(types(assert(P.cut(e,{10,0},{60,0},4))).coin==3)
+    -- What sags or is sunk below the ground it belongs to: a slack rope bridge, a block in a gap or flush under the road.
+    d,e=level({line('o1',0,0,20,0),line('o2',40,0,120,0),line('o3',-5,-6,130,-6)});local rope=assert(require('main.editor.editor_mechanisms').new_gadget({kind='bridge',set={length=20,slack=.1}},'o4',{20,0}));e.objects[4],e.next_id=rope,5;valid(d)
+    assert(types(assert(P.cut(e,{10,0},{60,0},4))).bridge==1);assert(P.insert(e,ready.hill,{10,0},4));valid(d);assert(E.find(e,'o4').position[1]==48)
+    for i,x in ipairs({22,50}) do
+        d,e=level({line('o1',0,0,20,0),line('o2',26,0,120,0),line('o3',-5,-7,130,-7),hull('o4',{x,-4},{x+2,-4},{x+2,0},{x,0})});assert(types(assert(P.cut(e,{10,0},{60,0},4))).hull==1,'cut: block '..i)
+        assert(P.insert(e,ready.hill,{10,0},4));valid(d);assert(E.find(e,'o4').vertices[1][1]==x+28,'block '..i)
+    end
+    -- From the lip of a jump on: the stretch begins with the jump.
+    for _,x in ipairs({29.8,30}) do d,e=level({line('o1',0,0,30,0),line('o2',36,0,80,0),coin('o3',33,1.5)});c=assert(P.cut(e,{x,0},{60,0},4));s=P.shape(c);assert(#c.objects==3 and math.abs(s.exit.p[1]-30-P.LIP)<.05 and P.usable(c),'lip '..x) end
     -- Decorations: the same places on a line drawn right to left, none on a wall that is left out, no marks, no hidden ones.
     d,e=level({line('o1',60,0,0,0)});decor(e,{item('d1','o1',10)});e.decorations.items[1].locked=true;c=assert(P.from(e,{'o1'}));local x=deco.resolve(D.parts(c.objects[1]),c.decorations[1].distance,0,false);assert(math.abs(x-50)<1e-6 and not c.decorations[1].locked and P.usable(c))
     e.decorations.items[1].hidden=true;assert(not assert(P.cut(e,{10,0},{55,0},4)).decorations)
