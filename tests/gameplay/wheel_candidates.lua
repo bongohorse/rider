@@ -24,6 +24,14 @@ end
 default_geometry()
 assert(table.concat(feel.order,",")=="a,b,c,d,e,f" and feel.next("f")=="a")
 for _,k in ipairs(feel.debug_order) do assert(feel.index(k)==nil and feel.is_candidate(k)) end
+-- #740: the player's setups form their own cycle, share the player's wheels and work in a release engine.
+assert(table.concat(feel.player,",")=="g,h,i" and feel.next("g")=="h" and feel.next("i")=="g")
+assert(feel.group("h")==feel.player and feel.group("a")==feel.order and feel.group("w26")==feel.order)
+for _,k in ipairs(feel.player) do
+    local key,valid=feel.preset(k);assert(key==k and valid==true,k)
+    assert(feel.same_geometry(k,"g") and not feel.same_geometry(k,"a") and feel.values.wheel_radius==28 and feel.values.free_roll==1 and feel.player_names[k],k)
+end
+assert(feel.preset("a")=="a" and feel.values.free_roll==0);default_geometry()
 -- Release engine: a candidate is an invalid request that falls back to A (geometry included).
 for _,k in ipairs({"w26","w30"}) do
     local key,valid,refused=feel.preset(k)
@@ -50,4 +58,4 @@ for _,k in ipairs(feel.order) do
 end
 -- Unknown keys still fall back to A in a debug engine.
 local key,valid=feel.preset("w99");assert(key=="a" and valid==false);default_geometry()
-print("PASS #114 wheel candidates: debug-only, A values plus authored wheel geometry; release falls back to A; A-F geometry unchanged")
+print("PASS #114 wheel candidates: debug-only, A values plus authored wheel geometry; release falls back to A; A-F geometry unchanged; the player setups cycle on their own")

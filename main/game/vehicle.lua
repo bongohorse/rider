@@ -129,6 +129,17 @@ function M.apply(v,command,dt)
     assert(not freewheel or (sys.get_engine_info().is_debug and sys.get_config_string("rider.gym_test","")=="a18"),"Freewheel is debug A18 only")
     local coasting=not brake and not drive and grounded and not freewheel
     local motor_speed=drive and c.motor_speed*command.throttle or reverse and c.reverse_speed*command.brake_reverse or 0
+    -- Box2D turns no wheel faster than 47 rad/s (13 m/s here): above that the tyres would only drag and take a turbo's
+    -- or a slope's speed away at once. So above the motor's own speed they glide, until the buggy is back at it or brakes.
+    -- Without the preset key free_roll only a turbo's speed does that.
+    if v.boosted or command.boost or (c.free_roll or 0)>0 then
+        local velocity,angle=b2d.body.get_linear_velocity(v.chassis),b2d.body.get_angle(v.chassis)
+        local along,limit=velocity.x*math.cos(angle)+velocity.y*math.sin(angle),math.abs(c.motor_speed)*c.wheel_radius
+        v.boosted=not grounded or along>limit or along<-limit and not drive
+        grip(v,v.boosted and not brake and M.GLIDE or v.grip)
+        -- Off the throttle the wheels keep turning with the road, so nothing jerks when they grip again.
+        if v.boosted and coasting then motor_speed=-math.max(-limit,math.min(limit,along))/c.wheel_radius end
+    end
     for _,joint in ipairs(v.joints) do
         if brake or drive or (coasting and not v.coasting) then b2d.joint.wake_bodies(joint) end
         b2d.joint.enable_motor(joint,brake or drive or coasting)
@@ -136,12 +147,6 @@ function M.apply(v,command,dt)
         b2d.joint.set_max_motor_torque(joint,feel.motor_torque(brake and not reverse and c.brake_torque or (drive or reverse) and c.drive_torque or coasting and c.coast_torque or 0))
     end
     v.coasting=coasting
-    -- Box2D turns no wheel faster than 47 rad/s (13 m/s here): above that the tyres would only drag and take a turbo's
-    -- speed away at once. So they glide until the buggy is back at the motor's own speed, or brakes.
-    if v.boosted or command.boost then
-        v.boosted=not grounded or math.abs(speed)>math.abs(c.motor_speed)*c.wheel_radius
-        grip(v,v.boosted and not brake and M.GLIDE or v.grip)
-    end
     if coasting then
         for _,wheel in ipairs(v.wheels) do
             local omega=b2d.body.get_angular_velocity(wheel)

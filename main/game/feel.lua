@@ -10,6 +10,10 @@ M.order={"a","b","c","d","e","f"}
 -- The buggy the player drives (courses, own levels, every run without ?preset=). Its own preset and wheels, so
 -- A-F stay the unchanged measurement baseline that the Gym cases drive.
 M.game=vehicle_preset.game
+-- #740: the player's buggy and two other setups of the same buggy to compare it with: H quick, I soft. P and the chips
+-- switch among these three while one of them drives; only the unmodified `game` counts for results.
+M.player={"g","h","i"}
+M.player_names={g="Buggy G: standard",h="Buggy H: quick",i="Buggy I: soft"}
 -- #114 stage 1: debug-only wheel-size candidates. Not in M.order (no P cycle, no chip, no release build):
 -- feel.preset accepts them only in a debug engine, e.g. ?preset=w26 on a locally served debug Gym bundle.
 M.debug_order={"w26","w30"}
@@ -28,6 +32,7 @@ M.geometry={
     w26={radius=26,radius_m=.26,wheel_y=-35,factory="#wheel26",art_scale=26/22,camera_rest=55},
     w30={radius=30,radius_m=.30,wheel_y=-41,factory="#wheel30",art_scale=30/22,camera_rest=65}
 }
+M.geometry.h,M.geometry.i=M.geometry.g,M.geometry.g
 function M.geometry_of(key) return M.geometry[key] or M.geometry.default end
 M.default=vehicle_preset.default
 function M.is_candidate(key)
@@ -36,10 +41,10 @@ function M.is_candidate(key)
 end
 -- Whether switching from preset a to preset b keeps the spawned wheel bodies (same authored wheel).
 function M.same_geometry(a,b) return M.geometry_of(a)==M.geometry_of(b) end
-M.preset_keys={"spring_hz","damping","motor_speed","drive_torque","brake_torque","coast_torque","rolling_resistance","reverse_speed","reverse_threshold","reverse_delay","lean_torque","lean_rate_max","ground_lean_torque","ground_rate_max","camera_height","camera_lift","camera_response","camera_look_seconds","camera_look_max","camera_zoom","camera_zoom_min","camera_zoom_speed","air_pitch_damping","tip_assist"}
+M.preset_keys={"spring_hz","damping","motor_speed","drive_torque","brake_torque","coast_torque","rolling_resistance","reverse_speed","reverse_threshold","reverse_delay","lean_torque","lean_rate_max","ground_lean_torque","ground_rate_max","camera_height","camera_lift","camera_response","camera_look_seconds","camera_look_max","camera_zoom","camera_zoom_min","camera_zoom_speed","air_pitch_damping","tip_assist","free_roll"}
 -- Optional preset keys and their defaults (#211): a file may omit them, so A/B/C stay byte-identical and
 -- behave as before. Every other key in preset_keys is required.
-M.optional={air_pitch_damping=0,tip_assist=0}
+M.optional={air_pitch_damping=0,tip_assist=0,free_roll=0}
 -- Explicit ranges for preset keys without a slider; slider keys use their slider range and sign.
 -- Units: binding u (joint caps), engine units, engine units/s, s, rad/s, zoom factor, N m s.
 M.ranges={
@@ -57,16 +62,20 @@ M.ranges={
     -- N m s: airborne chassis torque -k*omega while no lean is held (#211); 0 = off.
     air_pitch_damping={min=0,max=60},
     -- N m: chassis torque against tipping over on one wheel under power or brake while no lean is held (#740); 0 = off.
-    tip_assist={min=0,max=400}
+    tip_assist={min=0,max=400},
+    -- 1: above the motor's own speed the tyres roll freely instead of dragging at Box2D's rotation cap; 0 = off.
+    free_roll={min=0,max=1}
 }
 function M.range(name)
     for _,spec in ipairs(M.sliders) do if spec.key==name then return spec end end
     return M.ranges[name]
 end
-function M.index(key)
-    for i,k in ipairs(M.order) do if k==key then return i end end
+function M.index(key,list)
+    for i,k in ipairs(list or M.order) do if k==key then return i end end
 end
-function M.next(key) return M.order[(M.index(key) or 0)%#M.order+1] end
+-- The presets P and the chips offer while `key` drives: the player's setups or the measurement ones (other wheels).
+function M.group(key) return M.index(key,M.player) and M.player or M.order end
+function M.next(key) local list=M.group(key);return list[(M.index(key,list) or 0)%#list+1] end
 -- Returns nil for a valid preset, otherwise the reason it is refused.
 function M.validate(data,key)
     if type(data)~="table" or data.schema~=1 or data.key~=key or type(data.values)~="table" then return "invalid schema" end
@@ -101,7 +110,7 @@ end
 -- Returns the applied key, whether the request was honoured, and the refusal note (or nil).
 function M.preset(requested)
     -- Debug candidates (#114) are refused like an unknown key in a release engine: A, flagged invalid.
-    local valid=M.index(requested)~=nil or requested==M.game or (M.is_candidate(requested) and sys.get_engine_info().is_debug==true)
+    local valid=M.index(requested,M.group(requested))~=nil or (M.is_candidate(requested) and sys.get_engine_info().is_debug==true)
     local key=valid and requested or "a"
     local data,reason=M.load(key)
     if not data then

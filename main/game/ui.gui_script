@@ -548,7 +548,7 @@ function on_message(self,id,data,sender)
             -- #114 debug wheel candidates (debug engine only): their wheels stay until the page is reloaded.
             or data.candidate and string.format("Debug %s: A + %.2f m wheels%s%s",string.upper(data.key),feel.geometry_of(data.key).radius_m,
                 data.modified and " | Modified" or "",data.switch_refused and " | reload to change" or "")
-            or data.key==feel.game and (data.modified and "Modified - select G" or "Buggy")..(data.switch_refused and " | A-F: ?preset=" or "")
+            or feel.player_names[data.key] and (data.modified and "Modified - select "..string.upper(data.key) or feel.player_names[data.key])..(data.switch_refused and " | A-F: ?preset=" or " [P]")
             or data.modified and "Modified - select "..string.upper(table.concat(feel.order,"/")) or "Presets [P]")
     elseif id==hash("tuning") then
         self.owner=sender
@@ -812,7 +812,7 @@ function update(self,dt)
             end
             local b=telemetry.budget
             local d=self.latest or {}
-            t={preset=self.preset or feel.game,presets=self.preset==feel.game and {feel.game} or feel.order,note=gui.get_text(self.preset_note),crash=gui.get_text(self.crash_label),struts=gui.get_text(self.struts_label),callouts=gui.get_text(self.callouts_label),
+            t={preset=self.preset or feel.game,presets=feel.group(self.preset or feel.game),note=gui.get_text(self.preset_note),crash=gui.get_text(self.crash_label),struts=gui.get_text(self.struts_label),callouts=gui.get_text(self.callouts_label),
                 head=gui.get_text(self.head),audio=gui.get_text(self.audio_label),rows=rows,physics=gui.get_text(self.metrics[6]),
                 physics_over=d.physics_ms and telemetry.over(d.physics_ms,b.physics_ms_max) or false}
         end
