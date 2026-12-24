@@ -104,5 +104,49 @@ do
     assert(not P.usable(nil) and not P.usable({version=1}) and not P.usable({version=99,objects={},connections={}}))
     local c=D.copy(ready.hill);c.objects[1].anchors[2].p=nil;assert(not P.usable(c))
 end
+-- 8. What stands on which road: a Platform, a coin path, FINISH, a bridge over a gap, decorations on a wall or a reversed line.
+do
+    local function line(id,x0,y0,x1,y1) return {id=id,type='line',points={{x0,y0},{x1,y1}}} end
+    local function platform(id,x,y) return {id=id,type='prefab',kind='platform',at={x,y},params=require('main.editor.editor_prefab').defaults('platform')} end
+    local function coin(id,x,y,path) return {id=id,type='coin',position={x,y},pickup_id='coin-'..id,path=path} end
+    local function item(id,source,distance) return {id=id,source=source,distance=distance,offset=0,placement='front',tilt=false,asset='cone'} end
+    local function decor(e,list) e.decorations={version=1,next_id=#list+1,items=list} end
+    local function types(c) local n={};for _,o in ipairs(c.objects) do local t=o.kind or o.type;n[t]=(n[t] or 0)+1 end;return n end
+    -- A Platform moves on and belongs to a stretch.
+    local d,e=level({line('o1',0,0,80,0),platform('o2',50,3)});assert(types(assert(P.cut(e,{40,0},{70,0},4))).platform==1 and not types(assert(P.cut(e,{10,0},{30,0},4))).platform)
+    assert(P.insert(e,ready.hill,{20,0},4));valid(d);assert(E.find(e,'o2').at[1]==78)
+    -- FINISH below or beside a road that is made longer stays where it is.
+    d,e=level({line('o1',0,0,100,0),line('o2',60,8,100,8)});e.finish={position={95,0},direction=1};assert(P.insert(e,ready.hill,{100,8},4));valid(d);assert(e.finish.position[1]==95 and e.finish.position[2]==0)
+    assert(P.insert(e,ready.hill,{100,0},4));valid(d);assert(e.finish.position[1]==123)
+    -- After a gap FINISH stands on ground, however far from the end it was.
+    for _,id in ipairs({'gap','islands','drop'}) do
+        d,e=level({line('o1',0,0,60,0)});e.finish={position={46,0},direction=1};assert(P.insert(e,ready[id],{60,0},4));valid(d);local f=e.finish.position;local g=P.ground(e,f,.05)
+        assert(g and math.abs(g.q[1]-f[1])<1e-6,id..': FINISH hangs in the air')
+    end
+    -- Two roads one above the other: the passage goes on along the one it was cut from, and takes only what stands there.
+    d,e=level({line('o1',20,8,60,8),line('o2',0,0,100,0),coin('o3',30,1),coin('o4',30,9)});local c=assert(P.cut(e,{10,0},{60,0},4));local s=P.shape(c);assert(s.exit.p[1]==50 and s.exit.p[2]==0 and #c.objects==4 and types(c).coin==2)
+    d,e=level({line('o1',20,8,80,8),line('o2',0,0,100,0),coin('o3',30,1),coin('o4',30,9)});c=assert(P.cut(e,{10,0},{60,0},4));assert(#c.objects==2 and types(c).coin==1)
+    local no,why=P.cut(e,{40,0},{60,8},2);assert(not no and why:find('one road'),why)
+    c=assert(P.from(e,{'o1','o2'}));assert(P.shape(c).exit.p[2]==0)
+    -- A coin path on the road above stays with it, one on the opened road moves on.
+    for y,moved in pairs({[9]=0,[1]=28}) do
+        d,e=level({line('o1',0,0,100,0),line('o2',10,8,90,8),coin('o3',50,y),coin('o4',54,y)});e.coin_paths={version=1,items={{id='p1',points={{50,y},{54,y}},spacing=4}}};e.objects[3].path,e.objects[4].path='p1','p1'
+        assert(P.insert(e,ready.hill,{20,0},4));valid(d);assert(E.find(e,'o3').position[1]==50+moved and e.coin_paths.items[1].points[2][1]==54+moved,'coin path at '..y)
+    end
+    -- A road far below a gap does not keep its bridge.
+    d,e=level({line('o1',0,0,20,0),line('o2',32,0,80,0),line('o3',-5,-12,90,-12),coin('o4',26,1),coin('o5',26,-11)});local bridge=assert(require('main.editor.editor_mechanisms').new_gadget({kind='bridge',set={length=12}},'o6',{20,0}));e.objects[6],e.next_id=bridge,7;valid(d)
+    c=assert(P.cut(e,{10,0},{50,0},4));assert(#c.objects==4 and types(c).bridge==1 and types(c).coin==1)
+    assert(P.insert(e,ready.hill,{20,0},4));valid(d);assert(E.find(e,'o6').position[1]==48 and E.find(e,'o4').position[1]==54 and E.find(e,'o5').position[1]==26 and E.find(e,'o3').points[1][1]==-5)
+    -- Decorations: the same places on a line drawn right to left, none on a wall that is left out, no marks, no hidden ones.
+    d,e=level({line('o1',60,0,0,0)});decor(e,{item('d1','o1',10)});e.decorations.items[1].locked=true;c=assert(P.from(e,{'o1'}));local x=deco.resolve(D.parts(c.objects[1]),c.decorations[1].distance,0,false);assert(math.abs(x-50)<1e-6 and not c.decorations[1].locked and P.usable(c))
+    e.decorations.items[1].hidden=true;assert(not assert(P.cut(e,{10,0},{55,0},4)).decorations)
+    d,e=level({line('o1',0,0,20,0),line('o2',26,-4,26,0),line('o3',26,0,60,0)},{{from='o2',to='o3'}});decor(e,{item('d1','o2',1)});c=assert(P.cut(e,{26,0},{50,0},4));assert(P.usable(c) and not c.decorations and #c.objects==1)
+    -- A hidden piece in the middle of a stretch stays out.
+    d,e=level({line('o1',0,0,20,0),line('o2',20,0,30,0),line('o3',30,0,60,0)},{{from='o1',to='o2'},{from='o2',to='o3'}});e.objects[2].hidden=true;c=assert(P.cut(e,{10,0},{50,0},4));assert(#c.objects==2 and #c.connections==0 and P.shape(c).exit.p[1]==40)
+    -- The preview at the edge of a gap says what the click does.
+    d,e=level({line('o1',0,0,20,10),line('o2',20,10,20,4),line('o3',30,10,60,10)},{{from='o1',to='o2'}});local plan=P.plan(e,ready.hill,{20,10},4);local w=plan.rest[1]-plan.q[1];local _,note=assert(P.insert(e,ready.hill,{20,10},4));valid(d);assert(note:find(string.format('%.0f m',w),1,true),note..' preview '..w)
+    -- The same at a joint in the middle of the course, where the slope changes.
+    d,e=level({line('o1',0,0,20,10),line('o2',20,10,60,10)},{{from='o1',to='o2'}});local g=P.ground(e,{20.1,10},4);assert(g.q[1]==20 and g.a==.5 and g.b==0)
+end
 assert(S.part)
 print('PASS passages: '..#R.items..' ready ones, joints, slopes, gaps, order at the end, cut out, stand on the ground, damaged ones refused')

@@ -53,24 +53,34 @@ function M.build(spec)
     for _,p in ipairs(spec.fuel or {}) do add({type='coin',kind='fuel',position={round(p[1]),round(p[2])}}) end
     return c
 end
-local function points(o) return doc.terrain(o) and doc.path(o) or o.vertices or {o.position} end
+local function points(o) return doc.terrain(o) and doc.path(o) or doc.outline(o) or {o.position} end
 local function reach(o)
     local x0,x1=math.huge,-math.huge
     for _,p in ipairs(points(o)) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
     return x0,x1
 end
 -- What a passage looks like and where it joins: entry and exit {id, p, slope} of its road (slope nil: a wall), its box,
--- lines (polylines) and things (points {x, y, kind}). Kept with the passage.
+-- lines (polylines) and things (points {x, y, kind}). Kept with the passage. c.ends {entry, exit} names the pieces where a
+-- stretch was cut; otherwise the leftmost start counts and the rightmost end, on equal terms that of the same road.
 local shapes=setmetatable({},{__mode='k'})
 function M.shape(c)
     if shapes[c] then return shapes[c] end
     local s={lines={},things={},box={math.huge,-math.huge,math.huge,-math.huge}}
     local function grow(p) local b=s.box;b[1],b[2],b[3],b[4]=math.min(b[1],p[1]),math.max(b[2],p[1]),math.min(b[3],p[2]),math.max(b[4],p[2]) end
+    local first,last,tail
     for _,run in ipairs(doc.runs(c)) do
-        local a,b=find(c,run[1]),find(c,run[#run]);local p,q=doc.entry(a),doc.exit(b)
-        if not s.entry or p[1]<s.entry.p[1] then s.entry={id=a.id,p=p,slope=stroke.slope(c,a.id,'out')} end
-        if not s.exit or q[1]>s.exit.p[1] then s.exit={id=b.id,p=q,slope=stroke.slope(c,b.id,'in')} end
+        local a,b=find(c,run[1]),find(c,run[#run])
+        if not first or doc.entry(a)[1]<doc.entry(first)[1] then first,tail=a,b end
+        if not last or doc.exit(b)[1]>doc.exit(last)[1] then last=b end
         for _,chain in ipairs(doc.run_chains(c,run)) do s.lines[#s.lines+1]=chain.points end
+    end
+    if first then
+        if doc.exit(tail)[1]>=doc.exit(last)[1]-1e-6 then last=tail end
+        local function named(id) local o=id and find(c,id);return o and doc.terrain(o) and o end
+        local ends=type(c.ends)=='table' and c.ends or {}
+        first,last=named(ends.entry) or first,named(ends.exit) or last
+        s.entry={id=first.id,p=doc.entry(first),slope=stroke.slope(c,first.id,'out')}
+        s.exit={id=last.id,p=doc.exit(last),slope=stroke.slope(c,last.id,'in')}
     end
     for _,line in ipairs(s.lines) do for _,p in ipairs(line) do grow(p) end end
     for _,o in ipairs(c.objects) do if not doc.terrain(o) then
@@ -82,7 +92,8 @@ function M.shape(c)
     return s
 end
 -- The ground a click at p means: the visible run that passes above or below it within `reach`, or the end of one that
--- close. {id, q, first, last (q is an end of its run)}; a corner where a wall begins counts like an end.
+-- close. {id, q, a, b (the slope of the ground left and right of q, nil: none or a wall)}; a corner where a wall begins
+-- counts like an end.
 function M.ground(e,p,within)
     local best
     for _,run in ipairs(doc.runs(e)) do
@@ -102,14 +113,20 @@ function M.ground(e,p,within)
     if not best then return nil end
     -- The end of the ground, or the edge of a wall.
     local function steep(k) local a,b=best.pts[k-1],best.pts[k];return not best.own[k] or math.abs(b[2]-a[2])>=math.abs(b[1]-a[1])*3 end
-    local near=M.CORNER
+    local near,corner=M.CORNER
     for k=1,#best.pts do
         local a=best.pts[k];local d=math.sqrt((a[1]-best.q[1])^2+(a[2]-best.q[2])^2)
-        if d<near and (k==1 or k==#best.pts or steep(k)~=steep(k+1)) then best.q,near={a[1],a[2]},d end
+        if d<near and (k==1 or k==#best.pts or steep(k)~=steep(k+1)) then best.q,near,corner={a[1],a[2]},d,k end
     end
-    local first,last=best.pts[1],best.pts[#best.pts]
-    if first[1]>last[1] then first,last=last,first end
-    return {id=best.id,q=best.q,first=doc.same(first,best.q),last=doc.same(last,best.q)}
+    -- At a point of the line the slopes left and right of it differ; between two pieces that point is there twice.
+    if not corner then for _,k in ipairs({best.i-1,best.i}) do local a=best.pts[k];if (a[1]-best.q[1])^2+(a[2]-best.q[2])^2<4e-4 then corner=k end end end
+    local function slope(k,step)
+        if best.pts[k-1] and best.pts[k] and best.own[k]==false and doc.same(best.pts[k-1],best.pts[k]) then k=k+step end
+        if k>1 and k<=#best.pts and not steep(k) then local a,b=best.pts[k-1],best.pts[k];return (b[2]-a[2])/(b[1]-a[1]) end
+    end
+    local left,right=slope(corner or best.i,-1),slope(corner and corner+1 or best.i,1)
+    if best.pts[1][1]>best.pts[#best.pts][1] then left,right=right,left end
+    return {id=best.id,q=best.q,a=left,b=right}
 end
 -- A smooth way from slope a to slope b: its length and its rise.
 local function ease(a,b)
@@ -130,12 +147,7 @@ function M.plan(e,c,p,within)
     local s=M.shape(c);local at=within and M.ground(e,p,within)
     if not s.entry then local q=at and at.q or p;return {d={q[1],q[2]},shape=s,stands=at~=nil} end
     if not at then return {d={p[1]-s.entry.p[1],p[2]-s.entry.p[2]},shape=s} end
-    local slope
-    for i,part in ipairs(doc.parts(find(e,at.id))) do for k=2,#part do
-        local a,b=part[k-1],part[k];if a[1]>b[1] then a,b=b,a end
-        if b[1]>a[1] and at.q[1]>=a[1]-1e-6 and at.q[1]<=b[1]+1e-6 then local v=(b[2]-a[2])/(b[1]-a[1]);if not slope or math.abs(a[2]+v*(at.q[1]-a[1])-at.q[2])<.05 then slope=v end end
-    end end
-    local out=layout(s,at.q,not at.first and slope or nil,not at.last and slope or nil)
+    local out=layout(s,at.q,at.a,at.b)
     out.shape,out.at=s,at
     return out
 end
@@ -184,21 +196,43 @@ local function set_end(o,first,p)
     elseif o.type=='curve' then o.anchors[first and 1 or #o.anchors].p={p[1],p[2]}
     elseif first then o.at={p[1],p[2]} end
 end
--- The piece whose ground or top lies directly below p.
-local function below(e,p)
-    local best,id
+-- Whether what stands at p (object `skip` itself) belongs to the pieces in `mine` and not to those in `other`: whose ground
+-- lies closest below it. Over a gap the ground of `mine` counts as going across, from q on, so a road far below the gap does
+-- not take its bridge.
+local function belongs(e,p,mine,other,q,skip)
+    local own,foreign,l,r,covered=nil,nil,q,nil,false
     doc.each_segment(e,function(a,b,o)
-        local l,r=a,b;if a[1]>b[1] then l,r=b,a end
-        if r[1]-l[1]<1e-9 or p[1]<l[1] or p[1]>r[1] then return end
-        local y=l[2]+(r[2]-l[2])*(p[1]-l[1])/(r[1]-l[1])
-        if y<=p[2]+.3 and (not best or y>best) then best,id=y,o.id end
+        if o.id==skip or not (mine[o.id] or other[o.id]) then return end
+        if a[1]>b[1] then a,b=b,a end
+        if mine[o.id] and doc.terrain(o) then for _,c in ipairs({a,b}) do
+            if c[1]<=p[1] and (not l or c[1]>l[1] or c[1]==l[1] and c[2]>l[2]) then l=c end
+            if c[1]>=p[1] and (not r or c[1]<r[1] or c[1]==r[1] and c[2]>r[2]) then r=c end
+        end end
+        if b[1]-a[1]<1e-9 or p[1]<a[1] or p[1]>b[1] then return end
+        local y=a[2]+(b[2]-a[2])*(p[1]-a[1])/(b[1]-a[1])
+        if mine[o.id] then covered=true end
+        if y>p[2]+.3 then return end
+        if mine[o.id] then own=math.max(own or y,y) else foreign=math.max(foreign or y,y) end
     end)
-    return id
+    if not foreign then return true end
+    if not covered and (l or r) then own=math.min((l or r)[2],(r or l)[2]);if own>p[2]+.3 then own=nil end end
+    return own~=nil and own>=foreign-1e-6
 end
--- Everything behind x: the pieces of the opened run from `first` on, other ground that starts there, and what stands there.
+local function foot(o) local pts=points(o);local x0,x1=reach(o);local y=math.huge;for _,p in ipairs(pts) do y=math.min(y,p[2]) end;return {(x0+x1)/2,y} end
+-- The middle of a coin path: the path is one thing and goes with it.
+local function middle(b)
+    local x0,x1=math.huge,-math.huge;for _,p in ipairs(b.points) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
+    local x=(x0+x1)/2
+    for i=2,#b.points do
+        local u,v=b.points[i-1],b.points[i];if u[1]>v[1] then u,v=v,u end
+        if x>=u[1] and x<=v[1] and v[1]>u[1] then return {x,u[2]+(v[2]-u[2])*(x-u[1])/(v[1]-u[1])} end
+    end
+    return {x,b.points[1][2]}
+end
+-- Everything behind q: the pieces of the opened run from `first` on, other ground that starts there, and what stands there.
 -- Ground that passes above or below the place stays, and so does what stands on it.
-local function behind(e,x,first,own)
-    local move,stay,any={},{},false
+local function behind(e,q,first,own)
+    local x=q[1];local move,stay,any={},{},false
     for _,id in ipairs(own) do stay[id]=true end
     if first then for _,id in ipairs(edit.run_of(e,first)) do if id==first then any=true end;if any then stay[id]=nil;move[id]=true end end end
     local passes=false
@@ -208,19 +242,12 @@ local function behind(e,x,first,own)
         for _,id in ipairs(run) do if x0>=x-.05 then move[id]=true else stay[id]=true end end
         if x0<x-.05 and x1>x+.05 then passes=true end
     end end
-    for _,o in ipairs(e.objects) do if o.vertices then
-        local x0,x1=reach(o);if x0>=x-.05 then move[o.id]=true else stay[o.id]=true;passes=passes or x1>x+.05 end
+    local function goes(p,skip) return p[1]>=x-.05 and (not passes or belongs(e,p,move,stay,q,skip)) end
+    for _,o in ipairs(e.objects) do if doc.outline(o) then
+        local x0,x1=reach(o);if x0>=x-.05 and goes(foot(o),o.id) then move[o.id]=true else stay[o.id]=true;passes=passes or x1>x+.05 end
     end end
-    local function goes(p)
-        if p[1]<x-.05 then return false end
-        local id=passes and below(e,p);return not (id and stay[id])
-    end
     local paths={}
-    for _,b in ipairs(e.coin_paths and e.coin_paths.items or {}) do
-        -- A coin path is one thing: it goes with its middle.
-        local x0,x1=math.huge,-math.huge;for _,p in ipairs(b.points) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
-        paths[b.id]=(x0+x1)/2>=x
-    end
+    for _,b in ipairs(e.coin_paths and e.coin_paths.items or {}) do local m=middle(b);paths[b.id]=m[1]>=x and goes(m) end
     for _,o in ipairs(e.objects) do if o.position then
         if o.path then if paths[o.path] then move[o.id]=true end elseif goes(o.position) then move[o.id]=true end
     end end
@@ -249,7 +276,14 @@ function M.insert(e,c,p,within)
     -- The whole run may have new pieces now.
     own=edit.run_of(e,a or b)
     local q=a and doc.exit(find(e,a)) or doc.entry(find(e,b));q={q[1],q[2]}
-    local set=behind(e,q[1],b,own)
+    local set=behind(e,q,b,own)
+    -- A FINISH near the end of this road, on this road.
+    local f=e.finish;local ours,others,at_end={},{},false
+    if f and not b and f.position[1]<=q[1] and q[1]-f.position[1]<=M.RUN_OUT then
+        for _,o in ipairs(e.objects) do if doc.terrain(o) or doc.outline(o) then others[o.id]=true end end
+        for _,id in ipairs(own) do ours[id],others[id]=true,nil end
+        at_end=belongs(e,f.position,ours,others)
+    end
     if a and b then unlink(e,a,b) end
     local l=layout(s,q,a and stroke.slope(e,a,'in'),b and stroke.slope(e,b,'out'))
     local ids,map=put(e,c,l.d)
@@ -265,11 +299,15 @@ function M.insert(e,c,p,within)
     if b then set_end(find(e,b),true,rest);link(e,last,b) end
     local note=string.format('Placed: %.0f m.',rest[1]-q[1])
     if b then note=note..' The course behind it moved on.' end
-    -- FINISH at the end of the course stays at the end of the course.
-    local f=e.finish
-    if not b and f and not set.finish and f.position[1]<=q[1] and q[1]-f.position[1]<=M.RUN_OUT then
-        local back=math.min(q[1]-f.position[1],(rest[1]-q[1])/2);local g=M.ground(e,{rest[1]-back,rest[2]},50)
-        if g then f.position={rest[1]-back,g.q[2]};note=note..' FINISH moved to the new end.' end
+    -- It stays at the end of the course: as far from it as before, but on the last unbroken ground.
+    if at_end then
+        local chains=doc.run_chains(e,edit.run_of(e,last));local pts=chains[#chains].points
+        local x,y=rest[1]-math.min(q[1]-f.position[1],(rest[1]-pts[1][1])/2),nil
+        for i=2,#pts do
+            local u,v=pts[i-1],pts[i]
+            if v[1]-u[1]>1e-9 and x>=u[1] and x<=v[1] then local h=u[2]+(v[2]-u[2])*(x-u[1])/(v[1]-u[1]);if not y or h>y then y=h end end
+        end
+        if y then f.position={x,y};note=note..' FINISH moved to the new end.' end
     end
     return ids,note,not b and rest or nil
 end
@@ -280,20 +318,22 @@ local function trim(c)
         shapes[c]=nil;local at=M.shape(c)[side];local road=false
         for _,o in ipairs(c.objects) do if doc.terrain(o) and not wall(o) then road=true end end
         if not at or not road or not wall(find(c,at.id)) then break end
+        if c.ends then local next,prev=doc.links(c);c.ends[side]=(side=='entry' and next or prev)[at.id] end
         edit.remove(c,{at.id})
     end end
     shapes[c]=nil
 end
--- A passage from chosen objects: their own copy, starting at 0,0. e is not changed.
-function M.from(e,ids)
+-- A passage from chosen objects: their own copy, starting at 0,0. e is not changed. ends: see M.shape.
+function M.from(e,ids,ends)
     local set,list={},{}
     for _,id in ipairs(ids) do set[id]=true end
     for _,o in ipairs(e.objects) do if set[o.id] then list[#list+1]=o.id end end
     if #list==0 then return nil,'Select objects first.' end
-    local copy=doc.copy(e);local done={}
-    for _,id in ipairs(list) do if doc.terrain(find(copy,id)) and not done[id] then for _,x in ipairs(edit.run_of(copy,id)) do done[x]=true end;edit.orient(copy,id) end end
+    local copy=doc.copy(e);local memory=stroke.remember(copy);local done,any={}
+    for _,id in ipairs(list) do if doc.terrain(find(copy,id)) and not done[id] then for _,x in ipairs(edit.run_of(copy,id)) do done[x]=true end;edit.orient(copy,id);any=id end end
+    if any and memory.list[1] then stroke.follow(copy,memory,any) end
     local c=edit.copy(copy,list)
-    c.version,c.external_links=M.VERSION,{}
+    c.version,c.external_links,c.ends=M.VERSION,{},ends
     for _,o in ipairs(c.objects) do o.hidden,o.locked,o.path,o.pickup_id,o.indicator=nil,nil,nil,nil,nil end
     trim(c)
     local s=M.shape(c);shapes[c]=nil
@@ -302,7 +342,9 @@ function M.from(e,ids)
         -- Without a road the passage stands on the ground below it: its left end counts.
         local x,y=s.box[1],s.box[3];local g=M.ground(e,{x,y},12);p={x,g and math.abs(g.q[1]-x)<1e-6 and g.q[2] or y}
     end
-    for _,o in ipairs(copy.decorations and copy.decorations.items or {}) do if set[o.source] then c.decorations=c.decorations or {};c.decorations[#c.decorations+1]=o end end
+    for _,o in ipairs(copy.decorations and copy.decorations.items or {}) do if find(c,o.source) then
+        o.hidden,o.locked=nil,nil;c.decorations=c.decorations or {};c.decorations[#c.decorations+1]=o
+    end end
     local d={-p[1],-p[2]}
     for _,o in ipairs(c.objects) do edit.translate_object(o,d) end
     return c
@@ -330,19 +372,31 @@ function M.cut(e,p,q,within)
     local last,_,why=open(again)
     if why or not last then return nil,why or 'Drag further along the course.' end
     if memory.list[1] then stroke.follow(c,memory,first) end
-    local ids,joined={},false
-    for _,id in ipairs(edit.run_of(c,first)) do if id==first then joined=true end;if joined then ids[#ids+1]=id end;if id==last then break end end
-    local taken={};for _,id in ipairs(ids) do taken[id]=true end
-    if not taken[last] then for _,id in ipairs(edit.run_of(c,last)) do ids[#ids+1]=id;taken[id]=true;if id==last then break end end end
-    for _,run in ipairs(doc.runs(c)) do if not taken[run[1]] then
+    local ids,taken,rest,joined={},{},{},false
+    local function take(id) ids[#ids+1]=id;taken[id]=true end
+    local function within_range(id) local u,v=reach(find(c,id));return u>=x0-.05 and v<=x1+.05 end
+    -- The road from p to q; hidden pieces stay out, as everywhere.
+    local road={}
+    for _,id in ipairs(edit.run_of(c,first)) do if id==first then joined=true end;if joined then road[#road+1]=id end;if id==last then break end end
+    if road[#road]~=last then
+        for _,id in ipairs(edit.run_of(c,last)) do road[#road+1]=id;if id==last then break end end
+        for _,id in ipairs(road) do if not within_range(id) then return nil,'Drag along one road.' end end
+    end
+    for _,id in ipairs(road) do if not find(c,id).hidden then take(id) end end
+    for _,run in ipairs(doc.runs(c)) do
         local inside=true
-        for _,id in ipairs(run) do local u,v=reach(find(c,id));if taken[id] or find(c,id).hidden or u<x0-.05 or v>x1+.05 then inside=false end end
-        if inside then for _,id in ipairs(run) do ids[#ids+1]=id end end
+        for _,id in ipairs(run) do if taken[id] or find(c,id).hidden or not within_range(id) then inside=false end end
+        for _,id in ipairs(run) do if inside then take(id) elseif not taken[id] then rest[id]=true end end
+    end
+    for _,o in ipairs(c.objects) do if doc.outline(o) then
+        if not o.hidden and within_range(o.id) and belongs(c,foot(o),taken,rest,nil,o.id) then take(o.id) else rest[o.id]=true end
     end end
-    for _,o in ipairs(c.objects) do if not doc.terrain(o) and not o.hidden then
-        local u,v=reach(o);if u>=x0-.05 and (o.vertices and v<=x1+.05 or o.position and u<x1-.05) then ids[#ids+1]=o.id end
-    end end
-    return M.from(c,ids)
+    for _,o in ipairs(c.objects) do local at=o.position
+        if at and not o.hidden and at[1]>=x0-.05 and at[1]<x1-.05 and belongs(c,at,taken,rest) then ids[#ids+1]=o.id end
+    end
+    local items=c.decorations and c.decorations.items or {}
+    for i=#items,1,-1 do if items[i].hidden then table.remove(items,i) end end
+    return M.from(c,ids,{entry=first,exit=last})
 end
 -- Whether a stored passage can be placed at all: a level that holds only it has to be valid.
 function M.usable(c)

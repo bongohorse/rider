@@ -253,6 +253,8 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   addEventListener('pointerup', endMap); addEventListener('pointercancel', endMap);
   // Like the Defold editor buttons, a chrome button acts on press. preventDefault keeps keyboard focus on
   // the canvas (the editor treats canvas blur as focus loss).
+  // "Sure?" on a passage's delete button only waits for the next press on it: any other press takes it back.
+  addEventListener('pointerdown', e => { if (dropping && e.target.closest?.('[data-pdrop]')?.dataset.pdrop !== dropping) dropping = ''; }, true);
   root.addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || b.closest('.insp-host')) return;
     e.preventDefault();
@@ -270,7 +272,6 @@ body.rider-portrait #rider-chrome{visibility:hidden}
     if (b.dataset.dcat || b.dataset.dworld) { if (b.dataset.dcat) cat = b.dataset.dcat; else world = b.dataset.dworld; libKey = ''; library(state); return; }
     if (b.dataset.look) { look(b.dataset); document.querySelector('canvas')?.focus(); return; }
     if (b.dataset.pdrop) { if (dropping === b.dataset.pdrop) { dropping = ''; queue.push('pass_remove:' + b.dataset.pdrop); } else dropping = b.dataset.pdrop; libKey = ''; library(state); document.querySelector('canvas')?.focus(); return; }
-    dropping = '';
     if (b.dataset.fav) { const id = b.dataset.fav; if (favs.has(id)) favs.delete(id); else favs.add(id); try { localStorage.setItem(FAVS, JSON.stringify([...favs])); } catch (e) { /* favourites stay for this session */ } decorGrid(); return; }
     if (!b.dataset.cmd) return;
     if (menuOpen || newOpen) { menuOpen = newOpen = false; render(state); }
