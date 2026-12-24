@@ -9,7 +9,7 @@ local decorations=require 'main.decorations.source'
 -- CORNER: a click this close to the end of the ground means the end. FLAT: slopes that differ less than this meet
 -- directly; others are led over within EASE metres per unit of slope. MIN: the shortest passage.
 -- RUN_OUT: FINISH this close to the end of the course moves on to the new end. ACROSS: the widest gap a road leads across.
--- LIP: how far before a jump a stretch begins that is cut from its edge on.
+-- LIP: how much road a stretch keeps before a jump it begins with and behind one it ends with.
 local M={VERSION=1,CORNER=.5,FLAT=.02,EASE={per=10,min=2,max=12},MIN=2,RUN_OUT=15,CLIFF=4,ACROSS=25,LIP=.6}
 local find=edit.find
 local function clamp(v,a,b) return math.max(a,math.min(b,v)) end
@@ -202,8 +202,9 @@ end
 -- those whose ground is one of `mine`, the ground closest to their foot and not above them. A gap in a road counts as ground
 -- of the piece behind it, as high as its lower side: what hangs over a jump or bridges it goes with the road that lands there,
 -- however close another road is below. A gap lies between the end of a road and the start of the one nearest to it, each
--- with a partner of its own where there is one; where a road is only cut there is none. Ground a thing reaches down through counts as touched: a slack rope
--- bridge or a block sunk into the road belongs to it, and only among several of those the one at its foot counts. q: `mine` begins there. Returns belongs(x, foot, top, skip).
+-- with one partner; where a road is only cut there is none. A shape that reaches into ground from above or is sunk into it
+-- touches that ground as well: it counts as at most a metre from its foot, so what it really stands on comes first.
+-- q: `mine` begins there. Returns belongs(x, foot, top, skip), skip: the id if the thing is a shape itself.
 local function owner(e,mine,other,q)
     local units,ends={},{}
     local function unit(pts,id)
@@ -235,14 +236,13 @@ local function owner(e,mine,other,q)
         gaps[#gaps+1]={a=a,b=b,far=b.x0-a.x1+3*math.abs(b.left-a.right),i=i,j=j}
     end end end
     table.sort(gaps,function(u,v) if u.far~=v.far then return u.far<v.far elseif u.i~=v.i then return u.i<v.i end;return u.j<v.j end)
-    -- First each end with one partner, then those left over with their nearest one. Roads lead across to about the same
-    -- height, so height counts three times.
-    for pass=1,2 do for _,g in ipairs(gaps) do local a,b=g.a,g.b
-        if not g.used and (pass==1 and not a.to and not b.from or pass==2 and not (a.to and b.from)) then
-            g.used,a.to,b.from=true,a.to or b,b.from or a
+    -- Each end has one partner, the nearest pair first. Roads lead across to about the same height, so height counts three times.
+    for _,g in ipairs(gaps) do local a,b=g.a,g.b
+        if not a.to and not b.from then
+            a.to,b.from=b,a
             local y=math.min(a.right,b.left);unit({{a.x1,y},{b.x0,y}}).side=mine[b.id]==true
         end
-    end end
+    end
     for _,o in ipairs(e.objects) do local outline=doc.outline(o);if outline then local l={};for i=1,#outline do l[i]=outline[i] end;l[#l+1]=outline[1];unit(l,o.id) end end
     return function(x,foot,top,skip)
         local best={}
@@ -250,7 +250,7 @@ local function owner(e,mine,other,q)
             local side=u.side
             if u.id and u.id~=skip then if mine[u.id] then side=true elseif other[u.id] then side=false end end
             if side~=nil then
-                local function stand(y) local d=math.max(0,foot-y,y-top)+math.abs(y-foot)*1e-3;if y<=top+.3 and (not best[side] or d<best[side]) then best[side]=d end end
+                local function stand(y) local d=math.abs(y-foot);if skip and y>foot then d=math.min(d,1) end;if y<=top+.3 and (not best[side] or d<best[side]) then best[side]=d end end
                 local surface
                 for i=2,#u.pts do
                     local a,b=u.pts[i-1],u.pts[i];if a[1]>b[1] then a,b=b,a end
@@ -266,8 +266,11 @@ local function owner(e,mine,other,q)
         return best[false]==nil or best[true]~=nil and best[true]<=best[false]+1e-6
     end
 end
--- The lower and the upper edge of a thing.
-local function height(o) local a,b=math.huge,-math.huge;for _,p in ipairs(doc.drawn_outline(o) or {o.position}) do a,b=math.min(a,p[2]),math.max(b,p[2]) end;return a,b end
+-- The lower and the upper edge of a thing. A bridge stands on its ends, however far it sags.
+local function height(o)
+    if o.type=='bridge' then local y=o.position[2];return y+math.min(0,o.rise or 0),y+math.max(0,o.rise or 0) end
+    local a,b=math.huge,-math.huge;for _,p in ipairs(doc.drawn_outline(o) or {o.position}) do a,b=math.min(a,p[2]),math.max(b,p[2]) end;return a,b
+end
 -- The middle of a coin path: the path is one thing and goes with it.
 local function middle(b)
     local x0,x1=math.huge,-math.huge;for _,p in ipairs(b.points) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
@@ -410,6 +413,9 @@ function M.cut(e,p,q,within)
     -- At the end of a road the next one may begin without being connected.
     if a and not a.b then a=M.ground(e,a.q,.05,'right') or a end
     if b and not b.a then b=M.ground(e,b.q,.05,'left') or b end
+    -- From the edge of a jump, or up to where one lands: a little more road, so that the stretch holds the whole jump.
+    if a and not a.b and a.a then a=M.ground(e,{a.q[1]-M.LIP,a.q[2]-M.LIP*a.a},.5,'right') or a end
+    if b and not b.a and b.b then b=M.ground(e,{b.q[1]+M.LIP,b.q[2]+M.LIP*b.b},.5,'left') or b end
     if not a or not b then return nil,'Drag from ground to ground along the course.' end
     if b.q[1]-a.q[1]<M.MIN then return nil,'Drag further along the course.' end
     local c=doc.copy(e);local memory=stroke.remember(c)
@@ -423,12 +429,6 @@ function M.cut(e,p,q,within)
     end
     local _,first,err=open(a)
     if err then return nil,err end
-    if not first and doc.exit(find(c,a.id))[1]>doc.entry(find(c,a.id))[1]+2*M.LIP then
-        -- At the lip of a jump the stretch begins a little earlier, so that it begins with the jump.
-        a=M.ground(c,{a.q[1]-M.LIP,a.q[2]},within,'right')
-        if a then x0=a.q[1];_,first,err=open(a) end
-        if err then return nil,err end
-    end
     -- The first cut may have given the piece at q a new id.
     local again=M.ground(c,b.q,.05,'left')
     if not first or not again then return nil,'Drag from left to right along the course.' end

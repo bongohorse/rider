@@ -177,8 +177,23 @@ do
         d,e=level({line('o1',0,0,20,0),line('o2',26,0,120,0),line('o3',-5,-7,130,-7),hull('o4',{x,-4},{x+2,-4},{x+2,0},{x,0})});assert(types(assert(P.cut(e,{10,0},{60,0},4))).hull==1,'cut: block '..i)
         assert(P.insert(e,ready.hill,{10,0},4));valid(d);assert(E.find(e,'o4').vertices[1][1]==x+28,'block '..i)
     end
-    -- From the lip of a jump on: the stretch begins with the jump.
+    -- From the lip of a jump on, or up to its landing: the stretch holds the whole jump, also with a cliff or behind a Kicker.
     for _,x in ipairs({29.8,30}) do d,e=level({line('o1',0,0,30,0),line('o2',36,0,80,0),coin('o3',33,1.5)});c=assert(P.cut(e,{x,0},{60,0},4));s=P.shape(c);assert(#c.objects==3 and math.abs(s.exit.p[1]-30-P.LIP)<.05 and P.usable(c),'lip '..x) end
+    c=assert(P.cut(e,{10,0},{36.2,0},4));assert(types(c).coin==1 and math.abs(P.shape(c).exit.p[1]-26-P.LIP)<.05)
+    d,e=level({line('o1',0,0,30,0),line('o2',30,0,30,-4),line('o3',36,-4,36,0),line('o4',36,0,80,0),coin('o5',33,1.5)},{{from='o1',to='o2'},{from='o3',to='o4'}})
+    for _,at in ipairs({{30,60},{10,36}}) do c=assert(P.cut(e,{at[1],0},{at[2],0},4));assert(types(c).coin==1 and #c.objects==5 and P.usable(c),'cliff '..at[1]);for _,o in ipairs(c.objects) do assert(not o.position or o.position[1]>0) end end
+    d,e=level({line('o1',0,0,20,0),{id='o2',type='prefab',kind='kicker',at={20,0},params=require('main.editor.editor_prefab').defaults('kicker')}},{{from='o1',to='o2'}});local lip;for _,part in ipairs(D.parts(e.objects[2])) do lip=lip or part[#part] end
+    local top=lip;for _,p in ipairs(D.parts(e.objects[2])[1]) do if p[2]>top[2] or p[2]==top[2] and p[1]<top[1] then top=p end end;c=assert(P.cut(e,{top[1],top[2]},{D.exit(e.objects[2])[1],D.exit(e.objects[2])[2]},4));assert(P.usable(c) and #P.shape(c).lines>=2,'the jump of a Kicker')
+    -- A higher road that begins behind a jump, or a lone end above the course, adds no gap of its own.
+    d,e=level({line('o1',0,0,30,0),line('o2',37,-2,120,-2),line('o3',45,8,100,8),coin('o4',32,1.5),coin('o5',33.5,1.5),coin('o6',35,1.5)});assert(types(assert(P.cut(e,{10,0},{60,-2},4))).coin==3)
+    d,e=level({line('o1',0,0,60,0),line('o2',66,0,120,0),line('o3',10,6,45,6),coin('o4',52,1)});e.finish={position={57,0},direction=1};assert(P.insert(e,ready.hill,{30,6},4));valid(d);assert(E.find(e,'o4').position[1]==52 and e.finish.position[1]==57)
+    -- What hangs over a road or carries another one belongs to the road below it.
+    for _,y in ipairs({3,4,5.4}) do
+        d,e=level({line('o1',0,0,100,0),line('o2',10,y,90,y)});e.objects[3],e.next_id=assert(require('main.editor.editor_mechanisms').new_gadget({kind='pendulum',set={}},'o3',{50,0})),4;valid(d)
+        assert(types(assert(P.cut(e,{30,0},{70,0},2))).pendulum==1 and not types(assert(P.cut(e,{30,y},{70,y},1))).pendulum,'weight below a road at '..y)
+        assert(P.insert(e,ready.hill,{20,0},1));valid(d);assert(E.find(e,'o3').position[1]==78)
+    end
+    d,e=level({{id='o1',type='line',points={{0,0},{48,0},{51,-.6},{54,0},{100,0}}},line('o2',10,6,90,6),hull('o3',{49.5,0},{52.5,0},{52.5,6},{49.5,6})});assert(types(assert(P.cut(e,{30,0},{70,0},2))).hull==1 and not types(assert(P.cut(e,{30,6},{70,6},2))).hull)
     -- Decorations: the same places on a line drawn right to left, none on a wall that is left out, no marks, no hidden ones.
     d,e=level({line('o1',60,0,0,0)});decor(e,{item('d1','o1',10)});e.decorations.items[1].locked=true;c=assert(P.from(e,{'o1'}));local x=deco.resolve(D.parts(c.objects[1]),c.decorations[1].distance,0,false);assert(math.abs(x-50)<1e-6 and not c.decorations[1].locked and P.usable(c))
     e.decorations.items[1].hidden=true;assert(not assert(P.cut(e,{10,0},{55,0},4)).decorations)
