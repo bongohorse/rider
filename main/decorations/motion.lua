@@ -25,7 +25,7 @@ function M.attribute(asset,x,ppm)
     return (a.sway or 0)*ppm,(a.bob or 0)*ppm,2*math.pi/a.period,(x*M.WAVE)%(2*math.pi)
 end
 -- Where in its loop an animal at x metres begins and how fast it goes: a herd does not chew in step.
-function M.loop(x) return {offset=(x*.37)%1,playback_rate=M.calm() and 0 or .9+(x*.73)%1*.2} end
+function M.loop(x) if M.calm() then return {offset=0,playback_rate=0} end;return {offset=(x*.37)%1,playback_rate=.9+(x*.73)%1*.2} end
 -- How hard a car at vx m/s pushes, -PUSH..PUSH in the direction it drives.
 function M.push(vx) return math.max(-1,math.min(1,vx/M.PUSH_MPS))*M.PUSH end
 return M
