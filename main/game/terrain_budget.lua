@@ -49,9 +49,12 @@ function M.measure(d,solids)
     r.mesh_peak=2*r.sections -- retiring old + incoming, before end-of-frame deletion
     r.mesh_peak=r.mesh_peak+require('main.terrain_perspective.material').held_presets(d) -- hidden override chunks
     r.fences=#(d.decorations and d.decorations.fences or {})
-    r.depth=d.mechanisms and 1 or 0 -- one mesh for the depth of all course objects (gadget_depth.lua)
-    r.mesh_peak=r.mesh_peak+r.fences+r.depth
-    r.instances=r.sections+r.sprites+r.labels+r.fences+r.depth+mech.plain+M.RESERVE
+    r.mesh_peak=r.mesh_peak+r.fences
+    r.instances=r.sections+r.sprites+r.labels+r.fences+mech.plain+M.RESERVE
+    -- One mesh for the depth of all course objects (gadget_depth.lua). A picture only: a course that needs every last
+    -- place is not refused for it.
+    r.depth=d.mechanisms and r.mesh_peak<M.MESHES and r.instances<M.INSTANCES and 1 or 0
+    r.mesh_peak=r.mesh_peak+r.depth;r.instances=r.instances+r.depth
     -- Conservative CPU working envelope: retained editor arrays (including base colors),
     -- staging/replacement arrays, descriptors and two engine-owned buffer copies.
     r.cpu_estimate=r.vertices*working+r.physics_vertices*512+r.payload*2

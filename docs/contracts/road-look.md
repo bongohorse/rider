@@ -111,8 +111,11 @@ Experiment #698; Claudio decides whether it stays. Crates, boxes, planks, platfo
 
 - **Same depth as the road.** Every back edge comes from `projection.project` with the look values and the camera of the frame, 0.5 m deep. On a course without a perspective look the objects stay flat.
 - **Pictures only.** The front stays exactly where the body is; no body, joint, distance or time reads anything from here.
-- **What shows:** a face appears only when its back edge comes out on the side it looks to, so a rolling barrel shows one closed strip and a turning crate changes its faces without a jump. Light comes from the upper left as in every other picture. Lower things are drawn first, because the depth runs up the picture. A broken thing loses its depth.
-- **Cost:** one mesh and one instance per course with objects (counted in `terrain_budget.lua`), its buffer rewritten each frame with what stands in view: room for 24, 96 or 320 faces, more are left out. The road's ground is drawn before it, the pictures of the objects after it.
+- **What shows:** a face appears only when its back edge comes out on the side it looks to, so a rolling barrel shows one closed strip and a turning crate changes its faces without a jump. A conveyor shows only its top, because it lies in the road; the planks of a bridge show no ends, because they meet. Light comes from the upper left as in every other picture. A broken thing loses its depth.
+- **Order:** all depths run to one vanishing point (`M.vanishing`). Of two neighbours the one on its side of the line between them hides the other (`M.before`); the hidden one is drawn first. The unit test follows the look into the picture place by place and compares.
+- **Layers:** ground, bridge planks and posts, then this mesh, then the pictures of all other objects, the buggy and the coins.
+- **Glass sides are not see-through.** Sprites leave another blending behind (#632), so a half transparent mesh would change its brightness with whatever was drawn before it.
+- **Cost:** one mesh and one instance per course with objects. Its buffer has room for 24, 96 or 320 faces and is rewritten only when the camera or a thing moved; above 320 the nearest things lose their sides. When the budget (`terrain_budget.lua`) or the engine has no place left for the mesh, the course is played without depth instead of being refused.
 - **Pictures of the sides:** `main/gadgets/depth/sides.png`, one row per material, made by `tools/art/gadgets.py`.
 
 ## Consumer boundary
