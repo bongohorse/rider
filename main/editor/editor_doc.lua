@@ -746,19 +746,21 @@ end
 
 -- The authored extent {x0, x1, y0, y1}: both ends of every terrain and hull edge, labels, the START
 -- vehicle box and the FINISH segment (Fit level, LE6; R13 adds the margin to it).
-local function extent(e)
+local function extent(e,pictures)
     local b={math.huge,-math.huge,math.huge,-math.huge}
     local function add(x,y) b[1]=math.min(b[1],x);b[2]=math.max(b[2],x);b[3]=math.min(b[3],y);b[4]=math.max(b[4],y) end
     -- Both ends of every edge: an open line's last point is no edge's start.
     each_segment(e,function(a,b) add(a[1],a[2]);add(b[1],b[2]) end)
     for _,o in ipairs(e.objects) do if o.type=='label' or o.type=='coin' then add(o.position[1],o.position[2]);if o.type=='coin' then local r=require('main.game.coin_data').radius(o);add(o.position[1]-r,o.position[2]-r);add(o.position[1]+r,o.position[2]+r) end end end
     for _,r in ipairs(require('main.game.mechanism_data').extents(mechanisms.runtime(e))) do add(r[1],r[3]);add(r[2],r[4]) end
+    -- An effect is only a picture: Fit level shows it, the bounds do not follow it.
+    if pictures then for _,o in ipairs(e.objects) do if o.type=='effect' then local r=require('main.game.gadget_kinds').extents(o);add(r[1],r[3]);add(r[2],r[4]) end end end
     local s=e.start.position
     add(s[1]+M.VEHICLE[1],s[2]+M.VEHICLE[3]);add(s[1]+M.VEHICLE[2],s[2]+M.VEHICLE[4])
     if e.finish then local f=e.finish.position;add(f[1],f[2]-M.FINISH_BELOW);add(f[1],f[2]+M.FINISH_ABOVE) end
     return b
 end
-M.extent=extent
+function M.extent(e) return extent(e,true) end
 -- R13: bounds from terrain, hulls, labels, START (vehicle box) and FINISH segment plus a margin.
 local function bounds(e)
     local b=extent(e)

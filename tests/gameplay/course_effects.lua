@@ -77,4 +77,5 @@ local level={objects={{id='o1',type='line',points={{0,0},{50,0}}}},start={positi
 local before=doc.bounds(level);local far=effect();far.position={400,-60};level.objects[2]=far
 for i,v in ipairs(doc.bounds(level)) do near(v,before[i],'bound '..i) end
 assert(kinds.validate({compiled(far)},{},{-10,60,-20,30}),'and it may lie outside of them')
+assert(doc.extent(level)[2]>400 and doc.extent(level)[3]<-60,'Fit level shows it')
 print('PASS course effects: settings, colors, how many, how far, when they play')

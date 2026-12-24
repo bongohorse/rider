@@ -128,7 +128,10 @@ end
 function M.apply(self,o,key,value)
     if mech.gadget(o) and mech.same(o,key,value) then return end
     local lost=0;local ok,err=editor.commit(function(e) local done,why,n=mech.set(e,o.id,key,value);lost=n or 0;return done,why end,true)
-    if ok then self.ui_error=nil;editor.message=lost>0 and mech.let_go(lost) or '' else editor.message=kept(err) end
+    if not ok then editor.message=kept(err);return end
+    -- What was typed into another field and refused stays to be read.
+    if self.ui_error and self.ui_error.key~=key then self.ui_error.revision=editor.doc.editor.revision;return end
+    self.ui_error=nil;editor.message=lost>0 and mech.let_go(lost) or ''
 end
 -- Properties content of one selected mechanism: rows, disabled steps and the link actions.
 function M.fields(self,sel,fields,actions)

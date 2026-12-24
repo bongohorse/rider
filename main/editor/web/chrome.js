@@ -238,6 +238,8 @@ body.rider-portrait #rider-chrome{visibility:hidden}
     depth(s, true); libKey = ''; setTimeout(() => library(state));
   };
   addEventListener('pointerup', release, true); addEventListener('pointercancel', release, true);
+  // A press elsewhere closes the color picker of the browser: the chosen color is stored before that press does its work.
+  addEventListener('pointerdown', e => { const c = q('#rider-chrome-insp .insp-color[data-moved]'); if (c && c !== e.target) lookDrop(c); }, true);
   root.addEventListener('input', e => { if (e.target.matches('.lib-find')) { find = e.target.value; decorGrid(); } });
   root.addEventListener('keydown', e => { if (e.target.matches('.kf:not(.lib-find)') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); if (e.key === 'Escape' && e.target.matches('.pass-name')) e.target.value = e.target.defaultValue; document.querySelector('canvas')?.focus(); return; }
     if (e.target.matches('.lib-find') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); if (e.key === 'Escape') { find = e.target.value = ''; decorGrid(); } document.querySelector('canvas')?.focus(); } });

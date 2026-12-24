@@ -2166,13 +2166,16 @@ end
 -- A slider, color or list of a course object in the browser panel: moving previews, letting go is one Undo step.
 local function object_slide(self,name)
     local ok,v=pcall(json.decode,name:match("^[%a_]+:(.*)$"))
-    local o=ok and type(v)=="table" and type(v.key)=="string" and v.id==editor.selection and #editor.selected_ids()==1 and find(v.id)
-    if self.drag then return end
-    -- Letting go ends the preview, also when the object is no longer selected.
-    if name:sub(5,8)=="drop" then editor.set_preview(nil) end
-    if not o or not mui.is(o) then return end
-    if name:sub(5,8)=="drop" then mui.apply(self,o,v.key,v.value)
-    else local shown=mui.preview(o,v.key,v.value);if shown then editor.set_preview({[o.id]=shown}) end end
+    local o=ok and type(v)=="table" and type(v.key)=="string" and find(v.id)
+    -- The press that closes a color picker may already have picked something else or begun a drag on the course: what
+    -- was let go is stored all the same, after that drag (update).
+    if name:sub(5,8)=="drop" then
+        if self.drag then self.late_drop={name=name,opened=editor.opened};return end
+        editor.set_preview(nil)
+        if o and mui.is(o) then mui.apply(self,o,v.key,v.value) end
+    elseif o and mui.is(o) and not self.drag and v.id==editor.selection and #editor.selected_ids()==1 then
+        local shown=mui.preview(o,v.key,v.value);if shown then editor.set_preview({[o.id]=shown}) end
+    end
 end
 local function look_press(self,name)
     if not terrain_look.session then return end
@@ -3264,6 +3267,8 @@ function update(self,dt)
             chrome.status(cs.line)
             -- #175: the passages, again after a change of the own ones.
             if passage_tool.sent~=passage_tool.version() then passage_tool.sent=passage_tool.version();chrome.passages(passage_tool.tiles()) end
+            local late=self.late_drop
+            if late and not self.drag then self.late_drop=nil;if late.opened==editor.opened and editor.mode=="edit" then object_slide(self,late.name) end end
             for _,name in ipairs(chrome.take()) do
                 -- Same gates as a Defold button press: nothing runs behind a dialog, and a press while a
                 -- field is focused only confirms (or keeps) the field.
