@@ -26,7 +26,7 @@ Everything here is visual. It never writes collision, physics, replay or the fol
 - A level has one material, with optional Surface, Band and Fill overrides. Materials per section, material changes along the track and dark zones are later work.
 - **Surface** repeats along the track and shows one cross-section over its width, without repeating across it.
 - **Band** follows the driving line and shows once. It repeats along the track and is transparent below its art. On very steep slopes it compresses along the line; the Smooth Tool ([#564](https://github.com/bongohorse/rider/issues/564)) is the remedy, not a slope limit.
-- **Fill** lies in world coordinates and repeats, so it never stretches. Claudio chose this on 2026-11-05: "texture verzerrung will ich nicht".
+- **Fill** lies in world coordinates and repeats, so it never stretches. Claudio chose this on 2026-11-05: "texture verzerrung will ich nicht". Broad lighter and darker areas lie over it. A Fill without rows, joints or plates (`LOOSE` in `material.lua`, today Meadow) is also shown turned by 90 degrees in patches, so its stones do not repeat in rows (#661).
 - Surface and Band meet in one colour at the fold, without a hard light edge.
 - The textured route keeps its 52-byte vertex and no new vertex stream. Levels without a material stay byte-identical at 36 or 48 bytes, according to their profile.
 - The Surface art may have a frayed transparent far edge above an opaque lower zone. The contact side stays opaque, so the wheels never appear to touch a hole. Above image row 24 of 128 the art blends over whatever lies behind the run: the background or an earlier run. Below it the art lies over Fill.
@@ -81,6 +81,8 @@ Static light bakes into existing colour data and never follows the camera. It co
 | Fade below the line | `exp(-drop / 2.5 m)` |
 | Body darkening | `mix(0.7, 1, exp(-drop / 5 m))` |
 | Surface back edge | 0.86 |
+
+What stands behind the road shades it ([#661](https://github.com/bongohorse/rider/issues/661)): the ground shader darkens the Surface under the eight nearest decorations placed "Behind" with a picture of at least 1.4 m² at their size, except lamps and hidden things. Beyond eight, a shadow comes in over 3 m of the way, so none pops up. The shadow starts at the back edge, leans to the right away from the sun and ends a little below the driving line. `main/decorations/renderer.lua` (`shade`) picks them once a frame from what is on screen; the render script hands them to the ground as the constant `shade`. Nothing is baked into a level. Only a level with a material has these shadows. The ground is drawn in perspective and decorations are not, so far from the middle of the screen a shadow's back edge lies a little beside its tree.
 
 ## Vehicle shadow
 

@@ -26,6 +26,8 @@ function M.slot_parts(v)
     local width=math.floor(v/8)
     return v-width*8,width,.5+gain*.0125,shading/3.5
 end
+-- Fills without rows or joints: the shader may show them turned as well, against the 4 m repeat (#661).
+M.LOOSE={meadow=true}
 M.LIGHT={-.55,.83};M.LIGHT_SCALE=.9;M.LIGHT_MIN=.62;M.LIGHT_MAX=1.22;M.LIGHT_BACK=.86
 M.FLIPPED=4 -- added to a slot's face: see apply_preset
 M.BAND_START=.18 -- metres below the line where the side face begins (terrain_geometry EDGE)

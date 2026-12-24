@@ -431,10 +431,13 @@ local function update_decorations(self)
     renderer.update(s,c.x,c.y,1/p.m00,1/p.m11)
     if html5 and sys.get_engine_info().is_debug and sys.get_config_string("rider.gym_test","")~="" then html5.run("window.riderDecorationState="..json.encode(renderer.report(s))) end
 end
--- The wind runs in real time and stands still while a run is paused; the render script hands it to every decoration (#662).
+-- The wind runs in real time and stands still while a run is paused; the render script hands it to every decoration (#662)
+-- and the shadows of what stands behind the road to the ground (#661). A level without decorations clears both once.
 local function update_wind(self)
     local motion=require('main.decorations.motion')
-    if not self.decorations or #self.decorations.items==0 or motion.calm() then return end
+    local any=self.decorations~=nil and #self.decorations.items>0
+    if not any and self.wind_sent==false then return end
+    self.wind_sent=any
     local now=socket.gettime();local dt=math.min(.1,now-(self.wind_clock or now));self.wind_clock=now
     if self.edit or not self.paused then self.wind_time=(self.wind_time or 0)+dt*(self.edit and 1 or self.time_factor or 1) end
     local x,push=0,0
@@ -442,7 +445,8 @@ local function update_wind(self)
         x=go.get_position(self.vehicle.ids.chassis).x
         push=motion.push(feel.metres(b2d.body.get_linear_velocity(self.vehicle.chassis).x))
     end
-    msg.post("@render:","wind",{time=self.wind_time,x=x,push=push,reach=motion.REACH/sys.get_config_number("physics.scale",.01)})
+    msg.post("@render:","wind",{time=self.wind_time or 0,x=x,push=push,reach=motion.REACH/sys.get_config_number("physics.scale",.01),
+        shade=any and require("main.decorations.renderer").shade(self.decorations,go.get_position("/camera").x) or nil})
 end
 local function update_backgrounds(self)
     update_decorations(self)
