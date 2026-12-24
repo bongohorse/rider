@@ -198,48 +198,69 @@ local function set_end(o,first,p)
     elseif first then o.at={p[1],p[2]} end
 end
 -- Which things belong to the pieces in `mine` and not to those in `other` (id -> true; a shape may join one of them later):
--- those whose closest ground below is one of `mine`. A road leads straight across its gaps, as high as the lower side: what
--- hangs over a jump or bridges it belongs to that road, however close another one is below. q: `mine` begins there.
--- Returns belongs(x, top, skip): top is the upper edge of the thing, so one that is sunk into the ground still stands on it.
+-- those whose ground is one of `mine`, the ground closest to their foot and not above them. A gap in a road counts as ground
+-- of the piece behind it, as high as its lower side: what hangs over a jump or bridges it goes with the road that lands there,
+-- however close another road is below. A gap lies between the end of a road and the start of one that are nearest to each other;
+-- where a road is only cut there is none. q: `mine` begins there. Returns belongs(x, foot, top, skip).
 local function owner(e,mine,other,q)
-    local units={}
-    local function unit(pts,side,id)
-        local u={pts=pts,side=side,id=id,x0=math.huge,x1=-math.huge,l=-math.huge,r=-math.huge}
+    local units,ends={},{}
+    local function unit(pts,id)
+        local u={pts=pts,id=id,x0=math.huge,x1=-math.huge}
         for _,p in ipairs(pts) do u.x0,u.x1=math.min(u.x0,p[1]),math.max(u.x1,p[1]) end
-        for _,p in ipairs(pts) do if p[1]<=u.x0+.05 then u.l=math.max(u.l,p[2]) end;if p[1]>=u.x1-.05 then u.r=math.max(u.r,p[2]) end end
-        units[#units+1]=u
+        units[#units+1]=u;return u
     end
-    if q then unit({q,q},true) end
+    if q then unit({q,q}).side=true end
     for _,run in ipairs(doc.runs(e)) do for _,chain in ipairs(doc.run_chains(e,run)) do
-        local pts,side
-        for i=2,#chain.points do
+        local all,pts,side=chain.points,nil,nil
+        for i=2,#all do
             local s=mine[chain.owner[i]]==true
-            if s~=side then if pts then unit(pts,side) end;pts,side={chain.points[i-1]},s end
-            pts[#pts+1]=chain.points[i]
+            if s~=side then if pts then unit(pts).side=side end;pts,side={all[i-1]},s end
+            pts[#pts+1]=all[i]
         end
-        if pts then unit(pts,side) end
+        if pts then
+            unit(pts).side=side
+            local x0,x1=math.huge,-math.huge;local c={left=-math.huge,right=-math.huge}
+            for _,p in ipairs(all) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
+            for i,p in ipairs(all) do
+                if p[1]<=x0+.05 then c.left=math.max(c.left,p[2]);c.id=chain.owner[i] end
+                if p[1]>=x1-.05 then c.right=math.max(c.right,p[2]) end
+            end
+            c.x0,c.x1=x0,x1;ends[#ends+1]=c
+        end
     end end
-    for _,o in ipairs(e.objects) do local outline=doc.outline(o);if outline then local l={};for i=1,#outline do l[i]=outline[i] end;l[#l+1]=outline[1];unit(l,nil,o.id) end end
-    return function(x,top,skip)
+    for _,a in ipairs(ends) do for _,b in ipairs(ends) do if a~=b and b.x0>=a.x1 and b.x0-a.x1<=M.ACROSS then
+        local far=b.x0-a.x1+math.abs(b.left-a.right)
+        if not a.far or far<a.far then a.far,a.to=far,b end
+        if not b.near or far<b.near then b.near,b.from=far,a end
+    end end end
+    for _,a in ipairs(ends) do local b=a.to
+        if b and b.from==a then local y=math.min(a.right,b.left);unit({{a.x1,y},{b.x0,y}}).side=mine[b.id]==true end
+    end
+    for _,o in ipairs(e.objects) do local outline=doc.outline(o);if outline then local l={};for i=1,#outline do l[i]=outline[i] end;l[#l+1]=outline[1];unit(l,o.id) end end
+    return function(x,foot,top,skip)
         local best={}
-        local function see(side,y) if y<=top+.3 and (not best[side] or y>best[side]) then best[side]=y end end
-        for _,u in ipairs(units) do
+        for _,u in ipairs(units) do if x>=u.x0 and x<=u.x1 then
             local side=u.side
             if u.id and u.id~=skip then if mine[u.id] then side=true elseif other[u.id] then side=false end end
-            if side~=nil and x>=u.x0 and x<=u.x1 then
+            if side~=nil then
+                local function stand(y) local d=math.abs(y-foot);if y<=top+.3 and (not best[side] or d<best[side]) then best[side]=d end end
+                local surface
                 for i=2,#u.pts do
                     local a,b=u.pts[i-1],u.pts[i];if a[1]>b[1] then a,b=b,a end
-                    if x>=a[1] and x<=b[1] then see(side,b[1]-a[1]<1e-9 and math.max(a[2],b[2]) or a[2]+(b[2]-a[2])*(x-a[1])/(b[1]-a[1])) end
+                    if x>=a[1] and x<=b[1] then
+                        local y=b[1]-a[1]<1e-9 and math.max(a[2],b[2]) or a[2]+(b[2]-a[2])*(x-a[1])/(b[1]-a[1])
+                        -- Things stand on the upper side of a shape.
+                        if u.id then surface=math.max(surface or y,y) else stand(y) end
+                    end
                 end
+                if surface then stand(surface) end
             end
-            if side~=nil and not u.id and u.x1<=x and x-u.x1<=M.ACROSS then
-                for _,v in ipairs(units) do if v.side==side and v.x0>=x and v.x0-u.x1<=M.ACROSS then see(side,math.min(u.r,v.l)) end end
-            end
-        end
-        return best[false]==nil or best[true]~=nil and best[true]>=best[false]-1e-6
+        end end
+        return best[false]==nil or best[true]~=nil and best[true]<=best[false]+1e-6
     end
 end
-local function top(o) local y=-math.huge;for _,p in ipairs(doc.drawn_outline(o) or {o.position}) do y=math.max(y,p[2]) end;return y end
+-- The lower and the upper edge of a thing.
+local function height(o) local a,b=math.huge,-math.huge;for _,p in ipairs(doc.drawn_outline(o) or {o.position}) do a,b=math.min(a,p[2]),math.max(b,p[2]) end;return a,b end
 -- The middle of a coin path: the path is one thing and goes with it.
 local function middle(b)
     local x0,x1=math.huge,-math.huge;for _,p in ipairs(b.points) do x0,x1=math.min(x0,p[1]),math.max(x1,p[1]) end
@@ -264,20 +285,20 @@ local function behind(e,q,first,own)
         if x0<x-.05 and x1>x+.05 then passes=true end
     end end
     local belongs
-    local function goes(at,y,skip)
+    local function goes(at,foot,top,skip)
         if at<x-.05 then return false elseif not passes then return true end
         belongs=belongs or owner(e,move,stay,q)
-        return belongs(math.max(at,x),y,skip)
+        return belongs(math.max(at,x),foot,top,skip)
     end
     for _,o in ipairs(e.objects) do if doc.outline(o) then
-        local x0,x1=reach(o);if x0>=x-.05 and goes((x0+x1)/2,top(o),o.id) then move[o.id]=true else stay[o.id]=true;passes=passes or x1>x+.05 end
+        local x0,x1=reach(o);local foot,top=height(o);if x0>=x-.05 and goes((x0+x1)/2,foot,top,o.id) then move[o.id]=true else stay[o.id]=true;passes=passes or x1>x+.05 end
     end end
     local paths={}
-    for _,b in ipairs(e.coin_paths and e.coin_paths.items or {}) do local m=middle(b);paths[b.id]=m[1]>=x and goes(m[1],m[2]) end
+    for _,b in ipairs(e.coin_paths and e.coin_paths.items or {}) do local m=middle(b);paths[b.id]=m[1]>=x and goes(m[1],m[2],m[2]) end
     for _,o in ipairs(e.objects) do if o.position then
-        if o.path then if paths[o.path] then move[o.id]=true end elseif goes(o.position[1],top(o)) then move[o.id]=true end
+        if o.path then if paths[o.path] then move[o.id]=true end elseif goes(o.position[1],height(o)) then move[o.id]=true end
     end end
-    return {objects=move,paths=paths,start=goes(e.start.position[1],e.start.position[2]),finish=e.finish and goes(e.finish.position[1],e.finish.position[2])}
+    return {objects=move,paths=paths,start=goes(e.start.position[1],e.start.position[2],e.start.position[2]),finish=e.finish and goes(e.finish.position[1],e.finish.position[2],e.finish.position[2])}
 end
 local function shift(e,set,d)
     for _,o in ipairs(e.objects) do if set.objects[o.id] then edit.translate_object(o,d) end end
@@ -308,7 +329,7 @@ function M.insert(e,c,p,within)
     if f and not b and f.position[1]<=q[1] and q[1]-f.position[1]<=M.RUN_OUT then
         for _,o in ipairs(e.objects) do if doc.terrain(o) or doc.outline(o) then others[o.id]=true end end
         for _,id in ipairs(own) do ours[id],others[id]=true,nil end
-        at_end=owner(e,ours,others)(f.position[1],f.position[2])
+        at_end=owner(e,ours,others)(f.position[1],f.position[2],f.position[2])
     end
     if a and b then unlink(e,a,b) end
     local l=layout(s,q,a and stroke.slope(e,a,'in'),b and stroke.slope(e,b,'out'))
@@ -379,6 +400,9 @@ end
 function M.cut(e,p,q,within)
     if p[1]>q[1] then p,q=q,p end
     local a,b=M.ground(e,p,within,'right'),M.ground(e,q,within,'left')
+    -- At the end of a road the next one may begin without being connected.
+    if a and not a.b then a=M.ground(e,a.q,.05,'right') or a end
+    if b and not b.a then b=M.ground(e,b.q,.05,'left') or b end
     if not a or not b then return nil,'Drag from ground to ground along the course.' end
     if b.q[1]-a.q[1]<M.MIN then return nil,'Drag further along the course.' end
     local c=doc.copy(e);local memory=stroke.remember(c)
@@ -416,11 +440,11 @@ function M.cut(e,p,q,within)
     end
     local belongs=owner(c,taken,rest)
     for _,o in ipairs(c.objects) do if doc.outline(o) then
-        local u,v=reach(o)
-        if not o.hidden and within_range(o.id) and belongs((u+v)/2,top(o),o.id) then take(o.id) else rest[o.id]=true end
+        local u,v=reach(o);local foot,top=height(o)
+        if not o.hidden and within_range(o.id) and belongs((u+v)/2,foot,top,o.id) then take(o.id) else rest[o.id]=true end
     end end
     for _,o in ipairs(c.objects) do local at=o.position
-        if at and not o.hidden and at[1]>=x0-.05 and at[1]<x1-.05 and belongs(math.max(at[1],x0),top(o)) then ids[#ids+1]=o.id end
+        if at and not o.hidden and at[1]>=x0-.05 and at[1]<x1-.05 and belongs(math.max(at[1],x0),height(o)) then ids[#ids+1]=o.id end
     end
     local items=c.decorations and c.decorations.items or {}
     for i=#items,1,-1 do if items[i].hidden then table.remove(items,i) end end

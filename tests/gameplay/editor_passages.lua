@@ -156,6 +156,16 @@ do
     e.objects[3],e.next_id=coin('o3',mid,11),4;valid(d);assert(far[1]>mid and P.insert(e,ready.hill,{mid-1,0},4));valid(d);assert(E.find(e,'o3').position[1]==mid,'the coin left its jump')
     -- Two roads that only touch: a stretch up to that point is the left one, also if the right one was drawn first.
     d,e=level({line('o1',30,0,60,0),line('o2',0,0,30,0)});s=P.shape(assert(P.cut(e,{10,0},{30,0},4)));assert(s.exit.p[1]==20);s=P.shape(assert(P.cut(e,{30,0},{50,0},4)));assert(s.exit.p[1]==20)
+    -- A stretch cut out of a hollow keeps what lies in it: a cut is no gap of the road around it.
+    d,e=level({{id='o1',type='line',points={{0,0},{10,0},{20,-3},{30,0},{60,0}}},coin('o2',12,.4),coin('o3',16,-.8),coin('o4',20,-2),coin('o5',24,-.8),coin('o6',28,.4)});assert(types(assert(P.cut(e,{8,0},{32,0},4))).coin==5)
+    d,e=level({{id='o1',type='line',points={{0,0},{20,0},{60,-12},{120,-12}}},line('o2',36,6,120,6),coin('o3',30,-2),coin('o4',50,-8),coin('o5',70,-11)});assert(types(assert(P.cut(e,{20,0},{80,-12},4))).coin==3)
+    d,e=level({line('o1',0,0,60,0)});assert(P.insert(e,ready.valley,{20,0},4));local n=0;for _,o in ipairs(e.objects) do if o.type=='coin' then n=n+1 end end;local all=P.shape(ready.valley).exit.p[1];assert(n>0 and types(assert(P.cut(e,{19,0},{21+all,0},4))).coin==n)
+    -- Coins on a lower road that stays, before and over its gap; and one on the opened road below the jump of a Kicker.
+    d,e=level({line('o1',0,0,120,0),line('o2',0,-10,30,-10),line('o3',36,-10,120,-10),coin('o4',22,-9),coin('o5',29,-9)});assert(P.insert(e,ready.hill,{20,0},4));valid(d);assert(E.find(e,'o4').position[1]==22 and E.find(e,'o5').position[1]==29)
+    d,e=level({{id='o1',type='line',points={{0,0},{20,0},{60,-12},{90,-12}}},{id='o2',type='prefab',kind='kicker',at={17.5,8},params=require('main.editor.editor_prefab').defaults('kicker')},coin('o3',22,.4),coin('o4',23,.1)});assert(P.insert(e,ready.hill,{20,0},4));valid(d);local moved=-math.huge;for _,o in ipairs(e.objects) do if D.terrain(o) then moved=math.max(moved,D.exit(o)[1]-90) end end;assert(math.abs(E.find(e,'o3').position[1]-22-moved)<1e-9 and math.abs(E.find(e,'o4').position[1]-23-moved)<1e-9)
+    -- A pillar belongs to the road it stands on, not to the one it carries.
+    d,e=level({line('o1',0,0,100,0),line('o2',10,8,90,8),hull('o3',{50,0},{52,0},{52,8},{50,8})});assert(types(assert(P.cut(e,{40,0},{60,0},4))).hull==1 and not types(assert(P.cut(e,{40,8},{60,8},4))).hull)
+    d,e=level({line('o1',0,0,30,0),line('o2',30,0,60,0)});for _,x in ipairs({29.8,30,30.2}) do assert(math.abs(P.shape(assert(P.cut(e,{x,0},{50,0},4))).exit.p[1]-20)<.5) end
     -- Decorations: the same places on a line drawn right to left, none on a wall that is left out, no marks, no hidden ones.
     d,e=level({line('o1',60,0,0,0)});decor(e,{item('d1','o1',10)});e.decorations.items[1].locked=true;c=assert(P.from(e,{'o1'}));local x=deco.resolve(D.parts(c.objects[1]),c.decorations[1].distance,0,false);assert(math.abs(x-50)<1e-6 and not c.decorations[1].locked and P.usable(c))
     e.decorations.items[1].hidden=true;assert(not assert(P.cut(e,{10,0},{55,0},4)).decorations)
