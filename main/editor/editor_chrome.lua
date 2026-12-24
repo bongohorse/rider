@@ -29,6 +29,8 @@ function M.palette(list)
 end
 -- #689: the Objects tab's groups and tiles (pictures included), sent once.
 function M.things(list) if M.loaded then html5.run('window.riderChrome.things('..json.encode(list)..')') end end
+-- #175: the Passages tab: {groups, items (ready), own}, each with its outline.
+function M.passages(list) if M.loaded then html5.run('window.riderChrome.passages('..json.encode(list)..')') end end
 -- #705: true once after the Decor search took the keyboard from the canvas (that blur is not a window switch).
 function M.took_focus() return M.loaded and html5.run('window.riderChrome.tookFocus()')=='true' end
 -- #706: Background and Texture presets (thumbnails included) for the library tabs, sent once.

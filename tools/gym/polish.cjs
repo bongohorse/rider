@@ -115,6 +115,9 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
    checkpoint('start:terrain_pen_editor');
    await require('../gameplay/check_terrain_pen_editor.cjs')(h);
    checkpoint('done:terrain_pen_editor');
+   checkpoint('start:passages_editor');
+   await require('../gameplay/check_passages_editor.cjs')(h);
+   checkpoint('done:passages_editor');
    checkpoint('start:drop_editor');
    await require('../gameplay/check_drop_editor.cjs')(h);
    checkpoint('done:drop_editor');

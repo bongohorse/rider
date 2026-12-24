@@ -1,0 +1,108 @@
+-- #175: a passage opens the course where it is placed and moves the rest on; nothing is replaced, joints meet, slopes run on.
+local D=require 'main.editor.editor_doc';local E=require 'main.editor.editor_edit';local P=require 'main.editor.editor_passages';local R=require 'main.editor.editor_passages_ready'
+local S=require 'main.editor.editor_stroke';local deco=require 'main.decorations.source'
+sys=sys or {get_config_number=function(_,d) return d end,get_engine_info=function() return {is_debug=false} end,get_config_int=function(_,d) return d end,get_config_string=function(_,d) return d end}
+local function level(objects,connections)
+    local d=D.blank('p','P');local e=d.editor;e.start.position={-2,1};e.objects=objects;e.connections=connections or {};e.next_id=#objects+1;assert(D.validate(d));return d,e
+end
+local function text(v) if type(v)~='table' then return tostring(v) end;local k={};for n in pairs(v) do k[#k+1]=n end;table.sort(k,function(a,b) return tostring(a)<tostring(b) end);for i,n in ipairs(k) do k[i]=tostring(n)..'='..text(v[n]) end;return '{'..table.concat(k,',')..'}' end
+local function valid(d) D.refresh_version(d.editor);local ok,err=D.validate(d);assert(ok,err);local errors=D.problems(d.editor);return errors end
+local function chain(e,id) local out={};local all=D.run_chains(e,E.run_of(e,id));for _,c in ipairs(all) do for _,p in ipairs(c.points) do out[#out+1]=p end end;return out,#all end
+-- The largest turn between two neighbouring samples within x0..x1, in degrees.
+local function kink(pts,x0,x1)
+    local worst=0
+    for i=2,#pts-1 do if pts[i][1]>=x0 and pts[i][1]<=x1 then
+        local a,b,c=pts[i-1],pts[i],pts[i+1];local u,v=math.atan2(b[2]-a[2],b[1]-a[1]),math.atan2(c[2]-b[2],c[1]-b[1]);worst=math.max(worst,math.abs(math.deg(v-u)))
+    end end
+    return worst
+end
+local ready={};for _,s in ipairs(R.items) do ready[s.id]=P.build(s) end
+-- 1. Every ready passage is valid on its own, starts at 0,0 and stands on flat ground without a problem that blocks Play.
+for _,spec in ipairs(R.items) do
+    local c=ready[spec.id];assert(P.usable(c));local s=P.shape(c)
+    assert(s.entry.p[1]==0 and s.entry.p[2]==0 and s.entry.slope==0 and s.exit.slope==0,spec.id)
+    local d,e=level({{id='o1',type='line',points={{-10,0},{60,0}}}});e.finish={position={55,0},direction=1}
+    local before=#D.problems(e);local ids,note=P.insert(e,c,{20,1},4);assert(ids,note);local problems=valid(d)
+    for i=before+1,#problems do assert(not problems[i].error,spec.id..': '..tostring(problems[i].text)) end
+    local w=s.exit.p[1];assert(math.abs(e.finish.position[1]-55-w)<1e-9 and math.abs(e.finish.position[2]-s.exit.p[2])<1e-9,spec.id..' moves FINISH on')
+    assert(e.start.position[1]==-2 and e.start.position[2]==1)
+end
+-- 2. In a slope: led over without a corner, the ground in front untouched, everything behind moved by the same amount.
+do
+    local curve={id='o1',type='curve',anchors=P.anchors({{-20,0,0},{20,6,20},{60,0,-5},{90,0,0}})}
+    local d,e=level({curve,{id='o2',type='coin',position={0,4},pickup_id='coin-o2'},{id='o3',type='coin',position={50,6},pickup_id='coin-o3'},{id='o4',type='label',position={70,5},text='hi'}})
+    e.finish={position={80,0},direction=1};e.decorations={version=1,next_id=4,items={{id='d1',source='o1',distance=10,offset=0,placement='front',tilt=false,asset='cone'},{id='d2',source='o1',distance=80,offset=0,placement='front',tilt=false,asset='cone'},
+        {id='d3',source='o1',distance=20,to=60,offset=0,placement='front',tilt=false,asset='fence-wood'}}}
+    valid(d);local was=chain(e,'o1');local parts=D.parts(e.objects[1]);local function where(b) return {deco.resolve(D.parts(assert(E.find(e,b.source))),b.distance,0,false)} end
+    local w1,w2=where(e.decorations.items[1]),where(e.decorations.items[2])
+    local ids,note=P.insert(e,ready.table,{25,8},4);assert(ids and note:find('moved on'),note);valid(d);assert(#parts==1)
+    local now,chains=chain(e,'o1');assert(chains==1)
+    for _,p in ipairs(was) do if p[1]<24 then local ok=false;for i=2,#now do local a,b=now[i-1],now[i];if a[1]<=p[1] and p[1]<=b[1] and math.abs(a[2]+(b[2]-a[2])*(p[1]-a[1])/(b[1]-a[1])-p[2])<.03 then ok=true end end;assert(ok,'the ground in front moved at '..p[1]) end end
+    local dx,dy=e.finish.position[1]-80,e.finish.position[2];assert(dx>29 and dx<50)
+    assert(math.abs(now[#now][1]-90-dx)<1e-6 and math.abs(now[#now][2]-dy)<1e-6)
+    local coins={};for _,o in ipairs(e.objects) do coins[o.id]=o.position end
+    assert(coins.o2[1]==0 and math.abs(coins.o3[1]-50-dx)<1e-9 and math.abs(coins.o3[2]-6-dy)<1e-9 and math.abs(coins.o4[1]-70-dx)<1e-9)
+    local n1,n2=where(e.decorations.items[1]),where(e.decorations.items[2]);assert(math.abs(n1[1]-w1[1])<.02 and math.abs(n2[1]-w2[1]-dx)<.02 and math.abs(n2[2]-w2[2]-dy)<.02,'decorations go with their ground')
+    -- Around both joints the road turns no more sharply than a smooth curve does.
+    assert(kink(now,23,33)<6 and kink(now,25+dx-8,25+dx+2)<6,string.format('a corner at a joint: %.1f %.1f',kink(now,23,33),kink(now,25+dx-8,25+dx+2)))
+end
+-- 3. Passages one after the other at the end of a new course: FINISH stays at its end.
+do
+    local d,e=level({{id='o1',type='line',points={{-10,0},{60,0}}}});e.finish={position={55,0},direction=1}
+    for _,id in ipairs({'hill','gap','bridge','climb','islands'}) do
+        local pts=D.run_chains(e,E.run_of(e,'o1'));local x=-math.huge
+        for _,o in ipairs(e.objects) do if D.terrain(o) then for _,p in ipairs(D.path(o)) do x=math.max(x,p[1]) end end end
+        local end_y;for _,o in ipairs(e.objects) do if D.terrain(o) then for _,p in ipairs(D.path(o)) do if p[1]==x then end_y=p[2] end end end end
+        local ids,note=P.insert(e,ready[id],{x+1,end_y+1},4);assert(ids and note:find('FINISH'),note);valid(d);assert(pts)
+        local last=-math.huge;for _,o in ipairs(e.objects) do if D.terrain(o) then for _,p in ipairs(D.path(o)) do last=math.max(last,p[1]) end end end
+        assert(math.abs(last-e.finish.position[1]-5)<1e-6)
+    end
+    for _,p in ipairs(D.problems(e)) do assert(not p.error,p.text) end
+end
+-- 4. At a gap's edge, in front of a run, on a line drawn right to left, on a prefab and in the air.
+do
+    local d,e=level({{id='o1',type='line',points={{0,0},{20,0}}},{id='o2',type='line',points={{20,0},{20,-4}}},{id='o3',type='line',points={{26,-4},{26,0}}},{id='o4',type='line',points={{26,0},{60,0}}}},{{from='o1',to='o2'},{from='o3',to='o4'}})
+    assert(P.insert(e,ready.hill,{19.8,.2},4));valid(d);local x={D.reach};x=E.find(e,'o2').points;assert(x[1][1]==48 and x[1][2]==0 and x[2][2]==-4 and E.find(e,'o3').points[1][1]==54,'the gap is kept')
+    assert(E.find(e,'o1').type=='line','a whole piece stays what it is')
+    d,e=level({{id='o1',type='line',points={{0,0},{20,0}}}});assert(P.insert(e,ready.hill,{-1,.5},4));valid(d);assert(E.find(e,'o1').points[1][1]==28 and e.start.position[1]==-2)
+    d,e=level({{id='o1',type='line',points={{60,0},{0,0}}}});assert(P.insert(e,ready.hill,{30,0},4));valid(d);local pts=chain(e,'o1');assert(pts[1][1]==0 and math.abs(pts[#pts][1]-88)<1e-6)
+    d,e=level({{id='o1',type='line',points={{0,0},{20,0}}}});local id=assert(E.add_prefab(e,'wave',require('main.editor.editor_prefab').defaults and require('main.editor.editor_prefab').defaults('wave') or nil,{20,0},{id='o1',index=2}));local a=D.exit(E.find(e,id));assert(P.insert(e,ready.hill,{(20+a[1])/2,1},4));valid(d)
+    d,e=level({{id='o1',type='line',points={{0,0},{20,0}}}});local kept=text(e.objects[1]);local ids,note=P.insert(e,ready.hill,{5,20},4);assert(ids and note:find('own') and text(e.objects[1])==kept and #e.connections==0);valid(d)
+    ids=P.insert(e,ready.hill,{5,.5});assert(ids and text(e.objects[1])==kept and #e.connections==0,'Ctrl never joins')
+end
+-- 5. A road above stays with what stands on it, a coin path stays whole, a locked piece behind the place refuses.
+do
+    local d,e=level({{id='o1',type='line',points={{0,0},{80,0}}},{id='o2',type='line',points={{10,8},{70,8}}},{id='o3',type='coin',position={50,9},pickup_id='coin-o3'},{id='o4',type='coin',position={50,1},pickup_id='coin-o4'}})
+    assert(P.insert(e,ready.hill,{30,0},4));valid(d);assert(E.find(e,'o2').points[1][1]==10 and E.find(e,'o3').position[1]==50 and E.find(e,'o4').position[1]==78)
+    d,e=level({{id='o1',type='line',points={{0,0},{80,0}}},{id='o2',type='line',locked=true,points={{90,0},{99,0}}}});local before=D.copy(e);assert(P.insert(e,ready.hill,{30,0},4));assert(D.lock_conflict(before,e))
+end
+-- 6. A stretch cut out of a course: the level does not change, everything on it comes along, and it can be placed elsewhere.
+do
+    local d,e=level({{id='o1',type='curve',anchors=P.anchors({{-20,0,0},{20,6,0},{60,0,0},{90,0,0}})},{id='o2',type='coin',position={20,7},pickup_id='coin-o2'},{id='o3',type='coin',position={70,1},pickup_id='coin-o3'}})
+    e.decorations={version=1,next_id=2,items={{id='d1',source='o1',distance=41,offset=0,placement='front',tilt=false,asset='cone'}}};valid(d);local before=text(e)
+    local tree={deco.resolve(D.parts(e.objects[1]),41,0,false)}
+    local c=assert(P.cut(e,{40,2},{5,3},4));assert(text(e)==before,'the level changed');assert(P.usable(c));local s=P.shape(c)
+    assert(s.entry.p[1]==0 and s.entry.p[2]==0 and math.abs(s.exit.p[1]-35)<.01 and #c.objects==2 and #c.decorations==1)
+    local coin;for _,o in ipairs(c.objects) do if o.type=='coin' then coin=o end end;assert(math.abs(coin.position[1]-15)<.01)
+    local d2,e2=level({{id='o1',type='line',points={{-10,0},{60,0}}}});assert(P.insert(e2,c,{20,0},4));valid(d2);local b=e2.decorations.items[1];local u,v=deco.resolve(D.parts(E.find(e2,b.source)),b.distance,0,false)
+    local coin2;for _,o in ipairs(e2.objects) do if o.type=='coin' then coin2=o.position end end
+    assert(math.abs((u-coin2[1])-(tree[1]-20))<.03 and math.abs((v-coin2[2])-(tree[2]-7))<.03,'the tree stands where it stood')
+    -- Placed twice: two independent copies.
+    assert(P.insert(e2,c,{80,-5},14));valid(d2);local n=0;for _,o in ipairs(e2.objects) do if o.type=='coin' then n=n+1 end end;assert(n==2 and #e2.decorations.items==2)
+    -- Over a gap: both roads, their walls and the gap.
+    d,e=level({{id='o1',type='line',points={{0,0},{20,0}}},{id='o2',type='line',points={{20,0},{20,-4}}},{id='o3',type='line',points={{26,-4},{26,0}}},{id='o4',type='line',points={{26,0},{60,0}}}},{{from='o1',to='o2'},{from='o3',to='o4'}})
+    c=assert(P.cut(e,{10,0},{40,0},4));s=P.shape(c);assert(#c.objects==4 and #c.connections==2 and math.abs(s.exit.p[1]-30)<1e-6);assert(valid(d))
+    local no,why=P.cut(e,{10,0},{11,0},4);assert(not no and why:find('further'));no=P.cut(e,{10,30},{40,0},4);assert(not no)
+    -- A selection: walls at both ends go, hidden and locked marks too.
+    e.objects[4].locked,e.objects[3].hidden=true,true;c=assert(P.from(e,{'o3','o4'}));assert(#c.objects==1 and not c.objects[1].locked and c.objects[1].points[1][1]==0 and P.usable(c))
+    -- Things without a road stand on the ground they are placed on.
+    d,e=level({{id='o1',type='line',points={{0,2},{40,2}}},{id='o2',type='coin',position={10,3.5},pickup_id='coin-o2'},{id='o3',type='coin',position={12,4},pickup_id='coin-o3'}});c=assert(P.from(e,{'o2','o3'}))
+    d,e=level({{id='o1',type='line',points={{0,5},{40,5}}}});assert(P.insert(e,c,{20,6},4));valid(d);local ys={};for _,o in ipairs(e.objects) do if o.type=='coin' then ys[#ys+1]=o.position end end;assert(#ys==2 and math.abs(ys[1][1]-20)<1 and ys[1][2]>6 and ys[1][2]<7)
+end
+-- 7. A damaged or foreign entry is refused, not loaded.
+do
+    assert(not P.usable(nil) and not P.usable({version=1}) and not P.usable({version=99,objects={},connections={}}))
+    local c=D.copy(ready.hill);c.objects[1].anchors[2].p=nil;assert(not P.usable(c))
+end
+assert(S.part)
+print('PASS passages: '..#R.items..' ready ones, joints, slopes, gaps, order at the end, cut out, stand on the ground, damaged ones refused')
