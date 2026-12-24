@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT/'tools/art'))
 import gadgets as art
 
 KINDS = (ROOT/'main/game/gadget_kinds.lua').read_text()
-TEMPLATES = {f'{n}.{e}' for n in ('belt', 'body', 'static') for e in ('go', 'factory', 'collisionobject')} | {'look.go', 'look.factory', 'gadget.sprite', 'thumbs'}
+TEMPLATES = {f'{n}.{e}' for n in ('belt', 'body', 'static') for e in ('go', 'factory', 'collisionobject')} | {'look.go', 'look.factory', 'gadget.sprite', 'thumbs', 'depth'}
 
 
 class GadgetArt(unittest.TestCase):

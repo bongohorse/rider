@@ -1,6 +1,6 @@
 # Road look comparison contract (#290)
 
-**Contents:** [Scope and activation](#scope-and-activation) · [Parameter set v1](#parameter-set-v1) · [Projection and spaces](#projection-and-spaces) · [Geometry and resources](#geometry-and-resources) · [Controls and retention](#controls-and-retention) · [Production compatibility](#production-compatibility) · [Editor authoring](#editor-authoring) · [Consumer boundary](#consumer-boundary)
+**Contents:** [Scope and activation](#scope-and-activation) · [Parameter set v1](#parameter-set-v1) · [Projection and spaces](#projection-and-spaces) · [Geometry and resources](#geometry-and-resources) · [Controls and retention](#controls-and-retention) · [Production compatibility](#production-compatibility) · [Editor authoring](#editor-authoring) · [Course objects](#course-objects) · [Consumer boundary](#consumer-boundary)
 
 ## Scope and activation
 
@@ -104,6 +104,16 @@ Projected bounds for local styles conservatively cover the full permitted width 
 The same native **3D** menu is also available in normal Gym Play (Claudio extension GO after his successful Editor test). Opening it prepares the current source document without entering Edit, switching/reloading the world or resetting the vehicle. The renderer accepts only look candidates with the same chain samples as the current running station. A differing unplayed editor geometry is refused with a request to Play that design first. The draft belongs to one document instance and running-world generation; station switches cannot carry its look into another station. Retry retains the current visual preview in the same world. Close retains the draft/live appearance; Apply alone commits through the same editor Undo/autosave pipeline, and E opens that same document. A built-in station is edited as its ordinary source/template copy; the shipped station is not overwritten. Unplayed saved edits reopen in the Editor using existing recovery rules. Selected sections use the Editor's retained selection; no Play-mode selection tool or second authoring UI is introduced.
 
 In Edit the menu lies over the working editor (#590): it takes presses and the wheel on the panel, its open field, a slider drag and Esc; everything else reaches the editor, and a retained preview follows edits. In Play it still captures all input. Gym menu inputs use the existing top input-stack owner and an independent capture flag, so closing it cannot release a simultaneously open feedback/import capture. Opening/closing clears held vehicle controls; commands typed into the menu are not replayed when it closes. Physics continues normally with neutral user controls; the follow camera is unchanged. Parameter changes update existing mesh constants or the affected baked buffers in place. Camera motion never recompiles source or marks meshes dirty. Legacy material/layout switches retire the old visuals with unique resource names and retain the existing replacement budget.
+
+## Course objects
+
+Experiment #698; Claudio decides whether it stays. Crates, boxes, planks, platforms, barrels, conveyors, seesaws, rope bridges and gates get tops and sides behind their flat picture (`main/game/gadget_depth.lua`). Balls, boulders, plates, pads and zones stay pictures.
+
+- **Same depth as the road.** Every back edge comes from `projection.project` with the look values and the camera of the frame, 0.5 m deep. On a course without a perspective look the objects stay flat.
+- **Pictures only.** The front stays exactly where the body is; no body, joint, distance or time reads anything from here.
+- **What shows:** a face appears only when its back edge comes out on the side it looks to, so a rolling barrel shows one closed strip and a turning crate changes its faces without a jump. Light comes from the upper left as in every other picture. Lower things are drawn first, because the depth runs up the picture. A broken thing loses its depth.
+- **Cost:** one mesh and one instance per course with objects (counted in `terrain_budget.lua`), its buffer rewritten each frame with what stands in view: room for 24, 96 or 320 faces, more are left out. The road's ground is drawn before it, the pictures of the objects after it.
+- **Pictures of the sides:** `main/gadgets/depth/sides.png`, one row per material, made by `tools/art/gadgets.py`.
 
 ## Consumer boundary
 
