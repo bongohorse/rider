@@ -64,4 +64,16 @@ s=logic.new({object('conveyor',0,0)});g=buggy(0,0);run(s,g,60);near(g.parts[1].v
 g=buggy(0,0,9);run(s,g,10);near(g.parts[1].vx,9)
 s=logic.new({object('conveyor',0,0,{speed=-3})});g={key='o2',parts={{x=0,y=.6,vx=1,vy=0,r=.6}}};run(s,g,60);near(g.parts[1].vx,-3,'carried back')
 g={key='o2',parts={{x=0,y=1.6,vx=1,vy=0,r=.6}}};run(s,g,10);near(g.parts[1].vx,1,'in the air')
+g=buggy(0,0,2);s=logic.new({object('conveyor',0,0,{speed=0})});run(s,g,10);near(g.parts[1].vx,2,'a stopped belt does nothing')
+-- Uphill it pushes against gravity as well; what lies flat on it is left to the friction of the moving belt.
+s=logic.new({object('conveyor',0,0,{angle=math.rad(30)})});g=buggy(0,.1);run(s,g,1)
+near(math.sqrt(g.parts[1].vx^2+g.parts[1].vy^2),(logic.BELT+logic.GRAVITY*.5)*DT,'uphill')
+local function box(w,h,a,y) return {key='o2',slides=true,parts={{x=0,y=y,vx=0,vy=0,w=w/2,h=h/2,a=a or 0}}} end
+g=box(1,1,0,.5);run(s,g,10);near(g.parts[1].vx,0,'a box slides')
+-- A box touches a pad with its lowest side, standing, lying or turned.
+s=logic.new({object('spring',0,0)})
+for _,b in ipairs({{box(.5,3,0,1.5),'tall'},{box(.5,3,math.pi/2,.25),'lying'},{box(1,1,math.pi/4,.707),'on its corner'}}) do logic.reset(s);run(s,b[1],1);near(b[1].parts[1].vy,9,b[2]) end
+logic.reset(s);g=box(.5,3,math.pi/2,1.5);run(s,g,1);near(g.parts[1].vy,0,'above the pad')
+-- A seesaw stops at its limit in Edit as in Play.
+near(select(3,kinds.axes(object('seesaw',0,0,{limit=math.rad(10),angle=math.rad(40)}))),math.rad(10),'seesaw limit')
 print('PASS gadgets: kinds, limits, zones')

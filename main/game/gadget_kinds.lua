@@ -26,7 +26,7 @@ M.KINDS={
     box={name='Box',group='bodies',body='dynamic',fields={number('width','Width',.3,8,1.2,'m'),number('height','Height',.2,8,1.2,'m'),angle('angle','Rotation',-180,180,0),material('wood')}},
     barrel={name='Barrel',group='bodies',body='dynamic',density=9,friction=.6,bounce=.1,fields={number('radius','Radius',.25,1.2,.5,'m')}},
     boulder={name='Boulder',group='bodies',body='dynamic',density=20,friction=.8,bounce=.02,fields={number('radius','Radius',.4,2.5,1,'m'),angle('angle','Rotation',-180,180,0)}},
-    turbo={name='Turbo',group='zones',fields={number('length','Length',1,30,5,'m'),number('height','Height',1,10,3,'m'),angle('angle','Direction',-180,180,0),number('push','Push',2,60,25,'m/s2'),number('limit','Up to speed',5,40,22,'m/s')}},
+    turbo={name='Turbo',group='zones',fields={number('length','Length',1,30,5,'m'),number('height','Height',1,10,3,'m'),angle('angle','Direction',-180,180,0),number('push','Strength',2,60,25,'m/s2'),number('limit','Up to speed',5,40,22,'m/s')}},
     motor={name='Motor zone',group='zones',fields={number('length','Length',1,30,5,'m'),number('height','Height',1,10,3,'m'),choice('mode','Motor','inside',{'inside','off','on'},{inside='Off inside',off='Turns off',on='Turns on'})}},
     spring={name='Spring',group='zones',body='static',fields={number('width','Width',1,6,2,'m'),angle('angle','Tilt',-60,60,0),number('power','Launch speed',3,20,9,'m/s')}},
     conveyor={name='Conveyor',group='zones',body='static',fields={number('length','Length',2,30,6,'m'),angle('angle','Slope',-45,45,0),number('speed','Speed',-10,10,4,'m/s')}},
@@ -56,7 +56,10 @@ local get=M.get
 -- Local axes: u along the object, v away from the ground, turned by its angle (a crate has one as well).
 function M.axes(o)
     local k=kind_of(o);local a
-    if M.KINDS[k] then a=field(k,'angle') and get(o,'angle') or 0 else a=k=='crate' and o.angle or 0 end
+    if M.KINDS[k] then a=field(k,'angle') and get(o,'angle') or 0
+        -- A seesaw stops at its limit, whatever angle it starts at.
+        if k=='seesaw' then local limit=get(o,'limit');a=math.max(-limit,math.min(limit,a)) end
+    else a=k=='crate' and o.angle or 0 end
     return math.cos(a),math.sin(a),a
 end
 function M.to_local(o,x,y)

@@ -55,15 +55,18 @@ function M.runtime(e)
     end end
     if any then return d end
 end
--- Version 12 -> 13: the validated O1 data becomes objects with the same IDs and settings, and its links
--- become mechanism_links. Numeric oN IDs raise next_id, so new objects never reuse them.
+-- Version 12 -> 13, and compiled data opened as lines: the validated mechanisms become objects with the same
+-- IDs and settings, and their links become mechanism_links. Numeric oN IDs raise next_id, so new objects
+-- never reuse them.
 function M.migrate(e)
     local d=e.mechanisms
     if d==nil then return end
-    for _,kind in ipairs(M.ORDER) do for _,v in ipairs(d[M.kinds[kind]]) do
-        local o=copy(v);o.type=kind;e.objects[#e.objects+1]=o
+    local function add(v,kind)
+        local o=copy(v);o.type,o.kind=kind,nil;e.objects[#e.objects+1]=o
         local n=tonumber(o.id:match('^o(%d+)$'));if n and n>=e.next_id then e.next_id=n+1 end
-    end end
+    end
+    for _,kind in ipairs(M.ORDER) do for _,v in ipairs(d[M.kinds[kind]]) do add(v,kind) end end
+    for _,v in ipairs(d.gadgets or {}) do add(v,v.kind) end
     e.mechanism_links=copy(d.links);e.mechanisms=nil
 end
 function M.count(e,kind) local n=0;for _,o in ipairs(e.objects) do if o.type==kind then n=n+1 end end;return n end
@@ -193,7 +196,12 @@ function M.set(e,id,key,value)
         end
     end
     if key=='x' or key=='y' then o.position[key=='x' and 1 or 2]=value
-    elseif M.gadget(o) then o[key]=fd.degrees and math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,math.rad(value))) or value
+    elseif M.gadget(o) then
+        -- A new size keeps the object standing where it stands: its lowest point stays. A seesaw's foot grows with
+        -- its angles as well; everything else turns about its middle.
+        local before=(key~='angle' or o.type=='seesaw') and gadgets.lift(o)
+        o[key]=fd.degrees and math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,math.rad(value))) or value
+        if before then o.position[2]=o.position[2]+gadgets.lift(o)-before end
     elseif key=='angle' then o.angle=math.max(-M.MAX_ANGLE,math.min(M.MAX_ANGLE,value*math.pi/180))
     elseif key:sub(1,6)=='actor:' then
         local actor=key:sub(7);local list={}

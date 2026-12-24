@@ -43,8 +43,14 @@ local function shape(item)
         local md=b2d.body.get_mass_data(item.body);assert(md.mass>0,'Course object has no mass')
         md.inertia=md.inertia*values.mass/md.mass;md.mass=values.mass;b2d.body.set_mass_data(item.body,md)
         assert(math.abs(b2d.body.get_mass(item.body)-values.mass)<.01*values.mass,'Course object mass differs from its settings')
-        item.radius=item.kind~='box' and item.kind~='seesaw' and kinds.get(o,'radius') or item.kind=='box' and math.min(kinds.get(o,'width'),kinds.get(o,'height'))/2 or nil
+        if item.kind=='box' then item.half={kinds.get(o,'width')/2,kinds.get(o,'height')/2} elseif item.kind~='seesaw' then item.radius=kinds.get(o,'radius') end
     end
+end
+-- A running belt is a kinematic body that starts every tick at its place with the belt's speed. It never gets
+-- anywhere, but whatever lies on it feels a moving surface, so Box2D's own friction carries it.
+local function belt(item,running)
+    local p,a=pose(item.spec);local v=running and kinds.get(item.spec,'speed') or 0
+    b2d.body.set_transform(item.body,p,a);b2d.body.set_linear_velocity(item.body,vector(v*math.cos(a),v*math.sin(a)))
 end
 local function hinge(s,item)
     local o=item.spec;local origin=b2d.body.get_position(s.terrain);local p=vector(o.position[1],o.position[2])
@@ -56,13 +62,17 @@ local function hinge(s,item)
 end
 -- crates: the crate bodies of mechanisms.lua, which zones move as well.
 function M.attach(s,terrain,vehicle,crates)
-    s.terrain=terrain;s.vehicle=vehicle;s.bodies={}
+    s.terrain=terrain;s.vehicle=vehicle;s.bodies={};s.belts={}
     for _,item in ipairs(s.items) do if item.id then
         item.body=b2d.get_body(msg.url(nil,item.id,'body'));assert(b2d.body.is_valid(item.body),'Course object body unavailable')
         shape(item)
-        if item.kind~='seesaw' and item.body_type=='dynamic' then s.bodies[#s.bodies+1]={key=item.spec.id,body=item.body,radius=item.radius} end
+        if item.kind~='seesaw' and item.body_type=='dynamic' then s.bodies[#s.bodies+1]={key=item.spec.id,body=item.body,radius=item.radius,half=item.half} end
+        if item.kind=='conveyor' and kinds.get(item.spec,'speed')~=0 then
+            b2d.body.set_type(item.body,b2d.body.B2_KINEMATIC_BODY);assert(b2d.body.get_type(item.body)==b2d.body.B2_KINEMATIC_BODY,'Conveyor cannot run')
+            s.belts[#s.belts+1]=item
+        end
     end end
-    for _,c in ipairs(crates or {}) do s.bodies[#s.bodies+1]={key=c.spec.id,body=c.body,radius=.6} end
+    for _,c in ipairs(crates or {}) do s.bodies[#s.bodies+1]={key=c.spec.id,body=c.body,half={.6,.6}} end
     s.wheel=require('main.game.feel').values.wheel_radius_m
     s.ready=true
 end
@@ -71,7 +81,6 @@ function M.reset(s)
     for _,item in ipairs(s.items) do if item.joint then local old=item.joint;b2d.joint.destroy(old);assert(not b2d.joint.is_valid(old),'Stale seesaw joint survived');item.joint=nil end end
     for _,item in ipairs(s.items) do if item.body_type=='dynamic' then
         local p,a=pose(item.spec)
-        if item.kind=='seesaw' then local limit=kinds.get(item.spec,'limit');a=math.max(-limit,math.min(limit,a)) end
         b2d.body.set_active(item.body,false)
         go.set_position(vmath.vector3(p.x,p.y,.2),item.id);go.set_rotation(vmath.quat_rotation_z(a),item.id)
         b2d.body.set_transform(item.body,p,a);b2d.body.set_linear_velocity(item.body,vmath.vector3());b2d.body.set_angular_velocity(item.body,0)
@@ -82,12 +91,13 @@ function M.reset(s)
         assert(math.abs(at.x-p.x)<.01 and math.abs(at.y-p.y)<.01 and vmath.length(b2d.body.get_linear_velocity(item.body))<.001,'Noncanonical course object reset')
         if item.kind=='seesaw' then hinge(s,item) end
     end end
+    for _,item in ipairs(s.belts) do belt(item,false) end
     for _,item in ipairs(s.items) do item.look.out=0;looks.place(item.look,item.spec) end
     logic.reset(s.logic);s.launches=0
 end
-local function sample(body,radius)
+local function sample(body,radius,half)
     local k=scale();local p,v=b2d.body.get_position(body),b2d.body.get_linear_velocity(body)
-    return {x=p.x*k,y=p.y*k,vx=v.x*k,vy=v.y*k,r=radius}
+    return {x=p.x*k,y=p.y*k,vx=v.x*k,vy=v.y*k,r=radius,w=half and half[1],h=half and half[2],a=half and b2d.body.get_angle(body)}
 end
 local function push(body,dx,dy)
     local k=scale();local v=b2d.body.get_linear_velocity(body)
@@ -97,10 +107,11 @@ end
 -- zone never works against the suspension.
 function M.fixed(s,dt,active)
     if not s.ready or #s.logic.list==0 then return end
+    for _,item in ipairs(s.belts) do belt(item,active) end
     if not active then s.logic.motor_off=false;return end
     local v=s.vehicle
     local groups={{key='vehicle',vehicle=true,bodies={v.chassis,v.wheels[1],v.wheels[2]},parts={sample(v.chassis),sample(v.wheels[1],s.wheel),sample(v.wheels[2],s.wheel)}}}
-    for _,b in ipairs(s.bodies) do groups[#groups+1]={key=b.key,bodies={b.body},parts={sample(b.body,b.radius)}} end
+    for _,b in ipairs(s.bodies) do groups[#groups+1]={key=b.key,slides=b.half~=nil,bodies={b.body},parts={sample(b.body,b.radius,b.half)}} end
     logic.tick(s.logic,dt,groups)
     for _,g in ipairs(groups) do if g.dx~=0 or g.dy~=0 then for _,body in ipairs(g.bodies) do push(body,g.dx,g.dy) end end end
     for _,item in ipairs(s.items) do if s.logic.fired[item.spec.id] then item.look.out=1;s.launches=s.launches+1 end end

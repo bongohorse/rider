@@ -1,9 +1,9 @@
 -- What zones and pads do to the buggy and to loose bodies, decided once per physics tick. Pure: it reads
 -- positions and velocities in metres and answers with velocity changes; gadgets.lua applies them.
--- A group moves as one: the buggy (chassis first, then its wheels) or a single loose body. Parts with a
--- radius can touch a pad.
+-- A group moves as one: the buggy (chassis first, then its wheels) or a single loose body. A part with a
+-- radius r, or with half sizes w and h and its angle a, can touch a pad.
 local kinds=require 'main.game.gadget_kinds'
-local M={REST=.4,REACH=.14,BELT=7}
+local M={REST=.4,REACH=.14,BELT=7,GRAVITY=9.81}
 local get=kinds.get
 function M.new(list)
     local s={list={},generation=0}
@@ -12,15 +12,22 @@ function M.new(list)
 end
 function M.reset(s) s.generation=s.generation+1;s.motor=nil;s.motor_off=false;s.rest={};s.fired={} end
 local function inside(o,p) local a,b,c,d=kinds.box(o);local u,v=kinds.to_local(o,p.x,p.y);return u>=a and u<=b and v>=c and v<=d end
--- A round part resting on the pad, or about to.
+-- How far a part reaches down to the pad from its middle.
+local function reach(o,p)
+    if not p.w then return p.r or 0 end
+    local _,_,a=kinds.axes(o);a=p.a-a
+    return math.abs(p.w*math.sin(a))+math.abs(p.h*math.cos(a))
+end
+-- A part resting on the pad, or about to.
 local function touches(o,p)
-    if not p.r or p.r<=0 then return false end
+    local r=reach(o,p);if r<=0 then return false end
     local a,b=kinds.box(o);local u,v=kinds.to_local(o,p.x,p.y)
-    return u>=a-.1 and u<=b+.1 and v>=0 and v<=p.r+M.REACH
+    return u>=a-.1 and u<=b+.1 and v>=0 and v<=r+M.REACH
 end
 local function touching(o,g) for _,p in ipairs(g.parts) do if touches(o,p) then return true end end;return false end
--- groups: {{key=,vehicle=bool,parts={{x,y,vx,vy,r}}}}; the first part speaks for the group. Sets g.dx and
--- g.dy (m/s) on every group. s.fired holds the springs that launched in this tick.
+-- groups: {{key=,vehicle=bool,slides=bool,parts={{x,y,vx,vy,r | w,h,a}}}}; the first part speaks for the
+-- group. Sets g.dx and g.dy (m/s) on every group. What slides is carried by the friction of the moving belt
+-- (gadgets.lua) alone; what rolls would only spin on it, so the belt pushes it here. s.fired holds the springs that launched in this tick.
 function M.tick(s,dt,groups)
     s.fired={}
     local off_inside=false
@@ -39,10 +46,11 @@ function M.tick(s,dt,groups)
                     if mode=='inside' then off_inside=true else s.motor=mode end
                 end
             elseif o.kind=='conveyor' then
-                if touching(o,g) then
-                    -- The belt carries: it never brakes something that already moves faster its way.
-                    local speed=get(o,'speed');local way=speed<0 and -1 or 1
-                    local add=math.min(M.BELT*dt,math.abs(speed)-(vx*c+vy*sn)*way)
+                local speed=get(o,'speed')
+                if speed~=0 and not g.slides and touching(o,g) then
+                    -- The belt carries, uphill as well: it never brakes something that already moves faster its way.
+                    local way=speed<0 and -1 or 1
+                    local add=math.min((M.BELT+M.GRAVITY*math.max(0,sn*way))*dt,math.abs(speed)-(vx*c+vy*sn)*way)
                     if add>0 then vx,vy=vx+c*add*way,vy+sn*add*way end
                 end
             elseif o.kind=='spring' then

@@ -225,6 +225,7 @@ local function from_station(d,id,name)
         M.set_material(e,d.material)
         e.road_look=authored or e.road_look -- the file's own look stays
     end
+    M.refresh_version(e)
     return {schema=1,units="metres",id=id,name=name,editor=e}
 end
 -- R3: a template copy is a generic custom level. It keeps only geometry, labels and the start;
@@ -342,6 +343,7 @@ function M.validate(doc)
     elseif e.sampling~=nil then return nil,"Sampling settings need editor version 4" end
     if e.mechanisms~=nil and e.editor_version<12 then return nil,'Mechanisms need editor/compiler 12',true end
     if e.mechanisms~=nil and e.editor_version>=13 then return nil,'Editor/compiler 13 holds mechanisms as objects, not an editor.mechanisms block',true end
+    if type(e.mechanisms)=='table' and e.mechanisms.version==2 then return nil,'Course objects need editor/compiler 19',true end
     if e.mechanism_links~=nil and e.editor_version<13 then return nil,'Mechanism links need editor/compiler 13',true end
     -- Version 13: the same O1 validator checks the data the objects compile to (IDs, settings, actors,
     -- links, limits); the object loop below checks their source fields.

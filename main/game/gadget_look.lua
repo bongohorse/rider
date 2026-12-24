@@ -93,7 +93,7 @@ function M.create(o,first)
     end end
     return look
 end
-function M.place(look,o) for i,id in ipairs(look.ids) do place(id,look.parts[i],o,look.time or 0,look.out) end end
+function M.place(look,o) for i,id in ipairs(look.ids) do dress(msg.url(nil,id,'sprite'),look.parts[i],place(id,look.parts[i],o,look.time or 0,look.out)) end end
 -- Moves travelling arrows and a spring that is out; everything else stays untouched.
 function M.animate(look,o,dt)
     look.time=(look.time or 0)+dt

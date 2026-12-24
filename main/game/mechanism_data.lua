@@ -58,12 +58,13 @@ function M.validate(d,bounds)
  return true
 end
 function M.cost(d)
- if not d then return {bodies=0,shapes=0,joints=0,sprites=0,vertices=0,gadget_sprites=0} end
+ if not d then return {bodies=0,shapes=0,joints=0,sprites=0,vertices=0,gadget_sprites=0,plain=0} end
  local c,p,g=#d.crates,#d.plates,#d.gates
- local r={bodies=c+p+g,shapes=c+2*p+2*g,joints=g,sprites=3*c+p+3*g,vertices=4*(c+2*p+2*g),gadget_sprites=0}
+ local r={bodies=c+p+g,shapes=c+2*p+2*g,joints=g,sprites=3*c+p+3*g,vertices=4*(c+2*p+2*g),gadget_sprites=0,plain=0}
  for _,o in ipairs(d.gadgets or {}) do
   local def=gadgets.KINDS[o.kind]
   if def.body then r.bodies,r.shapes=r.bodies+1,r.shapes+1;r.vertices=r.vertices+#gadgets.corners(o) end
+  if def.body=='static' then r.plain=r.plain+1 end -- its object carries no sprite
   if def.joint then r.joints=r.joints+1 end
   r.gadget_sprites=r.gadget_sprites+#require('main.game.gadget_look').parts(o)
  end

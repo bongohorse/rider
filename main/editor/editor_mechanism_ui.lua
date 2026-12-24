@@ -13,6 +13,8 @@ local C=require('main.editor.editor_ui').c
 local gadgets=require 'main.game.gadget_kinds'
 local M={is=mech.is,KINDS={crate=true,plate=true,gate=true}}
 for _,t in ipairs(gadgets.TILES) do M.KINDS[t.id]=true end
+-- Lines that object outlines may take from the overlay's pool of 192; links and gate travel need up to 104.
+M.OUTLINES=64
 local NAMES={crate='crates',plate='plates',gate='gates'}
 local function find(id) for _,o in ipairs(editor.doc.editor.objects) do if o.id==id then return o end end end
 local function number_text(v) return (string.format('%.4f',v):gsub('0+$',''):gsub('%.$','')) end
@@ -179,7 +181,7 @@ function M.describe(o)
     if mech.gadget(o) then
         for _,t in ipairs(meaning(o)) do lines[#lines+1]=t end
         for _,p in ipairs(e.objects) do if p.type=='plate' then for _,a in ipairs(p.actors) do if a==o.id then lines[#lines+1]='Presses plate '..p.id end end end end
-        lines[#lines+1]='It moves in Play only.'
+        if gadgets.KINDS[o.type].body=='dynamic' then lines[#lines+1]='It moves in Play only.' end
         return lines
     elseif o.type=='plate' then
         lines[#lines+1]=LABEL[o.mode or 'hold']..(o.mode=='toggle' and (o.initial_on and ' (starts ON)' or ' (starts OFF)') or '')
@@ -204,14 +206,6 @@ function M.draw(self,o,s)
     if self.wire and (editor.tool~='select' or not find(self.wire)) then self.wire=nil end
     local function shown(x) return editor.preview_objects and editor.preview_objects[x.id] or x end
     local to_px=geometry.to_px
-    -- The outline of what is selected or under the pointer; a zone's direction or a seesaw's reach shows too.
-    for _,g in ipairs(e.objects) do
-        local on=editor.selected[g.id]
-        if mech.is(g) and not g.hidden and (on or editor.hover_object==g.id) then
-            local pts=mech.outline(shown(g))
-            for i,p in ipairs(pts) do overlay.line(o,to_px(p,s),to_px(pts[i%#pts+1],s),on and C.selected or C.hover,on and 3 or 2,'handles') end
-        end
-    end
     for _,g in ipairs(e.objects) do
         if g.type=='gate' and not g.hidden then local a,b=mech.travel(shown(g));overlay.line(o,to_px(a,s),to_px(b,s),C.hover,1,'handles') end
     end
@@ -233,6 +227,18 @@ function M.draw(self,o,s)
         end
     end
     self.drawn_links=drawn
+    -- The outline of what is selected or under the pointer, after the links and with a share of the pool of
+    -- its own: past it (many balls in one selection) an object gets one marker in its middle.
+    local lines=M.OUTLINES
+    for _,g in ipairs(e.objects) do
+        local on=editor.selected[g.id]
+        if mech.is(g) and not g.hidden and (on or editor.hover_object==g.id) then
+            local pts=mech.outline(shown(g));local colour=on and C.selected or C.hover
+            lines=lines-#pts
+            if lines>=0 then for i,p in ipairs(pts) do overlay.line(o,to_px(p,s),to_px(pts[i%#pts+1],s),colour,on and 3 or 2,'handles') end
+            else overlay.handle(o,to_px(shown(g).position,s),colour,10) end
+        end
+    end
     -- A picked link that is no longer drawn (Undo removed it, an end was hidden or deleted) is dropped, so
     -- Delete falls back to the selection instead of failing on a stale pair.
     local l=self.selected_link;local still=false

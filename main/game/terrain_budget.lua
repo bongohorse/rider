@@ -50,7 +50,7 @@ function M.measure(d,solids)
     r.mesh_peak=r.mesh_peak+require('main.terrain_perspective.material').held_presets(d) -- hidden override chunks
     r.fences=#(d.decorations and d.decorations.fences or {})
     r.mesh_peak=r.mesh_peak+r.fences
-    r.instances=r.sections+r.sprites+r.labels+r.fences+M.RESERVE
+    r.instances=r.sections+r.sprites+r.labels+r.fences+mech.plain+M.RESERVE
     -- Conservative CPU working envelope: retained editor arrays (including base colors),
     -- staging/replacement arrays, descriptors and two engine-owned buffer copies.
     r.cpu_estimate=r.vertices*working+r.physics_vertices*512+r.payload*2
