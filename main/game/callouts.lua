@@ -49,11 +49,13 @@ function M.place(q,spec,area,blocked)
     end
     local cy=area.h*M.ROWS[1];return cx,cy,M.rect(spec,cx,cy,area)
 end
--- Queue a callout. style: a name in M.STYLES or a spec {text,color={r,g,b},size,tilt,duration}.
+-- Queue a callout. style: a name in M.STYLES or a spec {text,color={r,g,b},size,tilt,duration,fade,slot}. A callout with
+-- a slot takes the place of the last one with the same slot (the countdown).
 -- Returns the item, or nil while callouts are switched off.
 function M.show(q,style,area,blocked)
     if not q.enabled then return nil end
     local spec=type(style)=='string' and assert(M.STYLES[style],'unknown callout style') or style
+    if spec.slot then for i=#q.items,1,-1 do if q.items[i].spec.slot==spec.slot then table.remove(q.items,i) end end end
     while #q.items>=M.MAX do table.remove(q.items,1) end
     local x,y,r=M.place(q,spec,area,blocked)
     local item={spec=spec,text=spec.text,age=0,duration=spec.duration or M.DURATION,x=x,y=y,rect=r}
@@ -71,7 +73,7 @@ end
 function M.pose(it)
     local t,half=it.age,M.POP/2
     local scale=t<half and .4+(M.OVERSHOOT-.4)*t/half or t<M.POP and M.OVERSHOOT-(M.OVERSHOOT-1)*(t-half)/half or 1
-    local alpha=math.max(0,math.min(1,(it.duration-t)/M.FADE))
+    local alpha=math.max(0,math.min(1,(it.duration-t)/(it.spec.fade or M.FADE)))
     return scale,alpha
 end
 -- Once per key (an attempt id or a reset count): the run/reset messages repeat every frame.

@@ -3,7 +3,7 @@
 local M={
     BEATS=3,BEAT=.5,    -- three beats of half a second: short, because every Retry shows them
     EARLY=.10,LATE=.20, -- seconds before and after GO in which a press is perfect
-    PUSH=6,PUSH_TIME=.5,-- m/s2 and seconds: 3 m/s more, about a fifth of a second on the first straight
+    PUSH=4,PUSH_TIME=.5,-- m/s2 and seconds: 2 m/s more, worth about a quarter of a second
 }
 -- waits: hold the first beat until the player touches a control (the course has just been opened).
 function M.new(waits) return {clock=-M.BEATS*M.BEAT,beat=M.BEATS+1,waits=waits==true,push=0} end
@@ -40,8 +40,8 @@ local LOOK={beat={1,.84,.2},go={.45,1,.4},perfect={.45,.85,1}}
 function M.callouts(events)
     local out={}
     for _,e in ipairs(events) do
-        if e.beat then out[#out+1]={text=tostring(e.beat),color=LOOK.beat,size=4.5,tilt=0,duration=M.BEAT*.95}
-        elseif e.go then out[#out+1]={text='GO!',color=LOOK.go,size=4.5,tilt=-5,duration=.8}
+        if e.beat then out[#out+1]={text=tostring(e.beat),color=LOOK.beat,size=5,tilt=0,duration=M.BEAT+.1,fade=.12,slot='count'}
+        elseif e.go then out[#out+1]={text='GO!',color=LOOK.go,size=5,tilt=-5,duration=.8,slot='count'}
         elseif e.perfect then out[#out+1]={text='Perfect start!',color=LOOK.perfect,size=2.6,tilt=4,duration=1.3} end
     end
     return out
