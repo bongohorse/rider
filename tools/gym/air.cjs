@@ -21,6 +21,8 @@ const SECTIONS=station.SECTIONS.map(s=>s.id),LEANS=[0,1,-1],DEFAULT_SPEED=7;
   browser=await chromium.launch();page=await browser.newPage({viewport:{width:1280,height:720}});
   await configure(page,runId,process.argv[5]);
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(/ERROR:SCRIPT|ERROR:RESOURCE|ERROR:GAMEOBJECT/.test(m.text()))errors.push(m.text());});
+  // #667: every published state of the trick detector, to compare its flights with the station's measurement.
+  await page.addInitScript(()=>{let now;const log=window.riderTrickLog=[];Object.defineProperty(window,'riderTricks',{get:()=>now,set:v=>{now=v;if(v)log.push(v);}});});
   const main=(report,section)=>(report.jumps||[]).find(j=>j.from_lip&&j.section===section);
   function check(j,lean){
    assert.equal(j.approach_throttle_min,1,'full throttle to the lip');assert.equal(j.approach_lean_max,0,'no lean before takeoff');
@@ -44,11 +46,17 @@ const SECTIONS=station.SECTIONS.map(s=>s.id),LEANS=[0,1,-1],DEFAULT_SPEED=7;
    await page.waitForFunction(id=>(window.riderStationReport.jumps||[]).find(j=>j.from_lip&&j.section===id&&j.complete),section,{timeout:20000});
    const report=await page.evaluate(()=>window.riderStationReport),j=main(report,section);await P.check(page);
    assert.equal(report.start_speed,speed);assert.equal(report.comparable,true);assert.equal(report.automated,true);check(j,lean);damping(report,j,lean);
+   const flights=await page.evaluate(()=>window.riderTrickLog),flight=flights.find(t=>Math.abs(t.last_air-j.airtime_s)<=1/60+1e-6&&Math.abs(Math.abs(t.last_turn)-Math.abs(j.rotation_deg))<=1);
+   assert(flight,`the trick detector saw the same flight: ${j.airtime_s} s, ${j.rotation_deg} deg, not in ${JSON.stringify(flights)}`);
    return {section,lean,speed,...j};
   }
   // Every section with neutral, full backward (+1, A) and full forward (-1, D) lean at the default speed.
   for(const section of SECTIONS)for(const lean of LEANS)
    results.push(await trial(section,lean,{shot:section===SECTIONS[0]&&lean===1?'air-flight.png':null}));
+  // #667: one turn forwards that lands on its wheels is one flip, called in the air and counted after the landing.
+  const flip=await trial('mid',-1);assert(flip.status==='LANDED'&&flip.flips===1,'the flip lands: '+flip.status+' '+flip.rotation_deg);
+  await page.waitForFunction(()=>window.riderTricks.count>0,null,{timeout:5000});const counted=await page.evaluate(()=>window.riderTricks);
+  assert.equal(counted.flips,1);assert(counted.bonus>=200&&Math.abs(counted.air-flip.airtime_s)<=1/60+1e-6,JSON.stringify(counted));
   // The HUD line shows the last jump.
   const hud=await page.evaluate(()=>window.riderTelemetry.station_result);
   assert.match(hud,/^Jump \d+: \d+\.\d\d s \| rot [+-]\d+ deg \(\d+ flips?\) \| land [+-]\d+ deg \| \d+\.\d m\/s (LANDED|CRASHED)/);
@@ -94,7 +102,7 @@ const SECTIONS=station.SECTIONS.map(s=>s.id),LEANS=[0,1,-1],DEFAULT_SPEED=7;
   assert(pick(SECTIONS[0],-1).rotation_deg<=-360,'full front lean: at least one rotation at the default speed');
   const report={status:'PASS',...P.report(),source_sha:sha,run_id:runId,browser:browser.version(),tolerances:TOL,default_section:SECTIONS[0],default_speed_mps:DEFAULT_SPEED,
    full_lean_default:{best_rotation_deg:best,full_rotation:best>=360,back_deg:pick(SECTIONS[0],1).rotation_deg,front_deg:pick(SECTIONS[0],-1).rotation_deg},
-   results,plain,repeats,retry,fast,slow,real_device:'NOT RUN'};
+   results,tricks:counted,plain,repeats,retry,fast,slow,real_device:'NOT RUN'};
   fs.writeFileSync(path.join(out,'air-result.json'),JSON.stringify(report,null,2));
   console.log(JSON.stringify({status:report.status,full_lean_default:report.full_lean_default,
    jumps:[...results,fast,...slow].map(r=>`${r.section} lean ${r.lean} @${r.speed}: ${r.status} air ${r.airtime_s.toFixed(3)} s rot ${r.rotation_deg.toFixed(1)} (${r.flips}) land ${r.landing_angle_deg.toFixed(1)} on ${r.ground_slope_deg.toFixed(1)} vy ${r.touchdown_vy_mps.toFixed(2)} normal ${r.impact_normal_mps.toFixed(2)} lip+${r.lip_confirmed_s.toFixed(3)} comp ${r.peak_compression_m.toFixed(3)}${r.chassis_contact?' chassis':''}`)}));

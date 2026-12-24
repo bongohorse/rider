@@ -510,7 +510,13 @@ function on_message(self,id,data,sender)
         callouts.observe_run(self.callouts,data,callout_area(self))
         if html5 then html5.run("window.riderRun="..json.encode(data)..";window.riderRunUI="..json.encode(run_ui.geometry(self.run_ui))) end
         return
-    elseif id==hash("station_loading") then callouts.clear(self.callouts);self.edge_data=nil;self.fuel_data=nil;self.fuel_flash=0;self.coin_data=nil;self.coin_flash=0;run_ui.show(self.run_ui,nil);progress_ui.show(self.progress_ui,nil,false);if html5 then html5.run("window.riderRun=null;window.riderProgress=null") end end
+    elseif id==hash("trick") then
+        for _,c in ipairs(data.callouts) do callouts.show(self.callouts,c,callout_area(self)) end
+        return
+    elseif id==hash("trick_state") then
+        if data.generation==(self.session_generation or 1) and html5 then html5.run("window.riderTricks="..json.encode(data)) end
+        return
+    elseif id==hash("station_loading") then callouts.clear(self.callouts);self.edge_data=nil;self.fuel_data=nil;self.fuel_flash=0;self.coin_data=nil;self.coin_flash=0;run_ui.show(self.run_ui,nil);progress_ui.show(self.progress_ui,nil,false);if html5 then html5.run("window.riderRun=null;window.riderProgress=null;window.riderTricks=null") end end
     if id==hash("station_loading") then
         -- A new world starts uncaptured; re-send an open modal once it reports measurements.
         if html5 then html5.run('window.riderMechanisms=null') end
@@ -641,7 +647,7 @@ function on_message(self,id,data,sender)
         if html5 then html5.run("window.riderMobile?.setReplay?.("..json.encode(data.text)..")") end
     elseif id==hash("finish_reached") then
         self.toast_time=3;gui.set_visible(self.reason,not mobile.enabled())
-        gui.set_text(self.reason,string.format("Finish reached %.2f s",data.time)..(data.time_scaled and " (slow motion: not comparable)" or "")..(data.has_coins and (" | Coins "..data.coins..(self.run_ui.data and "" or " (practice)")) or ""))
+        gui.set_text(self.reason,string.format("Finish reached %.2f s",data.time)..(data.time_scaled and " (slow motion: not comparable)" or "")..(data.has_coins and (" | Coins "..data.coins..(self.run_ui.data and "" or " (practice)")) or "")..((data.tricks or 0)>0 and " | Tricks +"..data.tricks or ""))
         if mobile.enabled() then html5.run("window.riderMobile.toast("..json.encode(gui.get_text(self.reason))..")") end
     elseif id==hash("retry_done") then
         self.toast_time=1.5;gui.set_visible(self.reason,not mobile.enabled())

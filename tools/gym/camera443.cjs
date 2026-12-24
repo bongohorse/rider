@@ -359,7 +359,7 @@ if(require.main===module){
     const stepFrame=[...rt].find(([,s])=>s.cam_seq===last.settings_seq);assert(stepFrame,label+': no render frame with the stepped setting');
     const all=cameraDelta(ra,rt,{from:1});
     const afterStep=cameraDelta(ra,rt,{from:stepFrame[0]});
-    const summary={toggle_tick:[...rt].find(([,s])=>s.mode==='b')[0],step_tick:stepFrame[0],stepped:{key:scn.setting.key,value:stepped},
+    const summary={attempts:measurement.attempts,toggle_tick:[...rt].find(([,s])=>s.mode==='b')[0],step_tick:stepFrame[0],stepped:{key:scn.setting.key,value:stepped},
      physics,camera_all:all,camera_after_step:afterStep};
     if(scn.effect==='cy')assert(afterStep.max_dcy_u>=15,label+': height setting did not move the camera: '+JSON.stringify(afterStep));
     if(scn.effect==='zoom')assert(afterStep.max_dzoom>=0.05,label+': zoom setting did not zoom: '+JSON.stringify(afterStep));
