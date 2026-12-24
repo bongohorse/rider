@@ -35,6 +35,10 @@ local function player_view() return html5 and html5.run("document.body.classList
 local TOOL_KEYS={[hash("preset_cycle")]=true,[hash("crash_toggle")]=true,[hash("replay_record")]=true,[hash("replay_play")]=true,[hash("section_cycle")]=true}
 local GAMEPLAY={}
 for _,id in ipairs({"throttle_up","throttle_w","brake_down","brake_s","lean_left","lean_right","retry","section_cycle","preset_cycle","crash_toggle","replay_record","replay_play"}) do GAMEPLAY[hash(id)]=true end
+-- self.down: drive keys the player really holds. Clearing input empties self.held; the Retry of an official run takes
+-- them up again, because its countdown leaves time to let go (#668). Lost focus and open panels empty both.
+local DRIVE={}
+for _,id in ipairs({"throttle_up","throttle_w","brake_down","brake_s","lean_left","lean_right"}) do DRIVE[hash(id)]=true end
 local function clear_time_input(self)
     -- Opt-in tilt keeps its calibration: it is a continuous device angle, not a stale press.
     self.held={};self.mobile={};mobile.clear(true);msg.post("main:/loader#ui","cancel_drag")
@@ -125,6 +129,8 @@ local function reset(self)
     self.reset_count = self.reset_count+1
     self.last_reset_reason = request.reason
     race.ready(self)
+    -- An official Retry takes up the pedals that are really held: they work at GO without a second press (#668).
+    if request.reason=="manual" and self.race and self.race.official then for id in pairs(self.down) do self.held[id]=true end;mobile.hold() end
     require('main.game.coin_runtime').reset(self)
     require('main.game.trick_runtime').reset(self)
     progress.reset(self)
@@ -358,7 +364,7 @@ function init(self)
     self.history=history.new()
     self.telemetry_seq=0
     self.metrics = telemetry.new()
-    self.held = {}
+    self.held,self.down = {},{}
     self.generation, self.reset_count, self.bounds_count = 1,0,0
     self.session_generation=1
     self.load={}
@@ -536,12 +542,12 @@ function update(self, dt)
         -- Paused: touch drive, Retry and section requests are dropped; a station switch leaves the pause.
         local m=self.mobile
         if m.retry or m.next_section or m.throttle or m.brake or m.left or m.right or m.record or m.replay then self.time_dropped=self.time_dropped+1 end
-        self.mobile={station=m.station,clear=m.clear,started=m.started,retry=self.race and require("main.game.run").terminal(self.race) and m.retry or nil}
+        self.mobile={station=m.station,clear=m.clear,soft=m.soft,started=m.started,retry=self.race and require("main.game.run").terminal(self.race) and m.retry or nil}
     end
     if (self.mobile.station or self.mobile.next_section or self.mobile.record or self.mobile.replay) and player_view() then
         self.mobile.station,self.mobile.next_section,self.mobile.record,self.mobile.replay=nil,nil,nil,nil
     end
-    if self.mobile.clear then self.held={};msg.post("main:/loader#ui","cancel_drag") end
+    if self.mobile.clear then self.held={};if not self.mobile.soft then self.down={} end;msg.post("main:/loader#ui","cancel_drag") end
     if self.mobile.started then audio.start(self) end
     if self.mobile.retry then manual_retry(self) end
     if self.mobile.next_section then self.pending_section=true end
@@ -716,6 +722,7 @@ function on_input(self, action_id, action)
     -- Existing editor-only J/K/Home bindings are intercepted ONLY in the fps356runtime debug case.
     if self.fps356runtime and self.fps356runtime.input(self,action_id,action) then return end
     if action.pressed then audio.start(self) end
+    if DRIVE[action_id] and (action.pressed or action.released) then self.down[action_id]=action.pressed or nil end
     if action_id==hash("audio_mute") then if action.pressed then audio.mute(self) end;return end
     if self.ui_captured or self.look_captured or self.levels_captured or self.edit then return end
     for i,id in ipairs(stations.ids) do
@@ -925,7 +932,7 @@ function on_message(self,id,data,sender)
     elseif id==hash("next_section") then self.pending_section=true
     elseif id==hash("select_preset") then race.practice(self,"Preset changed");self.pending_preset=data.key
     elseif id==hash("audio_mute") then audio.mute(self)
-    elseif id==hash("clear_input") then self.held={};self.mobile={};mobile.clear();msg.post("main:/loader#ui","cancel_drag")
+    elseif id==hash("clear_input") then self.held,self.down={},{};self.mobile={};mobile.clear();msg.post("main:/loader#ui","cancel_drag")
     elseif id==hash("feedback_status") then self.feedback_status=data.status;self.feedback_visible=data.visible
     elseif id==hash("tune") then race.practice(self,"Live tuning");self.pending_tuning=data
     elseif id==hash("camera_settings") then
@@ -937,9 +944,9 @@ function on_message(self,id,data,sender)
             local c=camera_settings.copy(self.camera_settings);c.seq=data.seq or false;c.generation=self.session_generation
             html5.run("window.riderCameraOwner="..json.encode(c))
         end
-    elseif id==hash("terrain_look_capture") then self.look_captured=data.active;self.held={};self.mobile={};mobile.clear()
-    elseif id==hash("levels_capture") then self.levels_captured=data.active;self.held={};self.mobile={};mobile.clear()
-    elseif id==hash("ui_capture") then self.ui_captured=data.active;self.held={};self.mobile={};mobile.clear()
+    elseif id==hash("terrain_look_capture") then self.look_captured=data.active;self.held,self.down={},{};self.mobile={};mobile.clear()
+    elseif id==hash("levels_capture") then self.levels_captured=data.active;self.held,self.down={},{};self.mobile={};mobile.clear()
+    elseif id==hash("ui_capture") then self.ui_captured=data.active;self.held,self.down={},{};self.mobile={};mobile.clear()
     elseif id==hash("graph_shown") and data.generation==self.history.generation then
         self.graph_peaks=self.graph_peaks or {};self.graph_peaks[data.series]=data.peak
         if data.series>1 then self.graph_seen_peak=math.max(self.graph_seen_peak or 0,data.positive_peak) end

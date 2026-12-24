@@ -17,6 +17,8 @@ end
 function M.clear(preserve_tilt) if html5 then html5.run('window.riderMobile.clear('..tostring(preserve_tilt==true)..')')
         local stations=require "main.game.stations"
         html5.run('window.riderMobile.stations='..json.encode(stations.ids)) end end
+-- Fingers still on a pedal drive again (#668).
+function M.hold() if html5 then html5.run('window.riderMobile.hold()') end end
 function M.final()
     if html5 then html5.run('window.riderMobile.cancel(); window.riderTilt.disable()') end
 end

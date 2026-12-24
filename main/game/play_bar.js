@@ -397,7 +397,7 @@ function strip() {
     s.querySelector('.pb-time').hidden = !run;
     if (run) set('.pb-time', run.time.toFixed(2) + ' s');
     // Same words as the native run line (run_ui.lua) and the touch readout.
-    const state = !run ? '' : run.state === 'ready' ? 'Drive to start' : run.state === 'paused' ? 'Paused' : run.state === 'failed' ? 'Attempt ended' : run.state === 'finished' ? 'Finished' : (run.course_name || 'Run');
+    const state = !run ? '' : run.counting ? 'Get ready' : run.state === 'ready' ? 'Drive to start' : run.state === 'paused' ? 'Paused' : run.state === 'failed' ? 'Attempt ended' : run.state === 'finished' ? 'Finished' : (run.course_name || 'Run');
     const parts = run ? [state, 'Best ' + (run.best > 0 ? run.best.toFixed(2) + ' s' : '--'), run.has_medals ? MEDALS[run.highest_medal || 0] : '', run.official ? 'Official' : 'Practice', run.save === 'saved' ? '' : run.save] : [];
     if (hasCoins) {
       parts.push('Bank ' + coins.bank + (coins.practice ? ' (practice, not banked)' : ''));

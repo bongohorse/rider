@@ -3,7 +3,8 @@
   if (window.riderMobile) return;
   const forced=new URLSearchParams(location.search).get('touch');
   const enabled=forced==='1'||(forced!=='0'&&navigator.maxTouchPoints>0);
-  const pointers=new Map(),pending={};
+  // down: fingers really on a pedal; pointers: those that drive. Clearing input empties only the second (#668).
+  const pointers=new Map(),down=new Map(),pending={};
   const api=window.riderMobile={enabled,mirrored:false,details:false,report:null,recording:false,blocked:false};
   let root,zones,status,hud,tiltHud,tiltPanel,measure,lastFrame,trial,lastSequence,toastNode,progressNodes,coinHud,fuelHud,fuelBar,mechanismHud;
   let browserIdentity={userAgent:navigator.userAgent};
@@ -11,8 +12,10 @@
     .then(value=>{browserIdentity={...browserIdentity,...value};}).catch(()=>{});
   // #678: the HTML play bar (main/game/play_bar.js) asks for the same one-shot requests as the touch toolbar.
   // On touch a request releases held drive pointers, as the toolbar did; a desktop press keeps held keys, as R does.
-  api.request=name=>{if(enabled){api.clear(true);pending.clear=true;}pending[name]=true;};
-  api.cancel=()=>{api.closeMore?.();api.clear();for(const key of Object.keys(pending))delete pending[key];lastSequence=undefined;lastFrame=undefined;if(trial){trial=null;api.recording=false;status.textContent="Capture cancelled: station switched";}if(api.blocked){pending.clear=true;pending.background=true;}};
+  // soft: only the drive stops; what is really held stays known for a Retry (#668).
+  const release=()=>{api.clear(true);if(!pending.clear)pending.soft=true;pending.clear=true;};
+  api.request=name=>{if(enabled)release();pending[name]=true;};
+  api.cancel=()=>{down.clear();api.closeMore?.();api.clear();for(const key of Object.keys(pending))delete pending[key];lastSequence=undefined;lastFrame=undefined;if(trial){trial=null;api.recording=false;status.textContent="Capture cancelled: station switched";}if(api.blocked){pending.clear=true;pending.background=true;}};
   // away (#439: focus, visibility, viewport or orientation change) pauses tilt but keeps its
   // calibrated neutral; any other clear (reset, UI capture) asks for a new calibration.
   api.clear=(preserveTilt=false,away=false)=>{
@@ -21,8 +24,9 @@
     pointers.clear();
     root?.querySelectorAll('[data-command]').forEach(b=>b.classList.remove('held'));
   };
+  api.hold=()=>{for(const [id,command] of down){pointers.set(id,command);root?.querySelector(`[data-command="${command}"]`)?.classList.add('held');}};
   const abort=(reason,away=false)=>{
-    api.closeMore?.();api.clear(false,away);pending.clear=true;lastFrame=undefined;
+    down.clear();api.closeMore?.();api.clear(false,away);pending.clear=true;pending.soft=false;lastFrame=undefined;
     if(trial){trial=null;api.recording=false;status.textContent='Capture cancelled: '+reason;}
   };
   window.addEventListener('blur',()=>{pending.background=true;abort('focus lost',true);});
@@ -51,7 +55,7 @@
     const run=window.riderRun;
     api.setRun?.(run);
     if(enabled&&run){
-      const label=run.state==='ready'?'Drive to start':run.state==='paused'?'Paused':run.state==='failed'?'Attempt ended':run.state==='finished'?'Finished':run.course_name||'Run';
+      const label=run.counting?'Get ready':run.state==='ready'?'Drive to start':run.state==='paused'?'Paused':run.state==='failed'?'Attempt ended':run.state==='finished'?'Finished':run.course_name||'Run';
       // #678: with the play bar this run line is its player strip (hidden here; the station line stays).
       hud.classList.add('run-line');
       hud.textContent=`${label} · ${run.time.toFixed(2)} s · Best ${run.best>0?run.best.toFixed(2)+' s':'--'} · ${run.official?'Official':'Practice'}${run.has_medals?' · Saved '+['None','Bronze','Silver','Gold'][run.highest_medal]:''}${run.save==='saved'?'':' · '+run.save}`;
@@ -167,7 +171,7 @@
   api.closeMore=closeOverflow;
   function button(label,parent,click){
     const b=document.createElement('button');b.type='button';b.textContent=label;
-    if(click)b.addEventListener('click',()=>{api.clear(true);pending.clear=true;if(parent===overflow)closeOverflow();click(b);document.querySelector('canvas')?.focus();});
+    if(click)b.addEventListener('click',()=>{release();if(parent===overflow)closeOverflow();click(b);document.querySelector('canvas')?.focus();});
     else if(parent===overflow)b.addEventListener('click',closeOverflow);
     b.addEventListener('contextmenu',e=>e.preventDefault());parent.append(b);return b;
   }
@@ -204,7 +208,7 @@
   tool('Record run',overflow,()=>{pending.record=true;});
   tool('Replay run',overflow,()=>{pending.replay=true;});
   // Same LE1a panel as the hidden page button; it keeps focus instead of returning it to the canvas.
-  button('Import level',overflow).addEventListener('click',()=>{api.clear(true);pending.clear=true;window.riderCustom?.open();});
+  button('Import level',overflow).addEventListener('click',()=>{api.clear(true);pending.clear=true;pending.soft=false;window.riderCustom?.open();});
   button('Layout A · mirror',overflow,b=>{
     api.mirrored=!api.mirrored;zones.style.flexDirection=api.mirrored?'row-reverse':'row';
     b.textContent=api.mirrored?'Layout B · mirror':'Layout A · mirror';abort('layout changed');
@@ -273,7 +277,7 @@
     const input=document.createElement('input');input.type='range';input.min=spec.min;input.max=spec.max;input.step=1;input.value=spec.value;
     input.setAttribute('aria-label',spec.label);
     input.addEventListener('input',()=>{
-      api.clear(true);pending.clear=true;window.riderTilt.configure(spec.key,Number(input.value));
+      api.clear(true);pending.clear=true;pending.soft=false;window.riderTilt.configure(spec.key,Number(input.value));
       caption.textContent=`${spec.label}: ${input.value}°`;
     });
     label.append(caption,input);tiltPanel.append(label);
@@ -290,14 +294,14 @@
       const b=button(label,pair);b.dataset.command=command;
       b.addEventListener('pointerdown',e=>{
         if(e.button!==0||api.details||window.riderFeedback?.visible||window.riderCustom?.visible)return;
-        e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,command);
+        e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,command);down.set(e.pointerId,command);
         // Resume the existing Defold-owned context in this trusted DOM gesture;
         // DOM controls do not reach GLFW's canvas-only audio unlock listener.
         const context=window._dmJSDeviceShared?.audioCtx;
         if(context&&context.state!=='running')context.resume()?.catch(()=>{});
         pending.started=true;b.classList.add('held');
       });
-      const release=e=>{pointers.delete(e.pointerId);if(![...pointers.values()].includes(command))b.classList.remove('held');};
+      const release=e=>{pointers.delete(e.pointerId);down.delete(e.pointerId);if(![...pointers.values()].includes(command))b.classList.remove('held');};
       for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,release);
     }
     zones.append(pair);

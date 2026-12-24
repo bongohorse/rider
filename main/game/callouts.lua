@@ -49,13 +49,17 @@ function M.place(q,spec,area,blocked)
     end
     local cy=area.h*M.ROWS[1];return cx,cy,M.rect(spec,cx,cy,area)
 end
--- Queue a callout. style: a name in M.STYLES or a spec {text,color={r,g,b},size,tilt,duration}.
--- Returns the item, or nil while callouts are switched off.
+-- Queue a callout. style: a name in M.STYLES or a spec {text,color={r,g,b},size,tilt,duration,fade,slot,always}. A callout
+-- with a slot takes over from the last one with the same slot, in its row (the countdown). Returns the item, or nil while
+-- callouts are switched off; always: shown even then, because the player has to know it.
 function M.show(q,style,area,blocked)
-    if not q.enabled then return nil end
     local spec=type(style)=='string' and assert(M.STYLES[style],'unknown callout style') or style
+    if not q.enabled and not spec.always then return nil end
+    local last
+    if spec.slot then for i=#q.items,1,-1 do if q.items[i].spec.slot==spec.slot then last=table.remove(q.items,i) end end end
     while #q.items>=M.MAX do table.remove(q.items,1) end
-    local x,y,r=M.place(q,spec,area,blocked)
+    local x,y,r
+    if last then x,y,r=last.x,last.y,M.rect(spec,last.x,last.y,area) else x,y,r=M.place(q,spec,area,blocked) end
     local item={spec=spec,text=spec.text,age=0,duration=spec.duration or M.DURATION,x=x,y=y,rect=r}
     q.items[#q.items+1]=item
     return item
@@ -71,7 +75,7 @@ end
 function M.pose(it)
     local t,half=it.age,M.POP/2
     local scale=t<half and .4+(M.OVERSHOOT-.4)*t/half or t<M.POP and M.OVERSHOOT-(M.OVERSHOOT-1)*(t-half)/half or 1
-    local alpha=math.max(0,math.min(1,(it.duration-t)/M.FADE))
+    local alpha=math.max(0,math.min(1,(it.duration-t)/(it.spec.fade or M.FADE)))
     return scale,alpha
 end
 -- Once per key (an attempt id or a reset count): the run/reset messages repeat every frame.

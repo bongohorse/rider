@@ -56,4 +56,14 @@ up=-1400;assert(glide(14,{}),'nor a steep landing with the nose up');up,pitch=0,
 up=1000;pitch=math.pi/4;assert(glide(10,{}) and not glide(5,{}),'the speed along a slope counts');up,pitch=0,0
 pitch=math.pi;assert(glide(-14,{}),'on its wheels in a loop forward is to the left');pitch=0
 config.free_roll=0;glide(5,{});assert(not glide(14,{}),'without the key nothing changes')
+-- #668: the push of a perfect start: the same velocity change along the buggy for chassis and wheels, in metres per second squared.
+do
+    package.loaded['main.game.feel'].metres=function(n) return n*.01 end
+    vmath.vector3=function(x,y,z) return {x=x,y=y,z=z} end
+    local now={};b2d.body.get_linear_velocity=function(b) return now[b] end;b2d.body.set_linear_velocity=function(b,to) now[b]=to end
+    for _,b in ipairs({0,1,2}) do now[b]={x=100,y=0} end
+    pitch=math.rad(30);local c={throttle=1,brake_reverse=0,allow_reverse=false,lean=0,push=4};V.apply(v,c,1/60)
+    for _,b in ipairs({0,1,2}) do assert(math.abs(now[b].x-(100+400/60*math.cos(pitch)))<1e-9 and math.abs(now[b].y-400/60*.5)<1e-9,'push on body '..b) end
+    c.push=nil;local x=now[0].x;V.apply(v,c,1/60);assert(now[0].x==x and now[1].x==x,'no push, no change');pitch=0
+end
 print('PASS actual forward/reverse motor cutoff, reverse delay after recovery, braking/coast torque and lean retention; powered input excludes braking; wheels glide only above the motor speed, after a turbo or with free_roll')
