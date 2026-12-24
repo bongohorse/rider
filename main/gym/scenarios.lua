@@ -3,12 +3,28 @@ local vehicle = require "main.game.vehicle"
 local M = {}
 local emit, request_reset
 function M.bind(emitter, resetter) emit, request_reset = emitter, resetter end
+-- a10 only: moments at which the clock of the drive stands. The first key comes after Defold's own try to start the
+-- sound (2 s after the sound opens, refused without an input), so the key itself has to start it. And the runner
+-- presses the brake only once the sound runs, for which it allows 5 s; a brake that loses to the throttle never
+-- arrives, and fails at 300 after the wait.
+local SOUND_TRY_TICKS,BRAKE_WAIT_TICKS=180,330
+local function stands(self)
+    if self.testcase~="a10" then return false end
+    local limit=0
+    if self.drive_tick==59 then limit=SOUND_TRY_TICKS
+    elseif self.drive_tick==240 and self.last_command.brake_reverse==0 then limit=BRAKE_WAIT_TICKS end
+    self.stood=(self.stood or 0)+1
+    if self.stood<=limit then return true end
+    self.stood=0
+    return false
+end
 function M.drive(self)
-    self.drive_tick = self.drive_tick + 1
-    local t = self.drive_tick
     local state = vehicle.state(self.vehicle)
     self.max_angle = math.max(self.max_angle,math.abs(state.angle))
     assert(self.max_angle < 0.6,"Buggy tipped on flat launch: "..self.max_angle)
+    if stands(self) then return end
+    self.drive_tick = self.drive_tick + 1
+    local t = self.drive_tick
     if t == 60 then
         if self.testcase=="a10" then assert(not self.audio_started,"Engine autoplayed before input") end
         self.start_x = state.x

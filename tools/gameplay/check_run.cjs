@@ -31,7 +31,7 @@ module.exports=async function check(browser,base,sha,out){
   const paused=await state();await page.waitForTimeout(500);assert.equal((await state()).time,paused.time);await key('Space');await page.waitForFunction(()=>window.riderRun.state==='running');
   checks.push({name:'ready-flat-start-and-pause-resume',paused});
   // #668: the gas stays down over Retry. Nothing moves before GO, then the buggy drives without a new press.
-  await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderRun.time>1&&window.riderTelemetry.speed_mps>3);const old=(await state()).id;await page.keyboard.press('r');
+  await page.keyboard.down('ArrowUp');await page.waitForFunction(()=>window.riderRun.time>1&&window.riderTelemetry.speed_mps>3);const old=(await state()).id;await key('r');
   await page.waitForFunction(old=>window.riderRun.id!==old&&window.riderRun.counting,old);assert.equal((await state()).time,0);
   const from=await (await page.waitForFunction(()=>window.riderRun.state==='running'&&{x:window.riderTelemetry.station_distance})).evaluate(v=>v.x);assert.ok(Math.abs(from)<1,'stands while it counts: '+from);
   await page.waitForFunction(()=>window.riderRun.time>.8);const held=await page.evaluate(()=>window.riderTelemetry.speed_mps);await page.keyboard.up('ArrowUp');assert.ok(held>2,'the held gas drives after GO: '+held);checks.push({name:'gas-held-over-retry-drives-at-go',held});
