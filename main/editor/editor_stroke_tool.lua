@@ -13,7 +13,7 @@ local function smoothing() return editor.tool=='smooth' end
 local function joint(p) local at=not M.free and M.locate_px and S.locate(editor.doc.editor,p,snap(M.locate_px));return at and at.q end
 -- Worked out when it is drawn, once per frame however often the mouse reports.
 local function preview()
-    M.stale=false;M.line,M.ends=nil,{}
+    M.stale,M.seen=false,editor.doc.editor.revision;M.line,M.ends=nil,{}
     if smoothing() then
         local lo,hi=M.lo or M.hover,M.hi or M.hover
         if lo then M.line=S.softened(editor.doc.editor,lo,hi,M.radius) end
@@ -86,7 +86,8 @@ function M.text(t)
     editor.message=M.hint();changed()
 end
 function M.draw(line,handle,colors)
-    if M.stale and editor.doc then preview() end
+    -- Also after Undo or another level, without a mouse move.
+    if editor.doc and (M.stale or M.seen~=editor.doc.editor.revision) then preview() end
     if smoothing() and M.hover then
         local c,r=M.hover,M.radius;local last
         for i=0,16 do local a=i*math.pi/8;local q={c[1]+r*math.cos(a),c[2]+r*math.sin(a)};if last then line(last,q,colors.path,1) end;last=q end

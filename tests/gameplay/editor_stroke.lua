@@ -24,6 +24,7 @@ local function to_line(p,pts)
     return best
 end
 local function height(pts,x) for i=1,#pts-1 do local a,b=pts[i],pts[i+1];if a[1]<=x and x<=b[1] and b[1]>a[1] then return a[2]+(b[2]-a[2])*(x-a[1])/(b[1]-a[1]) end end end
+local function text(v) if type(v)~='table' then return tostring(v) end;local k={};for n in pairs(v) do k[#k+1]=n end;table.sort(k,function(a,b) return tostring(a)<tostring(b) end);for i,n in ipairs(k) do k[i]=tostring(n)..'='..text(v[n]) end;return '{'..table.concat(k,',')..'}' end
 local function piece(e,id) return assert(E.find(e,id),'piece '..id) end
 local function run_points(e,id) local out={};for _,x in ipairs(E.run_of(e,id)) do for _,p in ipairs(D.path(piece(e,x))) do out[#out+1]=p end end;return out end
 
@@ -198,7 +199,12 @@ end
 do
     local function three() local d,e=level({flat('a',-5,10),flat('b',10,20,0,'o2'),flat('c',20,60,0,'o3')},{{from='o1',to='o2'},{from='o2',to='o3'}});e.objects[2].hidden=true;return d,e end
     local _,e=three();local id,why=S.draw(e,hand(5,30,hill(5,30,4)),OPTS);assert(not id and why:find('hidden piece',1,true),tostring(why))
-    local d;d,e=three();local kept=D.copy(e.objects[2]);S.smooth(e,{9.5,0},{9.9,0},2);assert(D.validate(d) and e.objects[2].type=='line' and e.objects[2].points[2][1]==kept.points[2][1])
+    -- The brush stops at a hidden bump, the joint stays; seen, the same pass softens both sides.
+    for _,hidden in ipairs({true,false}) do
+        local d;d,e=level({{id='o1',type='line',points={{-5,0},{8,1},{10,0}}},{id='o2',type='line',points={{10,0},{11,2},{20,0}}}},{{from='o1',to='o2'}});e.objects[2].hidden=hidden or nil
+        local kept=text(e.objects[2]);assert(S.smooth(e,{9,.5},{9.9,0},2));assert(D.validate(d));local z=D.exit(e.objects[1])
+        assert((text(e.objects[2])==kept)==hidden and (z[1]==10 and z[2]==0)==hidden)
+    end
 end
 -- 16. On a steep slope, zoomed out: the stroke starts beside the ground and still never runs back.
 do
@@ -218,5 +224,42 @@ do
     local id=S.draw(e,hand(15,40,function(x) return (x-15)*.05 end),OPTS);assert(id=='o3' and #e.objects==3 and #e.connections==1 and D.validate(d))
     -- Nearby ground beyond the start is replaced.
     d,e=level({flat(nil,-5,20),flat(nil,20,30,0,'o2')},{{from='o1',to='o2'}});id=S.draw(e,hand(15,40,function(x) return (x-15)*.1 end),OPTS);assert(id=='o1' and #e.objects==1 and D.validate(d))
+end
+-- 18. One end on a jump's ramp or landing: everything beyond that end goes, also behind the jump; a fence over it stays short.
+do
+    local function jump()
+        local k={id='o2',type='prefab',kind='kicker',at={20,0},params=P.defaults('kicker')};local z=D.exit(k);local parts=D.parts(k)
+        local d,e=level({flat(nil,-10,20),k,{id='o3',type='line',points={{z[1],z[2]},{z[1]+20,z[2]}}}},{{from='o1',to='o2'},{from='o2',to='o3'}});return d,e,parts,z
+    end
+    local function single(d,e,x0,x1) assert(D.validate(d) and #e.connections==#e.objects-1,#e.objects..' pieces, '..#e.connections..' joints');local ids=E.run_of(e,e.objects[1].id);assert(#ids==#e.objects,'loose ground is left');assert(math.abs(D.entry(piece(e,ids[1]))[1]-x0)<.05 and math.abs(D.exit(piece(e,ids[#ids]))[1]-x1)<.05) end
+    local d,e,parts,z=jump();local ramp,landing=parts[1],parts[2];local a=ramp[math.ceil(#ramp/2)];local b=landing[math.ceil(#landing/2)]
+    local fence={id='d1',source='o2',distance=.2,to=D.path(e.objects[2]) and require('main.decorations.source').length(parts)-.2,offset=0,placement='front',tilt=false,asset='fence-wood'}
+    e.decorations={version=1,next_id=2,items={fence}};D.refresh_version(e);assert(D.validate(d))
+    S.draw(e,hand(a[1],z[1]+25,function(x) return a[2]+(x-a[1])*.05 end),OPTS);single(d,e,-10,z[1]+25);local f=e.decorations.items[1];local R=require('main.decorations.source')
+    local x0,x1=R.resolve(D.parts(piece(e,f.source)),f.distance,0,false),(R.resolve(D.parts(piece(e,f.source)),f.to,0,false));assert(x0>=20 and x1<=z[1]+.01,'the fence grew: '..x0..'..'..x1)
+    d,e=jump();S.draw(e,hand(-15,b[1],function(x) return b[2]+(b[1]-x)*.05 end),OPTS);single(d,e,-15,z[1]+20)
+    -- From the ramp to the landing and from ramp to beyond.
+    d,e=jump();S.draw(e,hand(a[1],b[1],function(x) return a[2]+(b[2]-a[2])*(x-a[1])/(b[1]-a[1]) end),OPTS);single(d,e,-10,z[1]+20)
+    d,e=jump();S.draw(e,hand(a[1],z[1]+8,function(x) return a[2]+(z[2]-a[2])*(x-a[1])/(z[1]+8-a[1]) end),OPTS);single(d,e,-10,z[1]+20)
+    -- The brush splits a jump too: what stands on its landing stays there.
+    d,e,parts,z=jump();b=parts[2][math.ceil(#parts[2]/2)];local s=0;for _,p in ipairs(parts) do for i=2,#p do s=s+math.sqrt((p[i][1]-p[i-1][1])^2+(p[i][2]-p[i-1][2])^2) end end
+    e.decorations={version=1,next_id=2,items={{id='d1',source='o2',distance=s-.5,offset=0,placement='front',tilt=false,asset='cone'}}};D.refresh_version(e);local x,y=R.resolve(D.parts(piece(e,'o2')),s-.5,0,false)
+    assert(S.smooth(e,a,{a[1]+.5,a[2]},1.5));local o=e.decorations.items[1];local u,v=R.resolve(D.parts(piece(e,o.source)),o.distance,0,false);assert(o.source~='o2' and math.abs(u-x)<.02 and math.abs(v-y)<.02)
+end
+-- 19. A run that is only touched keeps its direction and may be locked; the start at a step's edge takes the tread.
+do
+    local d,e=level({flat(nil,20,60),{id='o2',type='line',locked=true,points={{40,6},{0,6}}}});local before=D.copy(e);local kept=text(e.objects[2])
+    local id=S.draw(e,hand(8,30,function(x) return 6-(x-8)*6/22 end),OPTS);assert(id=='o1' and D.validate(d));assert(text(e.objects[2])==kept and not D.lock_conflict(before,e))
+    d,e=level({{id='o1',type='line',points={{0,0},{10,0},{10,2},{40,2}}}});id=S.draw(e,hand(9.8,20,hill(9.8,20,2,2.1)),OPTS);assert(id=='o1' and #e.objects==1 and D.validate(d))
+end
+-- 20. The ends run in gently: far beside the ground, the way back to it is long enough to stay drivable; too short a stroke is refused.
+do
+    local steepest=0
+    for _,side in ipairs({-1,1}) do
+        local d,e=level({{id='o1',type='line',points={{-40,-40},{40,40}}}});assert(S.draw(e,hand(-12,12,function(x) return x+side*2.4*math.sqrt(2) end),{snap=3,sigma=1.2,deviation=.25})=='o1' and D.validate(d))
+        local pts=D.path(e.objects[1]);for i=2,#pts do steepest=math.max(steepest,math.abs(math.deg(math.atan2(pts[i][2]-pts[i-1][2],pts[i][1]-pts[i-1][1]))-45)) end
+    end
+    assert(steepest<32,'the ground turns by '..steepest..' degrees');print(string.format('joining 2.4 m beside a 45 degree slope turns the ground by at most %.0f degrees',steepest))
+    local _,e=level({{id='o1',type='line',points={{-40,-40},{40,40}}}});local id,why=S.draw(e,{{0,3},{.5,2},{1.2,-2.2}},{snap=3,sigma=.35,deviation=.25});assert(not id and why:find('further',1,true))
 end
 print('PASS terrain pen and brush: noise, direction, folds, range replacement, free ends, runs, prefabs, limits, untouched points identical')

@@ -133,7 +133,7 @@ function M.locate(e,p,tol,only)
                 local a,b=pts[i],pts[i+1];local dx,dy=b[1]-a[1],b[2]-a[2];local l=dx*dx+dy*dy
                 local t=l>0 and clamp(((p[1]-a[1])*dx+(p[2]-a[2])*dy)/l,0,1) or 0
                 local q={a[1]+dx*t,a[2]+dy*t};local d=dist(p,q)
-                if d<=tol and (not best or d<best.d-1e-9) then best={id=o.id,j=j,i=i,k=before+i,t=t,q=q,d=d,forward=dx>0} end
+                if d<=tol and (not best or d<best.d-1e-9 or d<best.d+1e-9 and dx>0 and not best.forward) then best={id=o.id,j=j,i=i,k=before+i,t=t,q=q,d=d,forward=dx>0} end
             end
             before=before+#pts
         end
@@ -161,22 +161,23 @@ local function anchor_at(e,at)
     if bt<1e-6 then return bi elseif bt>1-1e-6 then return bi+1 end
     return assert(edit.insert_anchor(e,at.id,bi,bt))
 end
--- Prefabs under the stroke become plain pieces first; the located points are looked up again on them.
+-- Prefabs under the stroke become plain pieces first; the located points are looked up again on them. A prefab with a
+-- jump becomes unconnected pieces: `split` lists them in order.
 local function plain(e,ats)
-    local only,changed={},false
+    local only,split,changed={},{},false
     for _,at in ipairs(ats) do
         only[at.id]=true
         if find(e,at.id).type=='prefab' then
             local ids,err=edit.convert_prefab(e,at.id)
             if not ids then return nil,err end
             for _,id in ipairs(ids) do only[id]=true end
-            changed=true
+            changed,split[at.id]=true,ids
         end
     end
-    if not changed then return ats end
+    if not changed then return ats,split end
     local out={}
     for i,at in ipairs(ats) do out[i]=M.locate(e,at.q,.3,only);if not out[i] then return nil,'The ground changed under the stroke.' end end
-    return out
+    return out,split
 end
 -- The direction the terrain has at anchor i of a piece: arriving (side "in") or leaving (side "out").
 local function direction(e,id,i,side)
@@ -252,13 +253,13 @@ local function same_look(a,b)
     return text(a.road_look)==text(b.road_look) and (b.name==nil or a.name==b.name)
 end
 -- Moves both ends of pts onto q0 and q1 (or leaves them, nil). The shift fades out over M.BLEND, further if it goes far
--- sideways; the result never runs back. nil: nothing is left between the two ends.
+-- sideways; the result never runs back. nil: too little is left between the two ends.
 local function blend(pts,q0,q1)
     local s=lengths(pts);local total,n=s[#s],#pts
     local a,b=q0 or pts[1],q1 or pts[n]
     local u,v={a[1]-pts[1][1],a[2]-pts[1][2]},{b[1]-pts[n][1],b[2]-pts[n][2]}
     local r0,r1=math.min(total/2,math.max(M.BLEND,4*math.abs(u[1]))),math.min(total/2,math.max(M.BLEND,4*math.abs(v[1])))
-    if b[1]-a[1]<M.MIN_LENGTH/2 then return nil end
+    if b[1]-a[1]<math.max(M.MIN_LENGTH/2,(pts[n][1]-pts[1][1])/2) then return nil end
     local out={{a[1],a[2]}}
     for i=2,n-1 do
         local w0,w1=1-ease(s[i]/r0),1-ease((total-s[i])/r1)
@@ -342,8 +343,9 @@ end
 -- Puts pts (left to right) into the level. from, to: located points where it joins terrain, or nil for a free end; what
 -- lies between them is replaced, neither side moves. Returns the id of the piece that holds the new part.
 local function place(e,pts,from,to,tol)
-    local ats,err=plain(e,from and to and {from,to} or {from or to})
-    if not ats then return nil,err end
+    local before_a,before_b=from and edit.run_of(e,from.id),to and edit.run_of(e,to.id)
+    local ats,split=plain(e,from and to and {from,to} or {from or to})
+    if not ats then return nil,split end
     if from then from,to=ats[1],ats[2] else to=ats[1] end
     local ib=to and anchor_at(e,to);local ia
     if from then
@@ -367,12 +369,19 @@ local function place(e,pts,from,to,tol)
         list[#list+1]=joint(p1,new[#new]["in"],a.anchors[ib].out);keep(a.anchors,ib+1,#a.anchors);a.anchors=finished(list)
         return a.id
     end
-    local next,prev=doc.links(e)
-    if a then for _,id in ipairs(edit.downstream(e,a.id)) do if b and id==b.id then break end;gone[#gone+1]=id end end
-    if b then
-        local id=prev[b.id];local stop={};for _,x in ipairs(gone) do stop[x]=true end
-        while id and not stop[id] and not (a and id==a.id) do gone[#gone+1]=id;stop[id]=true;id=prev[id] end
+    local next=doc.links(e)
+    -- The rest of the run beyond a joined end goes, up to the other end if that is on the same run.
+    local listed={}
+    local function rest(run,own,other,side)
+        local all,at={},nil
+        for _,id in ipairs(run) do for _,x in ipairs(split[id] or {id}) do all[#all+1]=x;if x==own then at=#all end end end
+        for i=at+side,side>0 and #all or 1,side do
+            if all[i]==other then break end
+            if not listed[all[i]] then listed[all[i]]=true;gone[#gone+1]=all[i] end
+        end
     end
+    if a then rest(before_a,a.id,b and b.id,1) end
+    if b then rest(before_b,b.id,a and a.id,-1) end
     for _,id in ipairs(gone) do if find(e,id).hidden then return nil,'A hidden piece lies under the stroke. Show it first, or end the stroke before it.' end end
     if not b then
         keep(a.anchors,1,ia-1);list[#list+1]=joint(p0,a.anchors[ia]["in"],out(1));inner(2,#new);a.anchors=finished(list)
@@ -392,7 +401,7 @@ local function place(e,pts,from,to,tol)
         if after then link(e,a.id,after) end
     else
         list[#list+1]=new[#new];a.anchors=finished(list)
-        local rest={joint(p1,{0,0},b.anchors[ib].out)};for k=ib+1,#b.anchors do rest[#rest+1]=b.anchors[k] end;b.anchors=finished(rest)
+        local kept={joint(p1,{0,0},b.anchors[ib].out)};for k=ib+1,#b.anchors do kept[#kept+1]=b.anchors[k] end;b.anchors=finished(kept)
         edit.remove(e,gone)
         for i=#e.connections,1,-1 do local c=e.connections[i];if c.from==a.id or c.to==b.id then table.remove(e.connections,i) end end
         link(e,a.id,b.id)
@@ -405,11 +414,14 @@ local function fit_tolerance(deviation) return clamp(deviation,M.DEVIATION.min,M
 function M.draw(e,samples,opts)
     local pts=M.stroke(samples,opts.sigma)
     if not pts or lengths(pts)[#pts]<M.MIN_LENGTH then return nil,'Hold the mouse button and drag to draw the ground.' end
-    local memory,drawn=remember(e),nil
+    local memory,turned=remember(e),{}
     local function join(p)
         local at=opts.snap and M.locate(e,p,opts.snap)
         if at and not at.forward then
-            drawn=drawn or {objects=doc.copy(e.objects),connections=doc.copy(e.connections)}
+            local was={ids={},objects={},connections={}}
+            for _,id in ipairs(edit.run_of(e,at.id)) do was.ids[id]=true;was.objects[id]=doc.copy(find(e,id)) end
+            for _,c in ipairs(e.connections) do if was.ids[c.from] then was.connections[#was.connections+1]={from=c.from,to=c.to} end end
+            turned[#turned+1]=was
             edit.orient(e,at.id);at=M.locate(e,p,opts.snap)
         end
         return at and at.forward and at or nil,at and at.q
@@ -421,6 +433,12 @@ function M.draw(e,samples,opts)
         if from and not covered(e,from,1,pts) then from=nil end
         if to and not covered(e,to,-1,pts) then to=nil end
     end
+    -- A run that the stroke only touches stays exactly as it was drawn.
+    for _,was in ipairs(turned) do if not (from and was.ids[from.id]) and not (to and was.ids[to.id]) then
+        for i,o in ipairs(e.objects) do if was.ids[o.id] then e.objects[i]=was.objects[o.id] end end
+        for i=#e.connections,1,-1 do if was.ids[e.connections[i].from] then table.remove(e.connections,i) end end
+        for _,c in ipairs(was.connections) do e.connections[#e.connections+1]=c end
+    end end
     local id,err
     pts=blend(pts,not from and q0 or nil,not to and q1 or nil)
     if not pts then return nil,'Drag further along the track.' end
@@ -429,8 +447,7 @@ function M.draw(e,samples,opts)
         if not id then return nil,err end
         follow(e,memory,id)
     else
-        -- A free piece only touches the ground, like a ramp standing on it. That ground stays exactly as it was drawn.
-        if drawn then e.objects,e.connections=drawn.objects,drawn.connections end
+        -- A free piece only touches the ground, like a ramp standing on it.
         id=edit.new_id(e)
         e.objects[#e.objects+1]={id=id,type='curve',anchors=M.fit(pts,fit_tolerance(opts.deviation))}
     end
