@@ -3,12 +3,19 @@ local vehicle = require "main.game.vehicle"
 local M = {}
 local emit, request_reset
 function M.bind(emitter, resetter) emit, request_reset = emitter, resetter end
+-- The a10 runner presses the brake only once the browser's audio runs, for which it allows 5 s. The clock stands
+-- until the press arrives; a brake that loses to the throttle never does, and fails at 300 after this many ticks.
+local BRAKE_WAIT_TICKS = 330
 function M.drive(self)
-    self.drive_tick = self.drive_tick + 1
-    local t = self.drive_tick
     local state = vehicle.state(self.vehicle)
     self.max_angle = math.max(self.max_angle,math.abs(state.angle))
     assert(self.max_angle < 0.6,"Buggy tipped on flat launch: "..self.max_angle)
+    if self.drive_tick == 240 and self.last_command.brake_reverse == 0 and (self.brake_wait or 0) < BRAKE_WAIT_TICKS then
+        self.brake_wait = (self.brake_wait or 0) + 1
+        return
+    end
+    self.drive_tick = self.drive_tick + 1
+    local t = self.drive_tick
     if t == 60 then
         if self.testcase=="a10" then assert(not self.audio_started,"Engine autoplayed before input") end
         self.start_x = state.x
