@@ -227,6 +227,8 @@ function M.commit(fn,geometry)
     doc_lib.refit_decorations(M.doc.editor)
     local _,err=fn(M.doc.editor,M.doc)
     if not err then err=doc_lib.lock_conflict(before.editor,M.doc.editor) end
+    -- The first or last course object changes the version the document needs.
+    if not err then doc_lib.refresh_version(M.doc.editor) end
     -- Decorations follow the terrain on release, in the same Undo step.
     if not err then doc_lib.refit_decorations(M.doc.editor) end
     if not err then

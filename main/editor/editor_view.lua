@@ -5,6 +5,8 @@ local lines=require "main.editor.editor_lines"
 local terrain=require "main.editor.editor_terrain"
 local residency=require "main.game.terrain_residency"
 local socket=require "socket"
+local mechanisms=require "main.editor.editor_mechanisms"
+local looks=require "main.game.gadget_look"
 local M={}
 local SELECTED,HOVER=vmath.vector4(1,0.7765,0.4275,1),vmath.vector4(0.8353,0.9529,0.9137,1)
 local COIN_TINT=vmath.vector4(1,1,1,1)
@@ -21,12 +23,38 @@ local function remove(v,r)
     end
     v.sprites,v.labels=v.sprites-r.sprites,v.labels-r.labels
 end
+-- Crates, plates, gates and course objects show the picture they have in the game; the overlay adds the
+-- outline of what is selected (editor_mechanism_ui.draw).
+local function settings(o)
+    local t={o.type};local keys={}
+    for k,x in pairs(o) do if k~='position' and type(x)~='table' and k~='name' and k~='locked' then keys[#keys+1]=k end end
+    table.sort(keys);for _,k in ipairs(keys) do t[#t+1]=k..'='..tostring(o[k]) end
+    return table.concat(t,'|')
+end
+local function pictured(v,o,shown)
+    local r=v.records[o.id];local key=settings(shown)
+    if r and (not r.look or r.key~=key) then remove(v,r);r=nil end
+    if not r then
+        local look=looks.create(shown)
+        r={ids=look.ids,look=look,key=key,sprites=#look.ids,labels=0,type=o.type,points={}}
+        for _,id in ipairs(look.ids) do v.gos[#v.gos+1]=id end
+        v.sprites=v.sprites+r.sprites;v.records[o.id]=r
+    elseif r.x~=shown.position[1] or r.y~=shown.position[2] then looks.place(r.look,shown) end
+    r.x,r.y=shown.position[1],shown.position[2]
+    local hidden=o.hidden or false
+    if r.hidden~=hidden then
+        for _,id in ipairs(r.ids) do msg.post(msg.url(nil,id,'sprite'),hidden and 'disable' or 'enable') end
+        r.hidden=hidden
+    end
+    v.hidden[o.id]=hidden
+end
 local function objects(v,e)
     local seen={}
     local scale=sys.get_config_number("physics.scale",.01)
     for _,o in ipairs(e.objects) do
         local id=o.id;seen[id]=true
         local shown=editor.preview_objects and editor.preview_objects[id] or o
+        if mechanisms.is(o) then pictured(v,o,shown) else
         local pts=editor.shape(o)
         local r=v.records[id]
         if r and (r.type~=o.type or r.kind~=o.kind or r.terrain~=doc.terrain(o) or #r.points~=#pts) then remove(v,r);r=nil end
@@ -58,6 +86,7 @@ local function objects(v,e)
         if o.type~="label" and not r.terrain then
             local colour=editor.auto_remove and editor.auto_remove[id] and vmath.vector4(1,.25,.25,1) or editor.selected[id] and SELECTED or editor.hover_object==id and HOVER or o.type=='coin' and COIN_TINT or lines.KIND_TINT[o.type] or require("main.game.stations").TERRAIN_TINT
             if r.tint~=colour then lines.tint(r.ids,colour);r.tint=colour end
+        end
         end
     end
     for id,r in pairs(v.records) do if not seen[id] then remove(v,r);v.records[id],v.hidden[id],v.label_text[id]=nil,nil,nil end end

@@ -353,7 +353,7 @@ function M.mirror(e,ids,side)
         elseif o.type=="hull" then n.vertices=reflect(o.vertices) -- reversed order keeps it counter-clockwise
         elseif o.type=="label" or o.type=="coin" or mechanisms.is(o) then
             n.position={c2-o.position[1],o.position[2]}
-            if o.type=="crate" then n.angle=-(o.angle or 0) end
+            if mechanisms.is(o) then mechanisms.mirror(n) end
         elseif o.type=="curve" then n=M.mirror_curve(o,c2)
         else n=prefab.mirror(o,c2) end
         n.name=o.name;n.road_look=doc_lib.copy(o.road_look)

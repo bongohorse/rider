@@ -17,6 +17,8 @@ let favs = new Set(), tookFocus = false, over = false;
 // #706 Background and Texture tabs: presets from Lua (looks(), sent once); the stored or previewed source
 // comes with each state (lib.look). Choices build the same draft/commit messages the old panels sent.
 let looks = {bg: [], tex: []}, sliding = null;
+// #689: the Objects tab (groups and tiles with pictures from Lua, sent once).
+let things = {groups: [], items: []};
 const AUTO = [.9, .75, .55, .35, .15, -.1], OVERRIDES = [['surface', 'Surface'], ['band', 'Band'], ['fill', 'Fill']];
 
 try { favs = new Set(JSON.parse(localStorage.getItem(FAVS) || '[]')); } catch (e) { favs = new Set(); }
@@ -40,10 +42,10 @@ const ART = {
   wave:`<path d="M4 42V30c6-10 12-10 18 0s12 10 22 0v12z" fill="#4cc9ff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
 };
 const art = k => `<svg class="art" viewBox="0 0 48 48" aria-hidden="true">${ART[k] || ART.crate}</svg>`;
-const GAMEPLAY = [['start','Start'],['finish','Finish'],['coin','Coin'],['coin_path','Coin path'],['fuel','Fuel'],['gem','Gem'],['crate','Crate'],['plate','Plate'],['gate','Gate']];
+const GAMEPLAY = [['start','Start'],['finish','Finish'],['coin','Coin'],['coin_path','Coin path'],['fuel','Fuel'],['gem','Gem']];
 const GAME_TOOLS = new Set(GAMEPLAY.map(g => g[0]));
 // Rail: one tab per library page; tabs are view state of the chrome and publish as lib_<id>.
-const RAIL = [['play','flag','var(--k-play)','Gameplay'],['track','ramp','var(--k-track)','Track parts'],['decor','tree','var(--k-decor)','Decor'],
+const RAIL = [['play','flag','var(--k-play)','Gameplay'],['track','ramp','var(--k-track)','Track parts'],['things','crate','#ffa94d','Objects'],['decor','tree','var(--k-decor)','Decor'],
   ['bg','mountain','var(--k-bg)','Background'],['tex','texture','var(--k-tex)','Ground texture'],['objects','list','var(--k-obj)','Level objects']];
 // #717: Prefab parts and Decor live in the library (Track parts tiles, Decor tab), not here.
 const TOOLS = [['select','cursor','Select · move [S]'],['draw','pencil','Draw line [D]'],['curve','curve','Draw curve [C]'],['label','text','Label [L]'],['pan','hand','Pan']];
@@ -78,6 +80,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
 #rider-chrome .chrome-dock{position:fixed;left:12px;top:72px;bottom:auto;max-height:calc(100vh - 160px);z-index:390}
 #rider-chrome .chrome-dock .pane{width:292px}
 #rider-chrome .chrome-dock .rail{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+@media (max-height:800px){#rider-chrome .chrome-dock .rail{gap:5px;padding:6px}#rider-chrome .chrome-dock .rail .b{--h:40px}}
 @media (max-height:560px){#rider-chrome .chrome-dock .rail{gap:4px;padding:4px}#rider-chrome .chrome-dock .rail .b{--h:38px}}
 #rider-chrome .chrome-dock.closed .pane{display:none}
 #rider-chrome .chrome-dock .rail .rail-sep{width:auto;height:2px;margin:2px 6px;align-self:stretch}
@@ -160,6 +163,8 @@ body.rider-portrait #rider-chrome{visibility:hidden}
 #rider-chrome .lib-cats{display:flex;gap:4px}#rider-chrome .lib-cats .b{--h:34px;flex:1;min-width:0;padding:0}
 #rider-chrome .lib-cats .b.on{--c:var(--k-decor)}
 #rider-chrome .lib-decor .chips .chip{display:inline-flex;align-items:center;gap:4px;--c:var(--k-decor)}#rider-chrome .lib-decor .chips svg{width:14px;height:14px}
+#rider-chrome .lib-group{margin:10px 2px 6px;font:800 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}#rider-chrome .lib-group:first-child{margin-top:0}
+#rider-chrome .lib-things .tile img{width:70%;height:62%;object-fit:contain;margin-bottom:12px;pointer-events:none}
 #rider-chrome .dt{position:relative}#rider-chrome .dt .tile{width:100%;--c:var(--k-decor)}
 #rider-chrome .dt .tile img{width:62%;height:62%;object-fit:contain;margin-bottom:10px;pointer-events:none}
 #rider-chrome .dt .fav{position:absolute;left:3px;top:3px;width:22px;height:22px;display:grid;place-items:center;color:#ffffff50;background:none;border:0;padding:0;cursor:pointer}
@@ -328,13 +333,13 @@ function library(s) {
   if (!Array.isArray(L.objects)) L.objects = [];
   if (!Array.isArray(L.kinds)) L.kinds = [];
   // Follow the active tool: a prefab kind shows Track parts, a gameplay tool shows Gameplay, a search Objects.
-  if (s.tool !== lastTool) { if (s.tool === 'prefab') tab = 'track'; else if (GAME_TOOLS.has(s.tool)) tab = 'play'; else if (s.tool === 'decoration') tab = 'decor'; lastTool = s.tool; }
+  if (s.tool !== lastTool) { if (s.tool === 'prefab') tab = 'track'; else if (GAME_TOOLS.has(s.tool)) tab = 'play'; else if (things.items.some(t => t.id === s.tool)) tab = 'things'; else if (s.tool === 'decoration') tab = 'decor'; lastTool = s.tool; }
   if (L.searching) tab = 'objects';
   // A focused slider or list, or a slider drag, keeps its element: the tab catches up afterwards.
   if ((tab === 'bg' || tab === 'tex') && (sliding || document.activeElement?.matches?.('#rider-lib-pane .kf:not(.lib-find)'))) return;
   // The Decor tab is rebuilt only for its own data, so a level edit does not reset the search box while typing.
   const key = tab === 'decor' ? JSON.stringify(['decor', L.collapsed, L.decor, s.tool === 'decoration', world, cat, decor.items.length])
-    : tab === 'bg' || tab === 'tex' ? JSON.stringify([tab, L.collapsed, L.look, looks.bg.length, looks.tex.length]) : JSON.stringify([L, s.tool, tab]);
+    : tab === 'bg' || tab === 'tex' ? JSON.stringify([tab, L.collapsed, L.look, looks.bg.length, looks.tex.length]) : JSON.stringify([L, s.tool, tab, tab === 'things' && things.items.length]);
   if (key === libKey) return;
   libKey = key;
   dock.classList.toggle('closed', !!L.collapsed);
@@ -355,6 +360,10 @@ function library(s) {
     h = head('track') + '<div class="pbody"><div class="grid lib-grid3" style="--c:var(--k-track)">' + L.kinds.map((k, i) =>
       `<button type="button" class="tile named${s.tool === 'prefab' && L.kind === k.id ? ' on' : ''}" data-cmd="kind_${UI.esc(k.id)}" title="${i + 1}: ${UI.esc(k.full)} — click to place; Esc cancels">${art(k.id)}<span class="nm">${UI.esc(k.name)}</span></button>`).join('')
       + '</div><p class="hint">Keys 1–7 pick a part while Prefab [P] is active.</p></div>';
+  } else if (tab === 'things') {
+    // #689: everything that moves or acts on the buggy, by group; a tile arms its place tool.
+    h = head('things') + '<div class="pbody lib-things">' + things.groups.map(g => `<h4 class="lib-group">${UI.esc(g.name)}</h4><div class="grid lib-grid3" style="--c:#ffa94d">` + things.items.filter(t => t.group === g.id).map(t =>
+      `<button type="button" class="tile named${s.tool === t.id ? ' on' : ''}" data-cmd="tool_${UI.esc(t.id)}" title="${UI.esc(t.name)}: click where it goes; Esc cancels"><img src="${UI.esc(t.thumb)}" alt=""><span class="nm">${UI.esc(t.name)}</span></button>`).join('') + '</div>').join('') + '</div>';
   } else if (tab === 'bg') {
     const b = L.look && L.look.bg || null;
     h = head('bg') + '<div class="pbody lib-look"><div class="look-master">'
@@ -464,6 +473,8 @@ function setPalette(p) {
   if (decor.worlds.length && !decor.worlds.some(w => w.id === world)) world = decor.worlds[0].id;
   libKey = ''; if (state) library(state);
 }
+
+function setThings(p) { things = {groups: Array.isArray(p?.groups) ? p.groups : [], items: Array.isArray(p?.items) ? p.items : []}; libKey = ''; if (state) library(state); }
 
 let inspKey = '', lastFocus = null, inspHead = '';
 // #687: floating view controls and the minimap (course profile from Lua, sent per revision).
@@ -633,5 +644,5 @@ function rects() {
   }
   return JSON.stringify(out);
 }
-window.riderChrome = {render, take, rects, palette: setPalette, looks: setLooks, minimap: setMinimap, viewRect, statusLine, over() { return over && !!root && !root.hidden; }, get mapLog() { return mapLog.slice(); }, tookFocus() { const t = tookFocus; tookFocus = false; return t; }, get visible() { return !!(root && !root.hidden); }};
+window.riderChrome = {render, take, rects, palette: setPalette, things: setThings, looks: setLooks, minimap: setMinimap, viewRect, statusLine, over() { return over && !!root && !root.hidden; }, get mapLog() { return mapLog.slice(); }, tookFocus() { const t = tookFocus; tookFocus = false; return t; }, get visible() { return !!(root && !root.hidden); }};
 })();

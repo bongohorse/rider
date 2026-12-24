@@ -2,6 +2,8 @@
 local doc=require "main.editor.editor_doc"
 local geometry=require "main.game.terrain_geometry"
 local residency=require "main.game.terrain_residency"
+local mechanisms=require "main.editor.editor_mechanisms"
+local looks=require "main.game.gadget_look"
 local M={}
 local function point_key(p) return string.format("%.17g,%.17g",p[1],p[2]) end
 local function same(a,b)
@@ -43,7 +45,8 @@ function M.admitted(e,compiled_budget)
         end
     end
     for _,o in ipairs(e.objects) do
-        if doc.drawn_outline(o) then sprites=sprites+#doc.drawn_outline(o)
+        if mechanisms.is(o) then sprites=sprites+#looks.parts(o)
+        elseif doc.drawn_outline(o) then sprites=sprites+#doc.drawn_outline(o)
         elseif o.type=="label" then labels=labels+1 end
     end
     return require("main.game.terrain_budget").preview(sections,vertices,sprites,labels,e)

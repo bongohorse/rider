@@ -1,0 +1,457 @@
+"""Original pictures of the course objects (#689-#693); --write regenerates, --check audits committed pixels, --contact OUT previews."""
+import argparse
+import math
+from pathlib import Path
+import random
+
+from PIL import Image, ImageDraw
+
+from decorations import BARK, STONE, shade_box
+from landscape import clamp, mix, solid
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT/'main/gadgets'
+SS = 4
+SEED = 6890
+INK = (43, 34, 48)
+RUBBER = ((150, 34, 44), (232, 74, 66), (255, 168, 128))
+WOOD = ((104, 66, 40), (190, 130, 76), (236, 188, 122))
+METAL = ((62, 74, 92), (138, 156, 176), (224, 234, 240))
+# The corners of gadget_kinds.lua's BOULDER; tests/bootstrap/test_gadget_art.py compares both.
+BOULDER = ((1, .08), (.74, .66), (.12, .96), (-.58, .82), (-.98, .22), (-.86, -.46), (-.2, -.95), (.62, -.8))
+
+
+def canvas(w, h):
+    image = Image.new('RGBA', (w*SS, h*SS), (0, 0, 0, 0))
+    return image, ImageDraw.Draw(image), w*SS, h*SS
+
+
+def done(image, w, h):
+    return image.resize((w, h), Image.Resampling.LANCZOS)
+
+
+def sphere(d, cx, cy, r, tones, steps=26):
+    """A lit ball: rings that shrink towards the light in the upper left."""
+    d.ellipse((cx-r, cy-r, cx+r, cy+r), fill=solid(INK))
+    r *= .955
+    for i in range(steps):
+        t = i/(steps-1)
+        k = 1-t*.93
+        x, y = cx-r*.34*t, cy-r*.38*t
+        tone = mix(tones[0], tones[1], clamp(t*2)) if t < .5 else mix(tones[1], tones[2], clamp(t*2-1)*.85)
+        d.ellipse((x-r*k, y-r*k, x+r*k, y+r*k), fill=solid(tone))
+
+
+def ball(material):
+    image, d, w, _ = canvas(192, 192)
+    rng = random.Random(SEED+len(material))
+    c, r = w/2, w/2-SS
+    if material == 'rubber':
+        # A beach ball: six bent panels, two colours, lit once over all of them.
+        sphere(d, c, c, r, RUBBER)
+        light = Image.new('RGBA', image.size, (0, 0, 0, 0))
+        ld = ImageDraw.Draw(light)
+        sphere(ld, c, c, r, ((170, 158, 150), (246, 238, 222), (255, 255, 248)))
+        mask = Image.new('L', image.size, 0)
+        md = ImageDraw.Draw(mask)
+        for k in range(3):
+            points = [(c, c)]
+            for side in (0, 1):
+                arc = [(c+math.cos(a+u*.55)*r*u, c+math.sin(a+u*.55)*r*u) for a in ((k*2+side)*math.pi/3,) for u in (i/14 for i in range(1, 15))]
+                if side:
+                    rim = [(c+math.cos((k*2+j/8)*math.pi/3+.55)*r, c+math.sin((k*2+j/8)*math.pi/3+.55)*r) for j in range(9)]
+                    points += rim+arc[::-1]
+                else:
+                    points += arc
+            md.polygon(points, fill=255)
+        rim = Image.new('L', image.size, 0)
+        ImageDraw.Draw(rim).ellipse((c-r*.955, c-r*.955, c+r*.955, c+r*.955), fill=255)
+        image.paste(light, (0, 0), Image.composite(mask, Image.new('L', image.size, 0), rim))
+        d.ellipse((c-r*.13, c-r*.13, c+r*.13, c+r*.13), fill=solid((246, 190, 70)))
+        d.ellipse((c-r*.10, c-r*.11, c+r*.05, c+r*.03), fill=solid((255, 226, 140)))
+    elif material == 'metal':
+        sphere(d, c, c, r, METAL)
+        d.arc((c-r*.80, c-r*.80, c+r*.80, c+r*.80), 20, 100, fill=solid((178, 196, 214)), width=round(r*.05))
+        d.ellipse((c-r*.56, c-r*.64, c-r*.18, c-r*.36), fill=solid((250, 253, 255)))
+        for k in range(8):  # rivets make the rolling visible
+            a = k*math.tau/8+.2
+            x, y = c+math.cos(a)*r*.68, c+math.sin(a)*r*.68
+            d.ellipse((x-r*.065, y-r*.065, x+r*.065, y+r*.065), fill=solid((60, 70, 88)))
+            d.ellipse((x-r*.05, y-r*.055, x+r*.03, y+r*.025), fill=solid((214, 226, 236)))
+    elif material == 'wood':
+        sphere(d, c, c, r, WOOD)
+        for k in range(1, 6):
+            q = r*(.16*k-.03)
+            d.ellipse((c-q*1.03+r*.05, c-q, c+q*1.03+r*.05, c+q), outline=solid(mix(WOOD[0], WOOD[1], .45)), width=round(r*.025))
+        d.line((c+r*.05, c, c+r*.86, c+r*.22), fill=solid(WOOD[0]), width=round(r*.03))
+    else:
+        facets(d, c, c, [(math.cos(i/14*math.tau)*r, math.sin(i/14*math.tau)*r) for i in range(14)], rng)
+    return done(image, 192, 192)
+
+
+def facets(d, cx, cy, rim, rng, rings=4, dark=STONE[0], lite=STONE[1]):
+    """Flat stone facets inside a convex rim, lit from the upper left, with an ink edge."""
+    n = len(rim)
+    d.polygon([(cx+x, cy+y) for x, y in rim], fill=solid(INK))
+    reach = max(math.hypot(x, y) for x, y in rim)
+    sub = 2 if n < 12 else 1
+    edge = []
+    for i in range(n):
+        a, b = rim[i], rim[(i+1) % n]
+        edge += [(a[0]+(b[0]-a[0])*k/sub, a[1]+(b[1]-a[1])*k/sub) for k in range(sub)]
+    m = len(edge)
+    rows = []
+    for k in range(rings+1):
+        u = k/rings*.955
+        rows.append([(x*u*(1 if k in (0, rings) else rng.uniform(.88, 1.10))-reach*.06*(1-u), y*u*(1 if k in (0, rings) else rng.uniform(.88, 1.10))-reach*.08*(1-u)) for x, y in edge])
+    for inner, outer in zip(rows, rows[1:]):
+        for i in range(m):
+            j = (i+1) % m
+            for tri in ((inner[i], outer[i], outer[j]), (inner[i], inner[j], outer[j])):
+                mx, my = sum(p[0] for p in tri)/3/reach, sum(p[1] for p in tri)/3/reach
+                t = clamp(.55-mx*.30-my*.40+rng.uniform(-.08, .08))
+                d.polygon([(cx+x, cy+y) for x, y in tri], fill=solid(mix(dark, lite, t)))
+
+
+def boulder():
+    image, d, w, _ = canvas(256, 256)
+    rng = random.Random(SEED+9)
+    r = w/2
+    facets(d, r, r, [(x*r, -y*r) for x, y in BOULDER], rng, 4, (92, 84, 82), (222, 208, 188))
+    for path in (((-.5, -.2), (-.2, .1), (-.3, .45)), ((.25, -.55), (.4, -.2), (.7, -.05)), ((.1, .3), (.35, .5))):
+        d.line([(r+x*r, r+y*r) for x, y in path], fill=solid((84, 74, 74)), width=round(r*.022), joint='curve')
+        d.line([(r+x*r+r*.018, r+y*r+r*.02) for x, y in path], fill=solid((232, 220, 202)), width=round(r*.010), joint='curve')
+    return done(image, 256, 256)
+
+
+def barrel():
+    """The round end of an oil drum; the stripe shows that it rolls."""
+    image, d, w, _ = canvas(192, 192)
+    c, r = w/2, w/2-SS
+    sphere(d, c, c, r, ((150, 62, 28), (232, 118, 44), (250, 176, 92)), 14)
+    d.ellipse((c-r*.80, c-r*.80, c+r*.80, c+r*.80), fill=solid((116, 48, 26)))
+    d.ellipse((c-r*.75, c-r*.76, c+r*.75, c+r*.74), fill=solid((214, 98, 38)))
+    d.rectangle((c-r*.70, c-r*.17, c+r*.70, c+r*.17), fill=solid((250, 240, 214)))
+    for k in range(-3, 4):
+        x = c+k*r*.21
+        d.polygon([(x-r*.02, c+r*.17), (x+r*.08, c+r*.17), (x+r*.16, c-r*.17), (x+r*.06, c-r*.17)], fill=solid((62, 50, 56)))
+    d.ellipse((c+r*.18, c-r*.60, c+r*.46, c-r*.32), fill=solid((92, 40, 26)))
+    d.ellipse((c+r*.20, c-r*.60, c+r*.42, c-r*.38), fill=solid((252, 194, 120)))
+    d.arc((c-r*.70, c-r*.72, c+r*.70, c+r*.68), 190, 262, fill=solid((255, 190, 120)), width=round(r*.05))
+    return done(image, 192, 192)
+
+
+def slab(material, w, h):
+    """A box or a long beam, lit from above, with an ink edge as wide as on every other object."""
+    image, d, W, H = canvas(w, h)
+    rng = random.Random(SEED+w+len(material))
+    e = 3*SS
+    d.rounded_rectangle((0, 0, W-1, H-1), radius=e*2, fill=solid(INK))
+    box = (e, e, W-e-1, H-e-1)
+    if material == 'wood':
+        long, rows = w > h*2, 2 if w > h*2 else 4
+        shade_box(d, box, WOOD[1], mix(WOOD[1], WOOD[0], .5), vertical=True)
+        for i in range(rows):
+            y0, y1 = e+(H-2*e)*i/rows, e+(H-2*e)*(i+1)/rows
+            d.rectangle((e, y0, W-e-1, y1), fill=solid(mix(WOOD[1], WOOD[2] if i % 2 == 0 else WOOD[0], rng.uniform(.12, .30))))
+            d.rectangle((e, y0, W-e-1, y0+SS*1.5), fill=solid(WOOD[2]))
+            d.rectangle((e, y1-SS*1.5, W-e-1, y1), fill=solid(mix(WOOD[0], INK, .3)))
+            for _ in range(9 if long else 4):
+                x, y, run = rng.uniform(e, W*.85), rng.uniform(y0+(y1-y0)*.25, y1-(y1-y0)*.25), rng.uniform(.06, .2)*W
+                d.line((x, y, min(W-e*2, x+run), y), fill=solid(mix(WOOD[0], WOOD[1], .4)), width=SS)
+        band = W*.05 if long else W*.13
+        if not long:
+            for (ax, ay), (bx, by) in (((e+band*.6, e+band*.6), (W-e-band*.6, H-e-band*.6)), ((e+band*.6, H-e-band*.6), (W-e-band*.6, e+band*.6))):
+                d.line((ax, ay, bx, by), fill=solid(INK), width=round(band*1.15))
+                d.line((ax, ay, bx, by), fill=solid(mix(WOOD[1], WOOD[2], .55)), width=round(band*.85))
+            for b in ((e, e, W-e-1, e+band), (e, H-e-band, W-e-1, H-e-1)):
+                d.rectangle(b, fill=solid(mix(WOOD[1], WOOD[2], .75)), outline=solid(INK), width=SS)
+        for b in ((e, e, e+band, H-e-1), (W-e-band, e, W-e-1, H-e-1)):
+            d.rectangle(b, fill=solid(mix(WOOD[1], WOOD[2], .6)), outline=solid(INK), width=SS)
+        for x in (e+band/2, W-e-band/2):
+            for y in ((H*.3, H*.7) if long else (e+band/2, H-e-band/2)):
+                q = 2.4*SS
+                d.ellipse((x-q, y-q, x+q, y+q), fill=solid((74, 58, 52)))
+                d.ellipse((x-q*.7, y-q*.8, x+q*.2, y+q*.1), fill=solid((230, 214, 190)))
+    elif material == 'metal':
+        shade_box(d, box, METAL[2], METAL[0], 14, True)
+        shade_box(d, (e+6*SS, e+6*SS, W-e-6*SS, H-e-6*SS), mix(METAL[1], METAL[2], .5), mix(METAL[1], METAL[0], .45), 12, True)
+        for x in range(e+30*SS, W-e-14*SS, 34*SS) if w > h*2 else (W*.5,):
+            d.line((x, e+7*SS, x, H-e-7*SS), fill=solid(mix(METAL[0], METAL[1], .4)), width=SS*2)
+            d.line((x+SS*2, e+7*SS, x+SS*2, H-e-7*SS), fill=solid(METAL[2]), width=SS)
+        for x in (e+12*SS, W-e-12*SS):
+            for y in (e+12*SS, H-e-12*SS):
+                q = 3.4*SS
+                d.ellipse((x-q, y-q, x+q, y+q), fill=solid(METAL[0]))
+                d.ellipse((x-q*.7, y-q*.8, x+q*.3, y+q*.2), fill=solid((240, 246, 250)))
+        if w <= h*2:  # a hazard strip tells the heavy box from the wooden one at a glance
+            y0, y1 = H*.42, H*.60
+            d.rectangle((e, y0, W-e-1, y1), fill=solid((246, 194, 62)))
+            for k in range(-1, 7):
+                x = k*W/6
+                d.polygon([(max(e, min(W-e-1, x+a)), b) for a, b in ((0, y1), (W/12, y1), (W/12+H*.18, y0), (H*.18, y0))], fill=solid((56, 48, 56)))
+    elif material == 'stone':
+        shade_box(d, box, STONE[1], mix(STONE[0], STONE[1], .45), 10, True)
+        cols, rows = (6, 1) if w > h*2 else (2, 2)
+        for r in range(rows):
+            for k in range(cols+1):
+                shift = .5*(r % 2)
+                x0, x1 = max(0, (k-shift)/cols), min(1, (k+1-shift)/cols)
+                if x1 <= x0:
+                    continue
+                b = (e+(W-2*e)*x0+SS, e+(H-2*e)*r/rows+SS, e+(W-2*e)*x1-SS, e+(H-2*e)*(r+1)/rows-SS)
+                t = rng.uniform(.52, .80)
+                d.rounded_rectangle(b, radius=4*SS, fill=solid(mix(*STONE, t-.28)))
+                d.rounded_rectangle((b[0], b[1], b[2]-2*SS, b[3]-3*SS), radius=4*SS, fill=solid(mix(*STONE, t)))
+                d.line((b[0]+4*SS, b[1]+SS*1.5, b[2]-6*SS, b[1]+SS*1.5), fill=solid(mix(*STONE, min(1, t+.25))), width=SS*2)
+                for _ in range(5):
+                    x, y, q = rng.uniform(b[0]+6*SS, b[2]-6*SS), rng.uniform(b[1]+6*SS, b[3]-6*SS), rng.uniform(.8, 2.2)*SS
+                    d.ellipse((x-q, y-q*.7, x+q, y+q*.7), fill=solid(mix(*STONE, t-.22)))
+    else:
+        shade_box(d, box, RUBBER[2], RUBBER[0], 12, True)
+        shade_box(d, (e+5*SS, e+5*SS, W-e-5*SS, H-e-5*SS), mix(RUBBER[1], RUBBER[2], .25), mix(RUBBER[1], RUBBER[0], .35), 12, True)
+        d.rounded_rectangle((e+9*SS, e+8*SS, W*.45, e+12*SS), radius=2*SS, fill=solid((255, 214, 186)))
+        if w <= h*2:
+            d.ellipse((W*.30, H*.32, W*.70, H*.72), fill=solid((252, 238, 216)))
+            d.ellipse((W*.38, H*.40, W*.62, H*.64), fill=solid(RUBBER[1]))
+    return done(image, w, h)
+
+
+def chevron():
+    """A plump arrow head in white; the look tints it per zone."""
+    image, d, w, h = canvas(64, 80)
+    d.polygon([(w*.06, h*.04), (w*.44, h*.04), (w*.96, h*.5), (w*.44, h*.96), (w*.06, h*.96), (w*.54, h*.5)], fill=(255, 255, 255, 255))
+    return done(image, 64, 80)
+
+
+def zone():
+    """A soft glass pane with a bright rim; drawn with slice-9, so the rim stays the same at every size."""
+    n = 96
+    image, d, w, _ = canvas(n, n)
+    for i in range(12):
+        k = i*SS*1.4
+        d.rounded_rectangle((k, k, w-1-k, w-1-k), radius=max(SS, 13*SS-k), fill=(255, 255, 255, round(78-4.6*i)))
+    d.rounded_rectangle((SS, SS, w-1-SS, w-1-SS), radius=12*SS, outline=(255, 255, 255, 235), width=round(2.6*SS))
+    return done(image, n, n)
+
+
+def spring_pad():
+    image, d, w, h = canvas(256, 24)
+    d.rounded_rectangle((0, 0, w-1, h-1), radius=8*SS, fill=solid(INK))
+    shade_box(d, (3*SS, 3*SS, w-3*SS, h-4*SS), (255, 226, 112), (226, 122, 36), 8, True)
+    for k in range(0, 9):
+        x = 8*SS+k*(w-16*SS)/8
+        d.polygon([(x, h-4*SS), (x+10*SS, h-4*SS), (x+18*SS, 3*SS), (x+8*SS, 3*SS)] if x+18*SS < w-3*SS else [(0, 0), (0, 0), (0, 0)], fill=solid((74, 54, 58)))
+    d.line((8*SS, 4*SS, w-8*SS, 4*SS), fill=solid((255, 246, 196)), width=SS)
+    return done(image, 256, 24)
+
+
+def spring_coil():
+    """Three coils between two plates; stretched upwards while the pad flies out."""
+    image, d, w, h = canvas(256, 64)
+    for k in range(4):
+        cx = w*(.14+.24*k)
+        for i in range(3, -1, -1):
+            y = h*(.10+.25*i)
+            d.line((cx-w*.055, y+h*.13, cx+w*.055, y), fill=solid((70, 78, 96)), width=round(5.5*SS))
+            d.line((cx-w*.055, y+h*.12, cx+w*.055, y-h*.01), fill=solid((206, 218, 230)), width=round(3*SS))
+    return done(image, 256, 64)
+
+
+def belt():
+    """One repeat of the conveyor: rubber top, steel side and two rollers."""
+    image, d, w, h = canvas(256, 36)
+    d.rectangle((0, 0, w, h), fill=solid(INK))
+    shade_box(d, (0, 11*SS, w, h-3*SS), METAL[1], METAL[0], 8, True)
+    d.rectangle((0, 2*SS, w, 10*SS), fill=solid((78, 72, 86)))
+    d.rectangle((0, 2*SS, w, 4*SS), fill=solid((124, 116, 130)))
+    for x in (w*.25, w*.75):
+        r = 9*SS
+        y = 22*SS
+        d.ellipse((x-r, y-r, x+r, y+r), fill=solid(INK))
+        d.ellipse((x-r*.78, y-r*.78, x+r*.78, y+r*.78), fill=solid(METAL[2]))
+        d.ellipse((x-r*.5, y-r*.42, x+r*.62, y+r*.7), fill=solid(METAL[1]))
+        d.ellipse((x-r*.2, y-r*.2, x+r*.2, y+r*.2), fill=solid(INK))
+    return done(image, 256, 36)
+
+
+def plank():
+    """The seesaw's plank: striped steel that thins out at both ends (a fifth of the length, as its body)."""
+    image, d, w, h = canvas(512, 24)
+    d.polygon([(0, 0), (w-1, 0), (w*.80, h-1), (w*.20, h-1)], fill=solid(INK))
+    inner = [(w*.03, 3*SS), (w*.97, 3*SS), (w*.795, h-3*SS), (w*.205, h-3*SS)]
+    d.polygon(inner, fill=solid(mix(METAL[1], METAL[0], .3)))
+    d.rectangle((w*.03, 3*SS, w*.97, 9*SS), fill=solid((246, 194, 62)))
+    for k in range(-1, 21):
+        x = w*.03+k*w*.047
+        points = [(x, 9*SS), (x+w*.022, 9*SS), (x+w*.022+6*SS, 3*SS), (x+6*SS, 3*SS)]
+        d.polygon([(max(w*.03, min(w*.97, a)), b) for a, b in points], fill=solid((56, 48, 56)))
+    d.rectangle((w*.03, 3*SS, w*.97, 4*SS), fill=solid((255, 236, 170)))
+    return done(image, 512, 24)
+
+
+def pivot():
+    """The stand of a seesaw: a riveted steel foot."""
+    image, d, w, h = canvas(128, 128)
+    d.polygon([(w*.5, 0), (w*.98, h-1), (w*.02, h-1)], fill=solid(INK))
+    d.polygon([(w*.5, h*.09), (w*.90, h*.96), (w*.10, h*.96)], fill=solid(METAL[0]))
+    d.polygon([(w*.5, h*.09), (w*.62, h*.96), (w*.10, h*.96)], fill=solid(METAL[1]))
+    d.polygon([(w*.5, h*.09), (w*.28, h*.96), (w*.10, h*.96)], fill=solid(METAL[2]))
+    d.polygon([(w*.5, h*.44), (w*.66, h*.80), (w*.34, h*.80)], fill=solid(INK))
+    r = w*.13
+    d.ellipse((w*.5-r, h*.02, w*.5+r, h*.02+2*r), fill=solid(INK))
+    d.ellipse((w*.5-r*.75, h*.02+r*.25, w*.5+r*.75, h*.02+r*1.75), fill=solid((246, 194, 62)))
+    return done(image, 128, 128)
+
+
+def bolt(crossed):
+    """The motor sign: a lightning bolt in white, struck through for off."""
+    image, d, w, h = canvas(96, 96)
+    d.ellipse((SS, SS, w-SS, h-SS), fill=(255, 255, 255, 255))
+    ink = (44, 36, 54, 255)
+    d.polygon([(w*.56, h*.12), (w*.24, h*.56), (w*.46, h*.56), (w*.40, h*.88), (w*.75, h*.42), (w*.52, h*.42)], fill=ink)
+    if crossed:
+        d.line((w*.17, h*.17, w*.83, h*.83), fill=(255, 255, 255, 255), width=round(w*.17))
+        d.line((w*.17, h*.17, w*.83, h*.83), fill=(214, 52, 56, 255), width=round(w*.09))
+    return done(image, 96, 96)
+
+
+def plate():
+    """A pressure plate with a lamp strip; the runtime tints it green while it is pressed."""
+    image, d, w, h = canvas(384, 22)
+    d.rounded_rectangle((0, 0, w-1, h-1), radius=6*SS, fill=solid(INK))
+    shade_box(d, (3*SS, 3*SS, w-3*SS, h-4*SS), (196, 236, 246), (70, 134, 164), 8, True)
+    d.rounded_rectangle((w*.12, 6*SS, w*.88, 11*SS), radius=2*SS, fill=solid((255, 255, 255)), outline=solid((60, 96, 122)), width=SS)
+    return done(image, 384, 22)
+
+
+def gate():
+    """A steel shutter with a hazard edge at its foot."""
+    image, d, w, h = canvas(64, 320)
+    d.rounded_rectangle((0, 0, w-1, h-1), radius=5*SS, fill=solid(INK))
+    shade_box(d, (3*SS, 3*SS, w-3*SS, h-3*SS), METAL[2], METAL[0], 10)
+    for k in range(1, 9):
+        y = h*k/10
+        d.rectangle((3*SS, y, w-3*SS, y+2*SS), fill=solid(mix(METAL[0], INK, .4)))
+        d.rectangle((3*SS, y+2*SS, w-3*SS, y+4*SS), fill=solid(METAL[2]))
+    y0 = h*.86
+    d.rectangle((3*SS, y0, w-3*SS, h-3*SS), fill=solid((246, 194, 62)))
+    for k in range(-2, 5):
+        x = k*w*.28
+        points = [(x, h-3*SS), (x+w*.14, h-3*SS), (x+w*.14+(h-y0)*.6, y0), (x+(h-y0)*.6, y0)]
+        d.polygon([(max(3*SS, min(w-3*SS, a)), b) for a, b in points], fill=solid((56, 48, 56)))
+    return done(image, 64, 320)
+
+
+def tile(name):
+    """The library picture of an object, 64 pixels wide, put together from the game's own pictures."""
+    sheet = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
+
+    def put(image, x, y, w, h, turn=0, tint=None):
+        image = image().resize((round(w), round(h)), Image.Resampling.LANCZOS)
+        if tint:
+            r, g, b, a = image.split()
+            image = Image.merge('RGBA', [c.point(lambda v, k=k: round(v*k)) for c, k in zip((r, g, b, a), tint)])
+        image = image.rotate(turn, Image.Resampling.BICUBIC, expand=True)
+        sheet.alpha_composite(image, (round(x-image.width/2), round(y-image.height/2)))
+
+    whole = {'ball': 'ball-rubber', 'steel_ball': 'ball-metal', 'crate': 'box-wood', 'metal_box': 'box-metal', 'barrel': 'barrel', 'boulder': 'boulder'}
+    if name in whole:
+        put(IMAGES[whole[name]], 128, 128, 216, 216)
+    elif name == 'box':
+        put(IMAGES['box-wood'], 128, 128, 252, 252)
+    elif name == 'beam':
+        put(IMAGES['beam-wood'], 128, 128, 250, 44, 18)
+    elif name in ('turbo', 'motor'):
+        tint = (1, .62, .18, 1) if name == 'turbo' else (.95, .36, .33, 1)
+        put(IMAGES['zone'], 128, 128, 250, 200, 0, tint)
+        if name == 'turbo':
+            for x in (72, 128, 184):
+                put(IMAGES['chevron'], x, 128, 72, 96, 0, tint)
+        else:
+            put(IMAGES['motor-off'], 128, 128, 140, 140)
+    elif name == 'spring':
+        put(IMAGES['spring-coil'], 128, 170, 200, 120)
+        put(IMAGES['spring-pad'], 128, 100, 250, 40)
+    elif name == 'conveyor':
+        put(IMAGES['belt'], 128, 160, 250, 60)
+        for x in (72, 128, 184):
+            put(IMAGES['chevron'], x, 92, 44, 58, 0, (.42, .86, .42, 1))
+    elif name == 'seesaw':
+        put(IMAGES['pivot'], 128, 172, 96, 96)
+        put(IMAGES['plank'], 128, 128, 250, 30, 16)
+    elif name == 'plate':
+        put(IMAGES['plate'], 128, 170, 250, 34)
+        put(IMAGES['chevron'], 128, 92, 64, 84, -90)
+    elif name == 'gate':
+        put(IMAGES['gate'], 128, 128, 54, 246)
+    return sheet.resize((64, 64), Image.Resampling.LANCZOS)
+
+
+TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate')
+MATERIALS = ('rubber', 'wood', 'stone', 'metal')
+IMAGES = {
+    **{f'ball-{m}': (lambda m=m: ball(m)) for m in MATERIALS},
+    **{f'box-{m}': (lambda m=m: slab(m, 160, 160)) for m in MATERIALS},
+    **{f'beam-{m}': (lambda m=m: slab(m, 384, 48)) for m in MATERIALS},
+    'barrel': barrel, 'boulder': boulder, 'chevron': chevron, 'zone': zone, 'spring-pad': spring_pad, 'spring-coil': spring_coil,
+    'belt': belt, 'plank': plank, 'pivot': pivot, 'motor-on': lambda: bolt(False), 'motor-off': lambda: bolt(True),
+    'plate': plate, 'gate': gate,
+}
+FILES = {
+    'gadgets.atlas': lambda: ''.join(f'images {{\n  image: "/main/gadgets/{n}.png"\n}}\n' for n in IMAGES)+'margin: 0\nextrude_borders: 2\ninner_padding: 0\n',
+}
+
+
+def write(out=OUT):
+    out.mkdir(parents=True, exist_ok=True)
+    for name, draw in IMAGES.items():
+        draw().save(out/f'{name}.png', optimize=True)
+    (out/'thumbs').mkdir(exist_ok=True)
+    for name in TILES:
+        tile(name).save(out/'thumbs'/f'{name}.png', optimize=True)
+    for name, text in FILES.items():
+        (out/name).write_text(text())
+
+
+def check(out=OUT):
+    errors = []
+    for name, draw in IMAGES.items():
+        image = Image.open(out/f'{name}.png')
+        if image.mode != 'RGBA' or image.tobytes() != draw().tobytes():
+            errors.append(f'{name}: pixels differ')
+    for name in TILES:
+        image = Image.open(out/'thumbs'/f'{name}.png')
+        if image.mode != 'RGBA' or image.tobytes() != tile(name).tobytes():
+            errors.append(f'thumbs/{name}: pixels differ')
+    errors += [f'{name}: text differs' for name, text in FILES.items() if (out/name).read_text() != text()]
+    return errors
+
+
+def contact(path):
+    sheet = Image.new('RGBA', (1180, 1100), (150, 190, 160, 255))
+    x = y = 12
+    row = 0
+    for draw in [*IMAGES.values(), *((lambda n=n: tile(n)) for n in TILES)]:
+        image = draw()
+        if x+image.width > sheet.width-12:
+            x, y, row = 12, y+row+12, 0
+        sheet.alpha_composite(image, (x, y))
+        x, row = x+image.width+12, max(row, image.height)
+    sheet.save(path)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--write', action='store_true')
+    parser.add_argument('--check', action='store_true')
+    parser.add_argument('--contact')
+    args = parser.parse_args()
+    if args.write:
+        write()
+    if args.contact:
+        contact(args.contact)
+    if args.check:
+        problems = check()
+        print('gadgets: '+('; '.join(problems) if problems else 'PASS'))
+        raise SystemExit(bool(problems))

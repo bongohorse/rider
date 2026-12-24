@@ -1,0 +1,78 @@
+images {
+  image: "/main/gadgets/ball-rubber.png"
+}
+images {
+  image: "/main/gadgets/ball-wood.png"
+}
+images {
+  image: "/main/gadgets/ball-stone.png"
+}
+images {
+  image: "/main/gadgets/ball-metal.png"
+}
+images {
+  image: "/main/gadgets/box-rubber.png"
+}
+images {
+  image: "/main/gadgets/box-wood.png"
+}
+images {
+  image: "/main/gadgets/box-stone.png"
+}
+images {
+  image: "/main/gadgets/box-metal.png"
+}
+images {
+  image: "/main/gadgets/beam-rubber.png"
+}
+images {
+  image: "/main/gadgets/beam-wood.png"
+}
+images {
+  image: "/main/gadgets/beam-stone.png"
+}
+images {
+  image: "/main/gadgets/beam-metal.png"
+}
+images {
+  image: "/main/gadgets/barrel.png"
+}
+images {
+  image: "/main/gadgets/boulder.png"
+}
+images {
+  image: "/main/gadgets/chevron.png"
+}
+images {
+  image: "/main/gadgets/zone.png"
+}
+images {
+  image: "/main/gadgets/spring-pad.png"
+}
+images {
+  image: "/main/gadgets/spring-coil.png"
+}
+images {
+  image: "/main/gadgets/belt.png"
+}
+images {
+  image: "/main/gadgets/plank.png"
+}
+images {
+  image: "/main/gadgets/pivot.png"
+}
+images {
+  image: "/main/gadgets/motor-on.png"
+}
+images {
+  image: "/main/gadgets/motor-off.png"
+}
+images {
+  image: "/main/gadgets/plate.png"
+}
+images {
+  image: "/main/gadgets/gate.png"
+}
+margin: 0
+extrude_borders: 2
+inner_padding: 0

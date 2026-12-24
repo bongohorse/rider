@@ -23,12 +23,12 @@ local dense=require "main.game.dense"
 local mechanisms=require "main.editor.editor_mechanisms"
 -- New documents stay at 13; material raises to 14, authored backgrounds to 15, decorations to 16, coin paths (#672) to 17.
 -- Older readers refuse new data.
-local M={EDITOR_VERSION=13,COMPILER_VERSION=13,MATERIAL_EDITOR_VERSION=14,BACKGROUND_EDITOR_VERSION=15,DECORATION_EDITOR_VERSION=16,COIN_PATH_EDITOR_VERSION=17}
+local M={EDITOR_VERSION=13,COMPILER_VERSION=13,MATERIAL_EDITOR_VERSION=14,BACKGROUND_EDITOR_VERSION=15,DECORATION_EDITOR_VERSION=16,COIN_PATH_EDITOR_VERSION=17,GADGET_EDITOR_VERSION=19}
 local coin_path=require 'main.editor.editor_coin_path'
 local decorations=require 'main.decorations.source'
 -- The lowest version that holds a document's optional visual blocks.
 local function visual_version(e)
-    return e.coin_paths and M.COIN_PATH_EDITOR_VERSION or e.decorations and M.DECORATION_EDITOR_VERSION or e.backgrounds and M.BACKGROUND_EDITOR_VERSION or e.material and M.MATERIAL_EDITOR_VERSION or M.EDITOR_VERSION
+    return mechanisms.any_gadget(e) and M.GADGET_EDITOR_VERSION or e.coin_paths and M.COIN_PATH_EDITOR_VERSION or e.decorations and M.DECORATION_EDITOR_VERSION or e.backgrounds and M.BACKGROUND_EDITOR_VERSION or e.material and M.MATERIAL_EDITOR_VERSION or M.EDITOR_VERSION
 end
 -- The sampling settings of compiler version 4 (R8), written into every document so a compile can be
 -- reproduced; other values are a newer compiler's and are not recompiled.
@@ -152,7 +152,7 @@ end
 function M.entry(o) return o.type=="line" and o.points[1] or o.type=="curve" and o.anchors[1].p or o.at end
 function M.exit(o) local p=M.path(o);return p[#p] end
 -- Display name for messages: "Line o3", "Ramp o5".
-function M.label(o) if o.name and o.name~="" then return o.name.." ("..o.id..")" end;if o.type=="coin" and o.kind=="fuel" then return "Fuel canister "..o.id end;return o.type=="prefab" and prefab.name(o.kind).." "..o.id or (o.type:sub(1,1):upper()..o.type:sub(2)).." "..o.id end
+function M.label(o) if o.name and o.name~="" then return o.name.." ("..o.id..")" end;if o.type=="coin" and o.kind=="fuel" then return "Fuel canister "..o.id end;if mechanisms.gadget(o) then return mechanisms.kind_name(o).." "..o.id end;return o.type=="prefab" and prefab.name(o.kind).." "..o.id or (o.type:sub(1,1):upper()..o.type:sub(2)).." "..o.id end
 
 -- A2 protection at the document boundary, including indirect connected-run edits. Visibility and
 -- unlocking remain available on locked objects; their source/name and incident connections are protected.
@@ -225,6 +225,7 @@ local function from_station(d,id,name)
         M.set_material(e,d.material)
         e.road_look=authored or e.road_look -- the file's own look stays
     end
+    M.refresh_version(e)
     return {schema=1,units="metres",id=id,name=name,editor=e}
 end
 -- R3: a template copy is a generic custom level. It keeps only geometry, labels and the start;
@@ -272,7 +273,7 @@ local COMPILED={"spawn","start_speed","run_in","run_out","bounds","chains","two_
 -- An O1 block without any crate, plate, gate or link compiles to no block (editor 13): compare them as equal.
 local function mechanism_block(m)
     if type(m)=='table' and type(m.crates)=='table' and next(m.crates)==nil and type(m.plates)=='table' and next(m.plates)==nil
-        and type(m.gates)=='table' and next(m.gates)==nil and type(m.links)=='table' and next(m.links)==nil then return nil end
+        and (m.gadgets==nil or next(m.gadgets)==nil) and type(m.gates)=='table' and next(m.gates)==nil and type(m.links)=='table' and next(m.links)==nil then return nil end
     return m
 end
 local function compiled(d)
@@ -325,7 +326,7 @@ function M.validate(doc)
     if type(e)~="table" then return nil,"Missing editor block" end
     local profile_ok,profile_err=require('main.terrain_perspective.profile').validate(doc)
     if not profile_ok then return nil,profile_err,true end
-    if (e.editor_version~=1 and e.editor_version~=2 and e.editor_version~=3 and e.editor_version~=4 and e.editor_version~=5 and e.editor_version~=6 and e.editor_version~=7 and e.editor_version~=8 and e.editor_version~=9 and e.editor_version~=10 and e.editor_version~=11 and e.editor_version~=12 and e.editor_version~=13 and e.editor_version~=M.MATERIAL_EDITOR_VERSION and e.editor_version~=M.BACKGROUND_EDITOR_VERSION and e.editor_version~=M.DECORATION_EDITOR_VERSION and e.editor_version~=M.COIN_PATH_EDITOR_VERSION) or e.compiler_version~=e.editor_version then
+    if (e.editor_version~=1 and e.editor_version~=2 and e.editor_version~=3 and e.editor_version~=4 and e.editor_version~=5 and e.editor_version~=6 and e.editor_version~=7 and e.editor_version~=8 and e.editor_version~=9 and e.editor_version~=10 and e.editor_version~=11 and e.editor_version~=12 and e.editor_version~=13 and e.editor_version~=M.MATERIAL_EDITOR_VERSION and e.editor_version~=M.BACKGROUND_EDITOR_VERSION and e.editor_version~=M.DECORATION_EDITOR_VERSION and e.editor_version~=M.COIN_PATH_EDITOR_VERSION and e.editor_version~=M.GADGET_EDITOR_VERSION) or e.compiler_version~=e.editor_version then
         return nil,"Unsupported editor version "..tostring(e.editor_version).."/compiler "..tostring(e.compiler_version),true
     end
     if type(e.revision)~="number" or e.revision<0 or e.revision%1~=0 or type(e.next_id)~="number" or e.next_id<1 or e.next_id%1~=0 then return nil,"Invalid editor revision" end
@@ -342,6 +343,7 @@ function M.validate(doc)
     elseif e.sampling~=nil then return nil,"Sampling settings need editor version 4" end
     if e.mechanisms~=nil and e.editor_version<12 then return nil,'Mechanisms need editor/compiler 12',true end
     if e.mechanisms~=nil and e.editor_version>=13 then return nil,'Editor/compiler 13 holds mechanisms as objects, not an editor.mechanisms block',true end
+    if type(e.mechanisms)=='table' and e.mechanisms.version==2 then return nil,'Course objects need editor/compiler 19',true end
     if e.mechanism_links~=nil and e.editor_version<13 then return nil,'Mechanism links need editor/compiler 13',true end
     -- Version 13: the same O1 validator checks the data the objects compile to (IDs, settings, actors,
     -- links, limits); the object loop below checks their source fields.
@@ -383,6 +385,7 @@ function M.validate(doc)
         local list=o.type=="line" and o.points or o.type=="hull" and o.vertices
         if mechanisms.is(o) then
             if e.editor_version<13 then return nil,'Crates, plates and gates need editor/compiler 13',true end
+            if mechanisms.gadget(o) and e.editor_version<M.GADGET_EDITOR_VERSION then return nil,'Course objects need editor/compiler 19',true end
             local ok,err,future=mechanisms.source_fields(o)
             if not ok then return nil,err,future end
         elseif o.type=='coin' then
@@ -705,6 +708,13 @@ function M.blocked(e,p)
         local w,h=kind=='crates' and (.6*(math.abs(math.cos(o.angle or 0))+math.abs(math.sin(o.angle or 0)))) or kind=='plates' and (o.width or 3)/2 or .3,kind=='crates' and (.6*(math.abs(math.cos(o.angle or 0))+math.abs(math.sin(o.angle or 0)))) or kind=='plates' and .05 or 1.5
         local y=o.position[2]+(kind=='gates' and o.initial_open and o.travel or 0)
         if o.position[1]+w>box[1] and o.position[1]-w<box[2] and y+h>box[3] and y-h<box[4] then return {type=kind=='crates' and 'crate' or kind=='plates' and 'plate' or 'gate',id=o.id} end
+    end end
+    -- Zones and pads are driven through; loose things and seesaws stand in the way.
+    local kinds=require('main.game.gadget_kinds')
+    for _,o in ipairs(spec and spec.gadgets or {}) do if kinds.solid(o) then
+        local r={math.huge,-math.huge,math.huge,-math.huge}
+        for _,q in ipairs(kinds.outline(o)) do r[1]=math.min(r[1],q[1]);r[2]=math.max(r[2],q[1]);r[3]=math.min(r[3],q[2]);r[4]=math.max(r[4],q[2]) end
+        if r[2]>box[1] and r[1]<box[2] and r[4]>box[3] and r[3]<box[4] then return {type=o.kind,id=o.id} end
     end end
     local hit
     each_segment(e,function(a,b,o) if not hit and segment_box(a,b,box) then hit=o end end)

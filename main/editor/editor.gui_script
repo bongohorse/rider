@@ -153,7 +153,7 @@ function init(self)
     self.buttons,self.held={},{}
     self.ghost,self.last_ghost=silhouette(self),silhouette(self)
     self.ui=editor_ui.init()
-    if chrome.ensure() then chrome.palette(decoration_tool.palette());chrome.looks(background_panel.presets(),track_panel.presets()) end
+    if chrome.ensure() then chrome.palette(decoration_tool.palette());chrome.looks(background_panel.presets(),track_panel.presets());chrome.things(mui.palette()) end
     self.templates={}
     for _,id in ipairs(stations.ids) do self.templates[#self.templates+1]="template_"..id end
     local case=sys.get_config_string("rider.gym_test","")

@@ -457,7 +457,7 @@ local function toggle_help(self)
 
 end
 function on_message(self,id,data,sender)
-    if id==hash('mechanism_state') then if data.generation<(self.session_generation or 1) then return end;self.mechanism_status=data.text;gui.set_text(self.mechanism_text,data.text);gui.set_visible(self.mechanism_text,not mobile.enabled());return end
+    if id==hash('mechanism_state') then if data.generation<(self.session_generation or 1) then return end;self.mechanism_status=data.text;gui.set_text(self.mechanism_text,data.text);gui.set_visible(self.mechanism_text,data.text~='' and not mobile.enabled() and not self.player_view);return end
     if id==hash('fuel_state') then
         if data.generation<(self.session_generation or 1) then return end
         local old=self.fuel_data

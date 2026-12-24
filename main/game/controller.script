@@ -246,7 +246,7 @@ local function setup(self)
     -- The loader treats a level as loaded (and saves it) only once the vehicle is drive-ready.
     if self.testcase ~= "a1" then
         local spawned,spawn_err=pcall(function()
-            self.vehicle = vehicle.spawn()
+            self.vehicle = vehicle.spawn();self.spawned_ticks=self.fixed_ticks
             if self.station.seesaw then self.seesaw=seesaw.spawn(self.station.seesaw) end
             if self.station.mechanisms then self.mechanisms=mechanisms.spawn(self.station.mechanisms) end
         end)
@@ -283,7 +283,7 @@ function init(self)
         self.fps356=require "main.gym.fps_probe356"
         self.fps356_state=self.fps356.new()
     end
-    if self.testcase=="fps417" then self.replay_debug=true end -- read-only A21 replay verdict across cap switches
+    if self.testcase=="fps417" or self.testcase=="ea2" then self.replay_debug=true end -- read-only A21 replay verdict: across cap switches, through zones
     -- #444 (fps444): the read-only A21 recording proves that counter drags give no drive command on any tick.
     if self.testcase=="fps444" then assert(sys.get_engine_info().is_debug and html5,"fps444 needs debug HTML5");self.replay_debug=true end
     -- #443 (cam443): the read-only camera probe traces the live A/B choice; a scripted per-tick drive (URL drive443)
@@ -485,6 +485,7 @@ function update(self, dt)
     require('main.game.coin_runtime').update(self,dt)
     race.update(self,dt)
     progress.update(self,dt)
+    if self.mechanisms and not self.paused then mechanisms.update(self.mechanisms,dt) end
     local mechanism_clock=socket.gettime()
     if self.mechanisms and self.mechanisms.ready and mechanism_clock-(self.mechanism_poll or 0)>=.1 then
         self.mechanism_poll=mechanism_clock;self.mechanism_seq=(self.mechanism_seq or 0)+1
@@ -493,7 +494,7 @@ function update(self, dt)
         state.world={bodies=c.body_count,joints=c.joint_count,shapes=c.shape_count,contacts=c.contact_count,bytes=c.byte_count,step_ms=p.step,sensors_ms=p.sensors}
         if html5 then html5.run('window.riderMechanisms='..json.encode(state)) end
         local plate,gate=state.plates[1],state.gates[1]
-        msg.post('main:/loader#ui','mechanism_state',{generation=self.session_generation,text=string.format('Plate %s | Gate %s',plate and (plate.active and 'ON' or plate.mode=='pulse' and plate.pressed and 'release to rearm' or 'OFF') or 'none',gate and gate.state or 'none')})
+        msg.post('main:/loader#ui','mechanism_state',{generation=self.session_generation,text=(plate or gate) and string.format('Plate %s | Gate %s',plate and (plate.active and 'ON' or plate.mode=='pulse' and plate.pressed and 'release to rearm' or 'OFF') or 'none',gate and gate.state or 'none') or ''})
     end
     if self.placement_report then
         self.placement_report=self.placement_report-1
@@ -534,7 +535,8 @@ function update(self, dt)
     if self.mobile.replay then race.practice(self,"Record/replay");replay.toggle_play(self) end
     if self.mobile.station then msg.post("main:/loader#script","select_station",{id=self.mobile.station,preset=self.preset}) end
     if self.scenario then self.scenario.update_before(self) end
-    if self.vehicle and not self.vehicle.ready then
+    -- The course objects give their bodies new shapes: that has to wait for a physics step (gadgets.lua).
+    if self.vehicle and not self.vehicle.ready and not (self.mechanisms and mechanisms.waits(self.mechanisms,self.fixed_ticks-self.spawned_ticks)) then
         local placed,err=pcall(function()
             vehicle.attach(self.vehicle)
             if self.seesaw then seesaw.attach(self.seesaw,self.terrain) end
@@ -839,7 +841,7 @@ function fixed_update(self, dt)
         self.last_command=race.command(self,self.last_command,dt)
         replay.after_command(self,self.last_command,dt)
         require('main.game.fuel_runtime').command(self,self.last_command,dt)
-        if self.mechanisms then mechanisms.fixed(self.mechanisms,dt,not self.finish_done and not (self.race and require('main.game.run').terminal(self.race))) end
+        if self.mechanisms then mechanisms.fixed(self.mechanisms,dt,not self.finish_done and not (self.race and require('main.game.run').terminal(self.race)));self.last_command.motor_off=mechanisms.motor_off(self.mechanisms) end
         vehicle.apply(self.vehicle,self.last_command,dt)
         if self.coast_measure then self.coast_measure.after(self) end
         if self.fuel then self.fuel.power=self.vehicle.powered_input or 0 end

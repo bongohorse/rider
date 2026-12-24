@@ -30,7 +30,7 @@ function M.measure(d,solids)
     r.mechanism_bodies=mech.bodies;r.mechanism_shapes=mech.shapes;r.mechanism_joints=mech.joints
     r.physics_vertices=r.physics_vertices+r.hull_vertices+mech.vertices
     r.sprites=#(d.coins and d.coins.items or {})+r.hull_vertices+(d.finish and 1 or 0)+(d.seesaw and 1 or 0)
-    if d.mechanisms then r.sprites=r.sprites+math.max(mech.sprites,4*#d.mechanisms.crates+4*#d.mechanisms.plates+5*#d.mechanisms.gates) end
+    if d.mechanisms then r.sprites=r.sprites+math.max(mech.sprites,4*#d.mechanisms.crates+4*#d.mechanisms.plates+5*#d.mechanisms.gates+mech.gadget_sprites) end
     r.decorations=#(d.decorations and d.decorations.items or {})
     r.sprites=r.sprites+r.decorations
     r.labels=r.labels+(d.finish and 1 or 0)
@@ -50,7 +50,7 @@ function M.measure(d,solids)
     r.mesh_peak=r.mesh_peak+require('main.terrain_perspective.material').held_presets(d) -- hidden override chunks
     r.fences=#(d.decorations and d.decorations.fences or {})
     r.mesh_peak=r.mesh_peak+r.fences
-    r.instances=r.sections+r.sprites+r.labels+r.fences+M.RESERVE
+    r.instances=r.sections+r.sprites+r.labels+r.fences+mech.plain+M.RESERVE
     -- Conservative CPU working envelope: retained editor arrays (including base colors),
     -- staging/replacement arrays, descriptors and two engine-owned buffer copies.
     r.cpu_estimate=r.vertices*working+r.physics_vertices*512+r.payload*2
