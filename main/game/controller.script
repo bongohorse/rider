@@ -126,6 +126,7 @@ local function reset(self)
     self.last_reset_reason = request.reason
     race.ready(self)
     require('main.game.coin_runtime').reset(self)
+    require('main.game.trick_runtime').reset(self)
     progress.reset(self)
     self.resetting = false
     self.check_reset_pose = self.testcase=="a3"
@@ -158,10 +159,11 @@ local function check_finish(self,state)
     local u=((x-a[1])*lx+(y-a[2])*ly)/(lx*lx+ly*ly)
     if u<0 or u>1 then return end
     if self.race and self.race.state~="running" then return end
+    require('main.game.trick_runtime').finish(self,state)
     race.finish(self)
     self.finish_done,self.finish_count,self.finish_time=true,(self.finish_count or 0)+1,self.attempt_time
     print("GYM_FINISH "..json.encode({count=self.finish_count,time=self.attempt_time,speed=feel.metres(state.vx)}))
-    msg.post("main:/loader#ui","finish_reached",{time=self.attempt_time,time_scaled=self.time_scaled_ticks>0,has_coins=self.coins~=nil,coins=self.coins and self.coins.count or 0})
+    msg.post("main:/loader#ui","finish_reached",{time=self.attempt_time,time_scaled=self.time_scaled_ticks>0,has_coins=self.coins~=nil,coins=self.coins and self.coins.count or 0,tricks=require('main.game.trick_runtime').bonus(self)})
 end
 local function emit(self, event, data)
     data = data or {}
@@ -551,6 +553,7 @@ function update(self, dt)
         self.finish_prev,self.finish_done,self.attempt_time=nil,false,0
         race.ready(self)
         require('main.game.coin_runtime').reset(self)
+        require('main.game.trick_runtime').reset(self)
         progress.reset(self)
         msg.post("main:/loader#script","gym_ready",{ok=true,generation=self.session_generation})
         self.target = self.vehicle.ids.chassis
@@ -755,6 +758,7 @@ function fixed_update(self, dt)
         if self.scenario then self.scenario.check_pose(self,state) end
         race.observe(self,dt)
         require('main.game.fuel_runtime').observe(self)
+        require('main.game.trick_runtime').observe(self,state,dt)
         if self.race then
             if stations.outside(self.station,state) then race.failed(self,"bounds") end
             if self.sensor_skip==0 and self.crash_enabled and rider.contact(self.vehicle) then race.failed(self,"head") end

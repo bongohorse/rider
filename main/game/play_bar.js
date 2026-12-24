@@ -37,6 +37,7 @@ function mount() {
     + '<div class="float pb-strip" hidden><span class="pb-time"></span><span class="pb-best"></span>'
     + '<span class="pb-chip pb-coins">' + UI.icon('coin') + '<b></b><i class="pb-flash"></i></span>'
     + '<span class="pb-chip pb-gems">' + UI.icon('gem') + '<b></b></span>'
+    + '<span class="pb-chip pb-tricks" title="Trick bonus">' + UI.icon('sparkle') + '<b></b></span>'
     + '<span class="pb-chip pb-fuel">' + UI.icon('fuel') + '<span class="pb-fuelbar"><i></i></span></span></div>'
     + '<div class="float pb-progress" hidden><span class="pb-pi" title="Start">' + UI.icon('flag') + '</span>'
     + '<span class="pb-track"><i class="pb-fill"></i><i class="pb-car"></i></span><span class="pb-pi" title="Finish">' + UI.icon('finish') + '</span>'
@@ -71,6 +72,7 @@ function mount() {
 #rider-playbar .pb-time{font:800 22px var(--disp);color:var(--text);font-variant-numeric:tabular-nums;min-width:4.6em;text-align:right}
 #rider-playbar .pb-chip{display:inline-flex;align-items:center;gap:4px;color:var(--text)}#rider-playbar .pb-chip svg{width:18px;height:18px}
 #rider-playbar .pb-coins{color:#ffd23f}#rider-playbar .pb-coins b,#rider-playbar .pb-gems b{color:var(--text);font-variant-numeric:tabular-nums}
+#rider-playbar .pb-tricks{color:#7ff06d}#rider-playbar .pb-tricks b{color:var(--text);font-variant-numeric:tabular-nums}
 #rider-playbar .pb-gems{color:#b48cff}#rider-playbar .pb-fuel{color:#ff4f5e}
 #rider-playbar .pb-flash{font-style:normal;color:#ffd23f}
 #rider-playbar .pb-fuelbar{width:70px;height:10px;border-radius:5px;background:var(--field);overflow:hidden;border:2px solid var(--ink)}
@@ -388,8 +390,8 @@ function strip() {
   // Hidden while touch tuning is open (as the touch readout was) and when there is nothing to show.
   const tuning = !!window.riderMobile?.details;
   const hasCoins = !!(coins && (coins.total > 0 || coins.gem_total > 0)) && !terminal;
-  const hasFuel = !!fuel && !terminal;
-  s.hidden = tuning || !(run || hasCoins || hasFuel);
+  const hasFuel = !!fuel && !terminal, tricks = !terminal && window.riderTricks?.bonus || 0;
+  s.hidden = tuning || !(run || hasCoins || hasFuel || tricks);
   if (!s.hidden) {
     // Time and run line only with a timed run; coins, gems and fuel on any course that has them (custom levels too).
     s.querySelector('.pb-time').hidden = !run;
@@ -415,13 +417,14 @@ function strip() {
     c.hidden = !hasCoins; g.hidden = !(hasCoins && coins.gem_total);
     if (hasCoins) { set('.pb-coins b', coins.count + '/' + coins.total); set('.pb-flash', coins.flash ? '+' + coins.flash : ''); }
     if (hasCoins && coins.gem_total) set('.pb-gems b', coins.gems + '/' + coins.gem_total);
+    s.querySelector('.pb-tricks').hidden = !tricks; if (tricks) set('.pb-tricks b', '+' + tricks);
     f.hidden = !hasFuel;
     if (hasFuel) { const w = Math.max(0, Math.min(100, fuel.amount)) + '%', bar = f.querySelector('.pb-fuelbar i'); if (bar.style.width !== w) bar.style.width = w; f.classList.toggle('low', !!(fuel.low || fuel.empty)); }
   }
   // Layout only when what sizes the strip changes (not the ticking time: it has a fixed width).
   let box = null;
   if (!s.hidden) {
-    const key = [innerWidth, innerHeight, s.querySelector('.pb-best').textContent, s.querySelector('.pb-coins b').textContent, s.querySelector('.pb-flash').textContent, s.querySelector('.pb-gems b').textContent, !!run, hasCoins, hasFuel, menuOpen].join('|');
+    const key = [innerWidth, innerHeight, s.querySelector('.pb-best').textContent, s.querySelector('.pb-coins b').textContent, s.querySelector('.pb-flash').textContent, s.querySelector('.pb-gems b').textContent, String(tricks).length, !!run, hasCoins, hasFuel, menuOpen].join('|');
     if (key !== stripKey) {
       stripKey = key;
       // Keeps clear of the button row (right) and, where possible, of the debug corner (about 150 px).
@@ -473,15 +476,15 @@ function resultCard() {
     else if (run.new_best && run.save === 'saved') lines.push('<b>New best time!</b>');
     else if (run.best > 0) lines.push('Best ' + run.best.toFixed(2) + ' s');
     if (run.official && run.has_medals) lines.push(run.next_time > 0 ? UI.esc(run.next_medal) + ' needs ' + run.next_time.toFixed(2) + ' s' : 'All target times beaten');
-  } else lines.push('You got ' + Math.floor(100 * (window.riderProgress?.fraction || 0)) + '% of the way. Coins only count at the finish.');
+  } else lines.push('You got ' + Math.floor(100 * (window.riderProgress?.fraction || 0)) + '% of the way. ' + (run.tricks ? 'Coins and tricks' : 'Coins') + ' only count at the finish.');
   // A save that failed must stay readable.
   for (const t of new Set([won && run.official && run.save, won && coins && !coins.practice && coins.save])) if (t && t !== 'saved') lines.push(UI.esc(t));
-  const chip = (icon, a, b) => `<span>${UI.icon(icon)}${a}/${b}</span>`;
+  const chip = (icon, t) => `<span>${UI.icon(icon)}${t}</span>`, tricks = won && run.tricks || 0;
   const btn = (act, label, icon, primary) => UI.button({label, icon, d: {act}, variant: primary ? 'primary' : undefined});
   el.innerHTML = `<div class="rs-medal" style="--m:${won ? MEDAL_COLOURS[medal] : '#ff7a59'}">${UI.icon(!won ? 'warn' : medal ? 'star' : 'finish')}</div>`
     + `<div class="rs-title">${title}</div>` + (won ? `<div class="rs-time">${run.time.toFixed(2)} s</div>` : '')
     + `<div class="rs-sub">${lines.join('<br>')}</div>`
-    + (coins && (coins.total || coins.gem_total) ? '<div class="rs-chips">' + (coins.total ? chip('coin', coins.count, coins.total) : '') + (coins.gem_total ? chip('gem', coins.gems, coins.gem_total) : '') + '</div>' : '')
+    + (coins && (coins.total || coins.gem_total) || tricks ? '<div class="rs-chips">' + (coins?.total ? chip('coin', coins.count + '/' + coins.total) : '') + (coins?.gem_total ? chip('gem', coins.gems + '/' + coins.gem_total) : '') + (tricks ? chip('sparkle', 'Tricks +' + tricks) : '') + '</div>' : '')
     + '<div class="rs-buttons">' + (won && next ? btn('next_level', 'Next level', 'play', true) : '') + btn('again', 'Drive again', 'retry', !(won && next)) + btn('levels', 'All levels', 'flag') + '</div>';
 }
 // Slice 3: the desktop debug group, with the visibility rules of the native buttons it replaces.
