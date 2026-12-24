@@ -10,8 +10,8 @@
   };
   api.fallback = text => {
     if(panel)panel.remove();
-    panel=document.createElement('section');panel.id='rider-feedback-panel';
-    panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;width:min(480px,90vw);padding:12px;background:#18313b;color:white;border:1px solid #68cdbc;font:14px sans-serif';
+    panel=document.createElement('section');panel.id='rider-feedback-panel';panel.className='rider-box';
+    panel.style.cssText='position:fixed;right:12px;bottom:12px;z-index:99999;width:min(480px,90vw);padding:16px';
     const heading=document.createElement('p');heading.textContent='Clipboard unavailable. Select and copy this report:';
     const field=document.createElement('textarea');field.id='rider-feedback-text';field.value=text;field.readOnly=true;
     field.style.cssText='box-sizing:border-box;width:100%;height:230px;font:12px monospace';

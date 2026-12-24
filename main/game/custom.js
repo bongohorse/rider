@@ -41,10 +41,10 @@
     closeExport();
     api.editorImport = !!editor;
     if (!panel) {
-      panel = document.createElement('section');panel.id = 'rider-custom-panel';
+      panel = document.createElement('section');panel.id = 'rider-custom-panel';panel.className = 'rider-box';
       panel.setAttribute('aria-label', 'Import custom level');
-      panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;box-sizing:border-box;width:min(520px,calc(100vw - 32px));padding:14px;background:#18313b;color:#dceee6;border:1px solid #68cdbc;border-radius:6px;font:14px system-ui';
-      const heading = document.createElement('h2');heading.textContent = 'Import custom level';heading.style.cssText = 'margin:0 0 8px;font-size:16px';
+      panel.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;box-sizing:border-box;width:min(520px,calc(100vw - 32px));padding:16px';
+      const heading = document.createElement('h2');heading.textContent = 'Import custom level';
       const note = document.createElement('p');note.id = 'rider-custom-note';note.style.margin = '0 0 8px';
       const file = document.createElement('input');file.type = 'file';file.id = 'rider-custom-file';file.accept = '.json,application/json';
       file.setAttribute('aria-label', 'Level file');
@@ -85,10 +85,10 @@
     document.body.append(link);link.click();link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
     api.lastExport = {name, bytes:new TextEncoder().encode(text).length};
-    exported = document.createElement('section');exported.id = 'rider-export-panel';
+    exported = document.createElement('section');exported.id = 'rider-export-panel';exported.className = 'rider-box';
     exported.setAttribute('aria-label', 'Export level');
-    exported.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;box-sizing:border-box;width:min(520px,calc(100vw - 32px));padding:14px;background:#18313b;color:#dceee6;border:1px solid #68cdbc;border-radius:6px;font:14px system-ui';
-    const heading = document.createElement('h2');heading.textContent = 'Export level';heading.style.cssText = 'margin:0 0 8px;font-size:16px';
+    exported.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;box-sizing:border-box;width:min(520px,calc(100vw - 32px));padding:16px';
+    const heading = document.createElement('h2');heading.textContent = 'Export level';
     const note = document.createElement('p');note.style.margin = '0 0 8px';
     note.textContent = `Downloaded ${name}. If no file appeared, copy the text below and save it as a .json file.`;
     const field = document.createElement('textarea');field.id = 'rider-export-text';field.readOnly = true;field.value = text;

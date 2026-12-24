@@ -9,7 +9,6 @@
   // Active: filled, not outlined.
   function mark(node, value) {
     node.setAttribute('aria-pressed', String(!!value));node.style.outline = 'none';
-    node.style.background = value ? '#8fe0c0' : '';node.style.color = value ? '#10232a' : '';node.style.fontWeight = value ? '700' : '';
   }
   function render() {
     if (!panel || !state) return;
@@ -131,8 +130,8 @@
     return wrap;
   }
   function buildBar() {
-    bar = document.createElement('div');bar.id = 'rider-decoration-bar';bar.hidden = true;bar.setAttribute('role', 'toolbar');bar.setAttribute('aria-label', 'Selected decoration');
-    bar.style.cssText = 'position:fixed;z-index:99997;display:flex;flex-direction:column;gap:4px;padding:6px;background:rgba(23,39,47,.94);color:#f1f5f2;border:2px solid #8fe0c0;border-radius:8px;font:13px sans-serif;transform:translate(-50%,-100%)';
+    bar = document.createElement('div');bar.id = 'rider-decoration-bar';bar.className = 'rider-box';bar.hidden = true;bar.setAttribute('role', 'toolbar');bar.setAttribute('aria-label', 'Selected decoration');
+    bar.style.cssText = 'position:fixed;z-index:99997;display:flex;flex-direction:column;gap:7px;padding:8px;transform:translate(-50%,-100%)';
     const small = (label, title, action) => { const b = button(label, action);b.title = title;b.setAttribute('aria-label', title);b.style.padding = '4px 7px';b.style.margin = '0';return b; };
     const top = document.createElement('div');top.style.cssText = 'display:flex;gap:3px;flex-wrap:nowrap';
     for (const [id, label] of [['behind', 'Behind'], ['front', 'Front'], ['body', 'Body']]) {
