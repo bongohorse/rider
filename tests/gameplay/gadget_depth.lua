@@ -85,7 +85,39 @@ for _,s in ipairs({
     {'above the camera',{crate(4,12),crate(5.25,12),crate(4.6,13.25)}}}) do
     assert(wrong(s[2],CAMERA)<.02,s[1]..': '..wrong(s[2],CAMERA)..' m2 in the wrong order')
 end
+-- Piles of tilted things: whatever does not meet in the picture must not get in the way of what does.
+local seed=0;local function random() seed=(seed*1103+7919)%99991;return seed/99991 end
+local function meet(a,b)
+    if (a.x-b.x)^2+(a.y-b.y)^2>=(a.size+b.size)^2 then return false end
+    for i=-1,1,.025 do for j=-1,1,.025 do local x,y=a.x+i*a.size,a.y+j*a.size;if inside(a,x,y) and inside(b,x,y) then return true end end end
+    return false
+end
+for _,start in ipairs({86196,39893,30528}) do
+    seed=start;local pile={}
+    for _=1,60 do
+        local e=random()<.3 and thing{type='barrel',position={3+random()*7,random()*5}} or turned(box(3+random()*7,random()*5,{width=.6+random()*2.4,height=.3+random()}),(random()-.5)*3)
+        local free=#pile<15;for _,o in ipairs(pile) do free=free and not meet(e,o) end;if free then pile[#pile+1]=e end
+    end
+    local bad=wrong(pile,CAMERA);assert(bad<.03,'pile '..start..': '..bad..' m2 in the wrong order')
+end
 -- Neighbours that hide each other in a ring still give every thing once.
 local ring={};for i=0,5 do ring[#ring+1]=turned(box(1.2+3*math.cos(i*math.pi/3),6.7+3*math.sin(i*math.pi/3),{width=3.6,height=.5}),i*math.pi/3+1.2) end
 assert(#depth.order(ring,vx,vy,goes)==6)
+-- 7. In the editor: a setting that changes the picture or the shape in place is drawn at once, and the number the
+-- browser checks read is 0 when the engine has no room for the mesh.
+local store,shown,full
+hash=tostring;vmath={vector3=function() return {} end};msg={url=function() return 'url' end};go={set=function() end,delete=function() end}
+sys={get_config_number=function(_,d) return d end,get_engine_info=function() return {is_debug=true} end}
+html5={run=function(t) shown=tonumber(t:match('=(%d+)$')) end}
+buffer={create=function() return {position={},color={},texcoord0={}} end,get_stream=function(b,name) return b[name] end,set_metadata=function() end}
+resource={create_buffer=function(path,t) store=t.buffer;return path end,set_buffer=function(_,b) store=b end,get_buffer=function() return store end,release=function() end}
+factory={create=function() if full then error('no room') end;return 'mesh' end}
+local road,view={perspective=true,current_params=LOOK,look_camera=CAMERA},{-50,-50,50,50}
+local function edit(self,o) depth.edit(self,{a={depth=depth.shapes(o)}},road,view) end
+local owner={session_generation=1}
+edit(owner,{type='box',position={5,0},width=2,height=1,material='wood'});assert(shown==2)
+local wood,x=store.texcoord0[2],store.position[1]
+edit(owner,{type='box',position={5,0},width=2,height=1,material='metal'});assert(store.texcoord0[2]~=wood,'the sides keep the old material')
+edit(owner,{type='box',position={5,0},width=1,height=2,material='metal'});assert(store.position[1]~=x,'the sides keep the old shape')
+full=true;edit({session_generation=2},{type='box',position={5,0}});assert(shown==0,'no mesh, no faces')
 print('PASS depth of course objects: which sides show, their place, light and order')

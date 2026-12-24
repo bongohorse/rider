@@ -3,7 +3,7 @@
 -- M.shapes and M.faces are pure; everything after them feeds one mesh.
 local kinds=require 'main.game.gadget_kinds'
 local projection=require 'main.terrain_perspective.projection'
-local M={DEEP=.5,STEPS=24,REPEAT=2,ROWS=8,Z=-.4,QUADS={24,96,320},CALM=60}
+local M={DEEP=.5,STEPS=24,REPEAT=2,ROWS=8,Z=-.4,QUADS={24,96,320},CALM=60,TOUCH=1e-6}
 -- Rows of main/gadgets/depth/sides.png (tools/art/gadgets.py, SIDES).
 M.ROW={wood=0,metal=1,stone=2,rubber=3,glass=4,barrel=5,belt=6}
 local CRATE={{-.6,-.6},{.6,-.6},{.6,.6},{-.6,.6}}
@@ -69,6 +69,36 @@ local function apart(p,q)
     end
     return best,bx,by,bc
 end
+-- Whether a line keeps the ways of p and q apart, from their fronts to the place where their depths end: then they never
+-- meet in the picture. Tried are the sides of both, the edges their corners draw and the line between two middles.
+local function reach(e,nx,ny,vx,vy,deep)
+    local to=nx*vx+ny*vy;local low,high=math.huge,-math.huge
+    local function put(v,r) local w=v+(to-v)*deep;low,high=math.min(low,v-r,w-r*(1-deep)),math.max(high,v+r,w+r*(1-deep)) end
+    if e.radius then put(nx*e.x+ny*e.y,e.radius) else local at=e.at;for i=1,#at,2 do put(nx*at[i]+ny*at[i+1],0) end end
+    return low,high
+end
+local function clear(p,q,vx,vy,deep)
+    local function line(nx,ny)
+        local a,b=reach(p,nx,ny,vx,vy,deep);local c,d=reach(q,nx,ny,vx,vy,deep)
+        return b<=c+M.TOUCH or d<=a+M.TOUCH
+    end
+    for i=1,2 do
+        local e=i==1 and p or q
+        if e.radius then
+            local dx,dy=vx-e.x,vy-e.y;local l=math.sqrt(dx*dx+dy*dy)
+            if l>e.radius then
+                dx,dy=dx/l,dy/l;local a=e.radius/l;local b=math.sqrt(1-a*a)
+                if line(dx*a-dy*b,dy*a+dx*b) or line(dx*a+dy*b,dy*a-dx*b) then return true end
+            end
+        else
+            local side,at=e.side,e.at
+            for k=1,#side,3 do if line(side[k],side[k+1]) then return true end end
+            for k=1,#at,2 do local dx,dy=vx-at[k],vy-at[k+1];local l=math.sqrt(dx*dx+dy*dy);if l>0 and line(-dy/l,dx/l) then return true end end
+        end
+    end
+    local dx,dy=q.x-p.x,q.y-p.y;local l=math.sqrt(dx*dx+dy*dy)
+    return (p.radius or q.radius) and l>0 and line(dx/l,dy/l)
+end
 -- Whether a hides b where both lie behind one place of the picture. Looking there goes away from the vanishing point
 -- (vx, vy), so of two things the one on its side of the line between them comes first.
 function M.before(a,b,vx,vy)
@@ -94,12 +124,19 @@ function M.order(list,vx,vy,deep)
             local h=over.hides;if h then h[#h+1]=under else over.hides={under} end
         end
     end end
-    local out={}
+    local out,ring={},false
     local function draw(e)
-        if e.drawn then return end
-        e.drawn=true;if e.hides then for _,u in ipairs(e.hides) do draw(u) end end;out[#out+1]=e
+        if e.drawn then ring=ring or e.drawn=='open';return end
+        e.drawn='open';if e.hides then for _,u in ipairs(e.hides) do draw(u) end end;e.drawn='done';out[#out+1]=e
     end
     for _,e in ipairs(list) do draw(e) end
+    if not ring then return out end
+    -- Things that hide each other in a ring: mostly some of them never meet, which only a closer look shows.
+    for _,e in ipairs(list) do
+        e.drawn=nil;local h=e.hides
+        if h then for i=#h,1,-1 do if clear(e,h[i],vx,vy,deep) then table.remove(h,i) end end end
+    end
+    out={};for _,e in ipairs(list) do draw(e) end
     return out
 end
 local ROUND={};for i=0,M.STEPS do local a=i/M.STEPS*2*math.pi;ROUND[i]={math.cos(a),math.sin(a),math.cos(a+math.pi/M.STEPS),math.sin(a+math.pi/M.STEPS)} end
@@ -179,7 +216,8 @@ local function same(state,list,road)
     local last,n,changed=state.last,0,false
     local function put(v) n=n+1;if last[n]~=v then last[n]=v;changed=true end end
     put(#list);put(road.look_camera[1]);put(road.look_camera[2]);for _,k in ipairs({'width','perspective','angle','mode'}) do put(road.current_params[k]) end
-    for _,e in ipairs(list) do put(e.x);put(e.y);put(e.angle);put(e.size) end
+    -- The editor makes new entries when a setting changes, so the entry stands for its shape and material.
+    for _,e in ipairs(list) do put(e);put(e.x);put(e.y);put(e.angle) end
     return not changed and not (state.calm and state.calm>0)
 end
 -- list: shapes of M.shapes at their present x, y and angle; road: the state of the road's meshes, prepared for this frame.
@@ -197,7 +235,8 @@ local function draw(self,list,road)
         state.off=true;if state.object then go.delete(state.object);state.object=nil end
         print('GADGET_DEPTH_OFF '..tostring(err))
     end
-    if html5 and sys.get_engine_info().is_debug and state.shown~=faces.n then state.shown=faces.n;html5.run('window.riderDepthFaces='..faces.n) end
+    local shown=state.off and 0 or faces.n
+    if html5 and sys.get_engine_info().is_debug and state.shown~=shown then state.shown=shown;html5.run('window.riderDepthFaces='..shown) end
 end
 local function deep(road) return road and road.perspective and road.current_params and road.look_camera end
 local function seen(view,e,x,y) local r=e.size+2;return x>view[1]-r and x<view[3]+r and y>view[2]-r and y<view[4]+r end
