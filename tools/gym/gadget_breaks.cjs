@@ -111,10 +111,10 @@ module.exports=async function(h){
    if(before){await press('r',g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=1,(await state()).generation);await wait(n=>window.riderMechanisms.ticks>=n,before);}
    await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,await resets());
    await wait(()=>window.riderReplay.play?.ended,null,40000);const p=await page.evaluate(()=>window.riderReplay.play);
-   runs.push({before,ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m});
+   runs.push({before,ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m,max_angle_rad:p.max_angle_rad});
   }
   console.log(JSON.stringify(runs));
-  for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH','Retry after '+r.before+' ticks: apart by '+r.max_position_m);}
+  for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH','Retry after '+r.before+' ticks: apart by '+r.max_position_m+' m, '+r.max_angle_rad+' rad');}
   return runs;
  }
  for(const r of measurements.objects_bridge_replays=await repeats([0,20,100]))assert.ok(r.max_position_m<.001,'Retry after '+r.before+' ticks: apart by '+r.max_position_m);

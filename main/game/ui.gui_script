@@ -338,18 +338,25 @@ function init(self)
     gui.set_color(self.callouts_button,button_color)
     self.callouts_label=layout.text(vmath.vector3(788,426,0),"Callouts ON","right_top")
     gui.set_font(self.callouts_label,"default");gui.set_scale(self.callouts_label,vmath.vector3(0.5,0.5,1))
+    -- #669: live switch for the off-screen pickup indicators (GUI presentation only; on by default), between Sound and Copy:
+    -- a fourth label does not fit the row above on a phone.
+    self.edges_on=true
+    self.edges_button=layout.box(vmath.vector3(788,128,0),vmath.vector3(92,24,0),"right_top")
+    gui.set_color(self.edges_button,button_color)
+    self.edges_label=layout.text(vmath.vector3(788,128,0),"Pickups ON","right_top")
+    gui.set_font(self.edges_label,"default");gui.set_scale(self.edges_label,vmath.vector3(0.4,0.4,1))
     self.head=layout.text(vmath.vector3(788,407,0),"","right_top")
     gui.set_font(self.head,"default");gui.set_scale(self.head,vmath.vector3(0.4,0.4,1))
     self.controls=controls.new()
-    self.audio_button=layout.box(vmath.vector3(714,128,0),vmath.vector3(132,24,0),"right_top")
+    self.audio_button=layout.box(vmath.vector3(688,128,0),vmath.vector3(92,24,0),"right_top")
     gui.set_color(self.audio_button,button_color)
-    icon(662,128,"speaker","right_top")
-    self.audio_label=layout.text(vmath.vector3(726,128,0),"Sound [M]","right_top")
+    icon(654,128,"speaker","right_top")
+    self.audio_label=layout.text(vmath.vector3(698,128,0),"Sound [M]","right_top")
     gui.set_font(self.audio_label,"default");gui.set_scale(self.audio_label,vmath.vector3(0.4,0.4,1))
-    self.feedback_button=layout.box(vmath.vector3(862,128,0),vmath.vector3(132,24,0),"right_top")
+    self.feedback_button=layout.box(vmath.vector3(888,128,0),vmath.vector3(92,24,0),"right_top")
     gui.set_color(self.feedback_button,button_color)
-    icon(810,128,"copy","right_top")
-    self.feedback_label=layout.text(vmath.vector3(874,128,0),"Copy [F]","right_top")
+    icon(854,128,"copy","right_top")
+    self.feedback_label=layout.text(vmath.vector3(898,128,0),"Copy [F]","right_top")
     gui.set_font(self.feedback_label,"default");gui.set_scale(self.feedback_label,vmath.vector3(0.4,0.4,1))
     self.panel_nodes={}
     for i=panel_start,#layout.nodes do self.panel_nodes[#self.panel_nodes+1]=layout.nodes[i];gui.set_visible(layout.nodes[i],false) end
@@ -423,6 +430,10 @@ local function callout_area(self)
     end
     return {w=w,h=h},blocked
 end
+local function toggle_edges(self)
+    self.edges_on=not self.edges_on
+    gui.set_text(self.edges_label,"Pickups "..(self.edges_on and "ON" or "OFF"))
+end
 local function toggle_callouts(self)
     callouts.set_enabled(self.callouts,not self.callouts.enabled)
     gui.set_text(self.callouts_label,"Callouts "..(self.callouts.enabled and "ON" or "OFF"))
@@ -430,7 +441,8 @@ end
 -- #669: place the pickup indicators this frame, clear of the controls and readouts of the last layout poll.
 local function place_pickup_edges(self)
     local r=self.run_ui.data
-    local live=self.edge_data and not self.editing and r and r.state~='finished' and r.state~='failed'
+    -- No run (custom levels, Gym stations) counts as live; an ended run hides them.
+    local live=self.edges_on and self.edge_data and not self.editing and not (r and (r.state=='finished' or r.state=='failed'))
     local w,h=window.get_size()
     pickup_edges_hud.update(self.pickup_edges,live and self.edge_data.targets or nil,fps_area(),{x0=0,y0=0,x1=w,y1=h},
         self.edge_blocked or gui_controls(self),fps_place.GAP_CSS_PX*(self.pixel_ratio or 1))
@@ -648,7 +660,7 @@ local function copy_feedback(self)
         self.feedback_open=not self.feedback_open
         gui.set_text(self.report,self.report_text or "Waiting for measurements")
         gui.set_enabled(self.report_bg,self.feedback_open);gui.set_enabled(self.report,self.feedback_open)
-        gui.set_text(self.feedback_label,"Clipboard unavailable; F closes report")
+        gui.set_text(self.feedback_label,"F: close")
         if self.owner then msg.post(self.owner,"ui_capture",{active=self.feedback_open}) end
     end
 end
@@ -678,6 +690,7 @@ function update(self,dt)
                 elseif a=='tune_crash' then msg.post("gym:/owner#script","crash_toggle")
                 elseif a=='tune_struts' then msg.post("gym:/owner#script","struts_toggle")
                 elseif a=='tune_callouts' then toggle_callouts(self)
+                elseif a=='tune_edges' then toggle_edges(self)
                 elseif a=='tune_audio' and self.owner then msg.post(self.owner,"audio_mute")
                 elseif a=='tune_copy' then copy_feedback(self)
                 -- The camera menu: cam:open, cam:close, cam:toggle, cam:reset, cam:step:<key>:<dir>.
@@ -823,7 +836,7 @@ function update(self,dt)
             end
             local b=telemetry.budget
             local d=self.latest or {}
-            t={preset=self.preset or feel.game,presets=feel.group(self.preset or feel.game),note=gui.get_text(self.preset_note),crash=gui.get_text(self.crash_label),struts=gui.get_text(self.struts_label),callouts=gui.get_text(self.callouts_label),
+            t={preset=self.preset or feel.game,presets=feel.group(self.preset or feel.game),note=gui.get_text(self.preset_note),crash=gui.get_text(self.crash_label),struts=gui.get_text(self.struts_label),callouts=gui.get_text(self.callouts_label),edges=gui.get_text(self.edges_label),
                 head=gui.get_text(self.head),audio=gui.get_text(self.audio_label),rows=rows,physics=gui.get_text(self.metrics[6]),
                 physics_over=d.physics_ms and telemetry.over(d.physics_ms,b.physics_ms_max) or false}
         end
@@ -964,6 +977,10 @@ function on_input(self,id,action)
     end
     if id==hash("ui_pointer") and action.pressed and gui.pick_node(self.struts_button,action.x,action.y) then
         msg.post("gym:/owner#script","struts_toggle")
+        return true
+    end
+    if id==hash("ui_pointer") and action.pressed and gui.pick_node(self.edges_button,action.x,action.y) then
+        toggle_edges(self)
         return true
     end
     if id==hash("ui_pointer") and action.pressed and gui.pick_node(self.callouts_button,action.x,action.y) then

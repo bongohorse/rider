@@ -177,7 +177,7 @@ local function show_preset(self)
     msg.post("main:/loader#ui","preset",{key=self.preset,modified=self.modified or false,invalid=self.invalid_preset or false,refused=self.preset_refused,
         candidate=feel.is_candidate(self.preset) or nil})
     -- Imports reload the world from the loader, which must keep the current preset like a station switch.
-    msg.post("main:/loader#script","preset_changed",{key=self.preset,refused=self.preset_refused})
+    msg.post("main:/loader#script","preset_changed",{key=self.preset,refused=self.preset_refused,invalid=self.invalid_preset or nil})
     msg.post("main:/loader#ui","tuning",feel.snapshot())
 end
 -- A level that cannot take the vehicle leaves a vehicle-less error world; the loader keeps the previous save.
@@ -875,8 +875,8 @@ function on_message(self,id,data,sender)
         show_backgrounds(self)
         if not self.station and data.note then self.station_note=data.note end
         local valid;self.preset,valid=feel.preset(data.preset or self.preset or feel.default()) -- no loader preset yet: keep the URL preset
-        -- A course address may name one too; choosing a known one later ends the note.
-        self.invalid_preset=not valid or self.invalid_preset and self.preset=='a'
+        -- A course address may name one too; the note stays across courses until a known one is chosen.
+        if data.preset then self.invalid_preset=not valid or data.preset_invalid or false end
         if data.preset then self.preset_refused=data.preset_refused end -- a refused file stays visible across reloads (#199)
         self.practice_only=data.practice_only
         self.session_generation=data.generation or 1

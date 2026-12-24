@@ -35,6 +35,13 @@ assert(t[1].kind=='fuel' and t[1].metres==80 and t[2].kind=='coin' and t[2].metr
 assert(#E.targets(items,{},{200,0},{x0=194,y0=-3,x1=214,y1=6})==0,'passed pickups must not show')
 assert(#E.targets({},{},{0,0},view)==0 and #E.targets(nil,{},{0,0},view)==0,'no pickups, no indicators')
 assert(E.kind({})=='coin' and E.kind({kind='gem'})=='gem' and E.kind({kind='fuel'})=='fuel')
+-- #669: a pickup with indicator=false is skipped; the next one of its type ahead takes over.
+local hidden=E.targets(items,{},{0,0},view)
+local fuel_hidden={};for i,p0 in ipairs(items) do fuel_hidden[i]=p0.id=='fuel-near' and {id=p0.id,position=p0.position,kind=p0.kind,indicator=false} or p0 end
+local f1,f2
+for _,e in ipairs(hidden) do if e.kind=='fuel' then f1=e end end
+for _,e in ipairs(E.targets(fuel_hidden,{},{0,0},view)) do if e.kind=='fuel' then f2=e end end
+assert(f1 and f2 and f2.metres>f1.metres,'indicator=false must skip the pickup')
 print('PASS pickup edges: nearest ahead per type, falling distance, hidden when visible, taken or passed')
 
 -- Placement at 1080x486 (CSS px = screen px). Play bar (#678) top right and its strip top centre, the level
@@ -96,3 +103,47 @@ assert(p[1].clear==false and not p[1].rect,'covered edge must hide the indicator
 p=E.place({x0=0,y0=0,x1=60,y1=20},screen,{{kind='fuel',u=2,v=0.5,metres=5}},w,h,{},gap)
 assert(p[1].clear==false,'tiny area must hide the indicator')
 print('PASS pickup edges: on the screen edge inside the safe area, clear of drive zones, toolbar and each other at 1080x486')
+
+-- #669: the per-pickup switch in the editor source: stored only as false, editor/compiler 18, compiled into
+-- coin version 4 (schema 4) and read by the runtime; switched back on, the level returns to its old versions.
+do
+ local D=require 'main.editor.editor_doc'
+ local d=D.blank('edge-test','Edge test');local e=d.editor;e.start.position={0,2}
+ e.objects={{id='o1',type='line',points={{-5,0},{60,0}}},{id='o2',type='coin',pickup_id='gold-a',position={30,1}},{id='o3',type='coin',kind='gem',pickup_id='gem-a',position={40,1}}};e.next_id=4
+ assert(D.validate(d));local plain=assert(D.compile(d));assert(plain.coins.version==2 and plain.schema==3)
+ e.objects[2].indicator=false;D.refresh_version(e);assert(e.editor_version==18 and D.validate(d))
+ local c=assert(D.compile(d));assert(c.coins.version==4 and c.schema==4 and c.coins.items[1].indicator==false and c.coins.items[2].indicator==nil)
+ assert(require('main.game.station_data').validate(c),'compiled level with a hidden indicator loads')
+ assert(not D.compare(d,c))
+ local list=E.targets(c.coins.items,{},{0,0},{x0=-6,y0=-3,x1=14,y1=6})
+ for _,t0 in ipairs(list) do assert(t0.kind~='coin','hidden coin indicator shown') end
+ local old=D.copy(d);old.editor.editor_version,old.editor.compiler_version=17,17;assert(not D.validate(old),'version 17 refuses the field')
+ local wrong=D.copy(d);wrong.editor.objects[2].indicator=true;assert(not D.validate(wrong),'only false is stored')
+ -- Opened as lines (a template copy, a file without its source) the setting stays.
+ local bare=D.copy(c);bare.editor=nil;local lines=assert(D.open_level(bare));local hidden=0
+ for _,o in ipairs(lines.editor.objects) do if o.type=='coin' then assert((o.indicator==false)==(o.pickup_id=='gold-a'));if o.indicator==false then hidden=hidden+1 end end end
+ assert(hidden==1 and lines.editor.editor_version==18 and D.validate(lines),'hidden stays hidden when opened as lines')
+ -- With a course object the level is version 19 and still holds the setting.
+ local both=D.copy(d)
+ both.editor.objects[#both.editor.objects+1]={id='o4',type='ball',position={20,2},radius=.5};both.editor.next_id=5;D.refresh_version(both.editor)
+ assert(both.editor.editor_version==19 and D.validate(both));local cb=assert(D.compile(both))
+ assert(cb.coins.version==4 and cb.coins.items[1].indicator==false and cb.mechanisms and require('main.game.station_data').validate(cb),'hidden indicator next to a course object')
+ -- A hidden canister still needs the fuel settings.
+ local fuel=D.copy(d);fuel.editor.objects[3].kind='fuel';fuel.editor.objects[3].indicator=false;D.refresh_version(fuel.editor);local made,why=D.compile(fuel);if made then made,why=D.validate(fuel) end;assert(not made and tostring(why):find('Canisters require fuel settings',1,true),'a hidden canister needs fuel settings: '..tostring(why))
+ -- A path keeps its coins hidden when it is laid again; one visible coin and the new ones show.
+ local C=require 'main.editor.editor_coin_path'
+ local pd=D.blank('path','Path');local pe=pd.editor;pe.objects={{id='o1',type='line',points={{-5,0},{60,0}}}};pe.next_id=2
+ local function new_id(x) local id='o'..x.next_id;x.next_id=x.next_id+1;return id end
+ local path=assert(C.add(pe,{{5,1},{15,4},{25,1}},3,new_id,D.pickup_id,128))
+ local function each(f) local n=0;for _,o in ipairs(pe.objects) do if o.type=='coin' then f(o);n=n+1 end end;assert(n>2) end
+ each(function(o) assert(o.indicator==nil);o.indicator=false end)
+ assert(C.set(pe,path.id,{{5,1},{15,6},{28,1}},2,new_id,D.pickup_id,128));each(function(o) assert(o.indicator==false,'still hidden') end)
+ D.refresh_version(pe);assert(pe.editor_version==18 and D.validate(pd))
+ -- One shown coin stays the shown one; coins beyond the old number then show.
+ local before=0;for _,o in ipairs(pe.objects) do if o.type=='coin' then before=before+1;if before==1 then o.indicator=nil end end end
+ assert(C.set(pe,path.id,nil,1,new_id,D.pickup_id,128));local n=0
+ each(function(o) n=n+1;assert((o.indicator==false)==(n>1 and n<=before),'coin '..n) end);assert(n>before)
+ each(function(o) o.indicator=nil end)
+ e.objects[2].indicator=nil;D.refresh_version(e);assert(e.editor_version==13 and D.validate(d))
+ print('PASS pickup indicator switch: source false only, editor 18, coin version 4 / schema 4, runtime skips it, back to the old versions when on')
+end
