@@ -233,8 +233,8 @@ local function shift(e,set,d)
     if set.start then go(e.start.position) end
     if set.finish then go(e.finish.position) end
 end
--- Puts a passage at p. within: how far from p the ground may be (nil: never join it). Returns the new ids and a note, or nil
--- and the reason.
+-- Puts a passage at p. within: how far from p the ground may be (nil: never join it). Returns the new ids, a note and, if the
+-- course now ends there, its new end; or nil and the reason.
 function M.insert(e,c,p,within)
     local plan=M.plan(e,c,p,within);local s=plan.shape
     if not plan.at then return put(e,c,plan.d),s.entry and 'It stands on its own: click on the ground to join it.' or '' end
@@ -271,7 +271,7 @@ function M.insert(e,c,p,within)
         local back=math.min(q[1]-f.position[1],(rest[1]-q[1])/2);local g=M.ground(e,{rest[1]-back,rest[2]},50)
         if g then f.position={rest[1]-back,g.q[2]};note=note..' FINISH moved to the new end.' end
     end
-    return ids,note
+    return ids,note,not b and rest or nil
 end
 -- A wall at the start or end of the road closes a gap that is not part of the passage: it goes, so the road can join.
 local function trim(c)

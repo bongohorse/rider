@@ -39,8 +39,9 @@ function M.press(p,_,held,px)
     if cutting() then M.from=M.hover;M.drag=true;editor.message='';changed();return end
     if not M.armed or not clip(M.armed) then editor.message='Choose a passage in the library first.';changed();return end
     local note
-    local ok,err=editor.commit(function(e) local ids,said=P.insert(e,clip(M.armed),M.hover,not M.free and within(px) or nil);if not ids then return nil,said end;note=said end,true)
-    editor.message=ok and note or err or 'Edit refused';changed()
+    M.landed=nil
+    local ok,err=editor.commit(function(e) local ids,said,new_end=P.insert(e,clip(M.armed),M.hover,not M.free and within(px) or nil);if not ids then return nil,said end;note,M.landed=said,new_end end,true)
+    M.said=ok and note or nil;editor.message=ok and note or err or 'Edit refused';changed()
 end
 function M.hover_at(p,held,px) M.hover,M.free,M.px={p[1],p[2]},held.ctrl,px;changed() end
 function M.leave() if M.hover and not M.drag then M.hover=nil;changed() end end

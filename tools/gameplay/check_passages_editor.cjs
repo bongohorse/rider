@@ -39,7 +39,7 @@ module.exports=async function(h){
  // Two presses delete the entry; the placed copy stays.
  const trash=page.locator('#rider-chrome [data-pdrop]');for(let i=0;i<2;i++){const r=await trash.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await pointer.frames(page);await page.mouse.up();await pointer.frames(page,{n:3});if(!i)assert.equal((await own()).length,1);}
  await settle();assert.equal((await own()).length,0);assert.equal(JSON.stringify((await doc()).objects),placed);assert.equal((await ed()).tool,'select');
- await key('e');await played('passages-b');await page.keyboard.down('ArrowUp');
+ await key('Home');await settle();await key('e');await played('passages-b');assert.equal((await ed()).message,'','a note of the editor stays in the editor');await page.keyboard.down('ArrowUp');
  try{await page.waitForFunction(()=>window.riderTelemetry.station_distance>70,null,{timeout:25000});}finally{await page.keyboard.up('ArrowUp');}
  await page.screenshot({path:path.join(out,'passages-driven.png')});const far=await page.evaluate(()=>window.riderTelemetry.station_distance);await key('e');await edit();
  measurements.passages={kept_objects:JSON.parse(placed).length-2,driven_m:far};

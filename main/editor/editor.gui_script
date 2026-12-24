@@ -398,6 +398,7 @@ end
 local show_problem,problem_rows
 local function play(self,test)
     stroke_tool.quiet();passage_tool.quiet()
+    if editor.message==self.fit_note then editor.message="" end
     -- An unfinished piece is completed first, so Play never drops placed points.
     if self.drawing then finish_drawing(self) end
     if editor.dirty then editor.save_draft() end
@@ -1210,6 +1211,7 @@ local function fit_level(self)
     local b=doc_lib.extent(editor.doc.editor)
     local limited=view_box(self,b,true)
     editor.message=limited and string.format("Fit level: the level is %.0f m wide; this is the farthest zoom (its centre is shown).",b[2]-b[1]) or ""
+    self.fit_note=editor.message
 end
 -- The selection's box: selected points, the single point, START/FINISH or the selected objects.
 local function selection_box()
@@ -1800,7 +1802,15 @@ local function canvas_press(self,action)
     self.confirm_convert,self.confirm_bulk,self.pending=nil,nil,nil
     if editor.tool=='decoration' and not self.held.space then decoration_tool.press(p);return end
     local gesture=GESTURES[editor.tool]
-    if gesture and not self.held.space then gesture.press(gesture.raw and p or snap(self,p),tolerance(PICK_PX),self.held,tolerance(1));return end
+    if gesture and not self.held.space then gesture.press(gesture.raw and p or snap(self,p),tolerance(PICK_PX),self.held,tolerance(1))
+        -- #175: a longer course: its new end comes into view, so the next passage can follow.
+        local q=passage_tool.landed;passage_tool.landed=nil
+        if q then
+            local u,m=usable(self),editor.map();local wide=(u.x1-u.x0)/m.ppm_x
+            if m.ox+q[1]*m.ppm_x>u.x1-40 then view_to(self,q[1]-wide*.2,q[2]) end
+        end
+        return
+    end
     if self.held.space or editor.tool=="pan" then self.pan={action.screen_x,action.screen_y};return end
     if editor.tool=="start" or editor.tool=="finish" then place(editor.tool,p);return end
     if editor.tool=="prefab" then place_prefab(self,p);self.place=nil;return end
