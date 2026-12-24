@@ -44,7 +44,7 @@ local posted={};msg={post=function(_,id,data) posted[#posted+1]={id=id,data=data
 package.loaded['main.game.run_best']={poll=function() end,new=function() return {} end}
 package.loaded['main.game.course_catalog']={index=function() return 1 end}
 sys=sys or {};sys.get_engine_info=function() return {is_debug=false} end
-local M,R=require 'main.game.run_runtime',require 'main.game.run'
+local M=require 'main.game.run_runtime'
 local preset=require('main.game.vehicle_preset').game
 local function owner() return {station={id='first-run',name='x',start_speed=0,medal_times={},finish={}},preset=preset,crash_enabled=true,time_factor=1,replay={},testcase='',session_generation=1} end
 local function gas(v) return {throttle=v,brake_reverse=0,lean=0,allow_reverse=true} end
