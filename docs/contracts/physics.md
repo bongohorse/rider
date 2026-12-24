@@ -47,9 +47,9 @@ Binding rules for all physics and gameplay-simulation work on pinned Defold 1.14
 - What breaks under a hit gives way: whatever flew into it gets back 80 % of the speed it lost in that step (`gadget_break.KEEP`), so the buggy bursts through a glass wall.
 - The rider's head sensor ends a run on every solid body except rubber (`vehicle.soft`). Other sensors, such as the area a gate watches, do not count.
 - A rope bridge is a row of planks joined end to end and to both edges; `gadget_spans.lua` lays them out as they hang at rest. A hanging weight is one body on a joint; its chain is a picture and has no contact.
-- What breaks is decided once per tick in the pure `gadget_break.lua` from the contacts of the last step: *hit* means an approach of at least 4 m/s with at least 12 N s, *weight* means more than 150 N (above what a loose box carries itself) for the set time. A broken part leaves the world between two steps, together with its joints. Its pieces are pictures only, so nothing new collides.
+- What breaks is decided once per tick in the pure `gadget_break.lua` from the contacts of the last step: *hit* means an approach of at least 4 m/s with at least 12 N s, *weight* means more than 150 N of contact for the set time (for a loose box 150 N plus 1.5 times its own weight, because the contact it stands on counts too). First everything is decided, then it breaks, so the order in the list does not matter. A broken part leaves the world between two steps, together with its joints. Its pieces are pictures only, so nothing new collides.
 - Contact data has two units: Defold gives `normal_velocity` in its own length unit (times `physics.scale` is m/s) and impulses in N s. Pinned Box2D 3.1 counts `total_normal_impulse` twice, so the code halves it (measured on boxes at rest, 79 N and 283 N).
-- Retry puts every body back with a fresh sleep timer, mends what broke, builds the joints anew and forgets every zone state.
+- Retry takes every body out of the world before the first one comes back, always in the same order. Otherwise the engine's own order would depend on what had broken before, and the same commands would end 3 cm apart. Each body comes back with a fresh sleep timer; what broke is mended, the joints are built anew and every zone state is forgotten.
 
 ## Ownership and reset
 

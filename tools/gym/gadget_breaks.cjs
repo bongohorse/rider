@@ -96,6 +96,24 @@ module.exports=async function(h){
  await page.keyboard.down('r');await wait(g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=2,s.generation);await page.keyboard.up('r');
  assert.equal(gadget(await state(),'soft').broken,0);
  cases.push('bridge_carries_the_buggy_and_retry_mends');
+
+ // 5. The same way over the bridge and through the crate, recorded and replayed: the same run to the millimetre, whatever
+ // had already broken when Retry came.
+ const press=async(name,until,arg)=>{await page.keyboard.down(name);try{await wait(until,arg);}finally{await page.keyboard.up(name);}await page.waitForTimeout(80);};
+ const resets=()=>page.evaluate(()=>window.riderReplay.resets);
+ await press('b',()=>window.riderReplay.recording?.active&&window.riderReplay.recording.ticks>0);
+ await page.keyboard.down('ArrowUp');try{await wait(()=>window.riderReplay.x>48);}finally{await page.keyboard.up('ArrowUp');}
+ await press('b',()=>!window.riderReplay.recording.active);assert.equal(gadget(await state(),'soft').broken,1);
+ const runs=measurements.objects_bridge_replays=[];
+ for(const before of [0,20,100]){
+  if(before){await press('r',g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=1,(await state()).generation);await wait(n=>window.riderMechanisms.ticks>=n,before);}
+  await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,await resets());
+  await wait(()=>window.riderReplay.play?.ended,null,40000);const p=await page.evaluate(()=>window.riderReplay.play);
+  runs.push({before,ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m});
+ }
+ console.log(JSON.stringify(runs));
+ for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH');assert.ok(r.max_position_m<.001,'Retry after '+r.before+' ticks: apart by '+r.max_position_m);}
+ cases.push('bridge_and_breaking_replay_the_same');
  await key('e');await edit();
  return cases;
 };

@@ -139,7 +139,7 @@ function M.apply(v,command,dt)
     -- Box2D turns no wheel faster than 47 rad/s (13 m/s here): above that the tyres would only drag and take a turbo's
     -- speed away at once. So they glide until the buggy is back at the motor's own speed, or brakes.
     if v.boosted or command.boost then
-        v.boosted=command.boost or not grounded or math.abs(speed)>math.abs(c.motor_speed)*c.wheel_radius
+        v.boosted=not grounded or math.abs(speed)>math.abs(c.motor_speed)*c.wheel_radius
         grip(v,v.boosted and not brake and M.GLIDE or v.grip)
     end
     if coasting then

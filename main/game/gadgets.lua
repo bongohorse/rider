@@ -101,7 +101,7 @@ function M.attach(s,terrain,vehicle,crates)
         if running(item.spec) then s.belts[#s.belts+1]=item end
         if part.strength and kinds.get(item.spec,'breaks')=='hit' then s.brittle=true end
     end end
-    for _,c in ipairs(crates or {}) do s.bodies[#s.bodies+1]={key=c.spec.id,body=c.body,half={.6,.6}} end
+    s.crates={};for _,c in ipairs(crates or {}) do s.bodies[#s.bodies+1]={key=c.spec.id,body=c.body,half={.6,.6}};s.crates[#s.crates+1]=c.body end
     s.wheel=require('main.game.feel').values.wheel_radius_m
     s.ready=true
 end
@@ -110,17 +110,18 @@ end
 local function rested(body) b2d.body.set_awake(body,false);b2d.body.set_awake(body,true) end
 function M.reset(s)
     for _,item in ipairs(s.items) do release(item) end
+    -- All out of the world before the first comes back: the order the engine keeps them in must not depend on the last run.
+    for _,item in ipairs(s.items) do for _,part in ipairs(item.parts) do b2d.body.set_active(part.body,false) end end
     for _,item in ipairs(s.items) do
         local dynamic=item.body_type=='dynamic'
         for _,part in ipairs(item.parts) do
             local p=part.piece
             if part.strength then
                 if part.strength.broken then looks.show(dynamic and {part.id} or item.look.ids,true) end
-                part.strength=breaks.new();part.hit,part.force=0,0
+                part.strength=breaks.new();part.hit,part.force,part.gone=0,0,nil
                 if dynamic then looks.strain(part.id,0) else looks.strain(item.look.ids[1],0) end
             end
             if dynamic then
-                b2d.body.set_active(part.body,false)
                 go.set_position(vector(p.x,p.y,part.z),part.id);go.set_rotation(vmath.quat_rotation_z(p.angle),part.id)
                 b2d.body.set_transform(part.body,vector(p.x,p.y),p.angle);b2d.body.set_linear_velocity(part.body,vmath.vector3());b2d.body.set_angular_velocity(part.body,0)
             end
@@ -158,29 +159,48 @@ local function contact(body)
 end
 -- What breaks under a hit gives way: whatever flew into it keeps most of the speed it had before that step.
 local function speeds(bodies) local t={};for i,b in ipairs(bodies) do t[i]={v=b2d.body.get_linear_velocity(b),w=b2d.body.get_angular_velocity(b)} end;return t end
-local function through(s,part)
-    local touched={};for _,c in ipairs(b2d.body.get_contact_data(part.body)) do touched[b2d.shape.get_body(c.shape_a.shape_id)]=true;touched[b2d.shape.get_body(c.shape_b.shape_id)]=true end
+local function movers(s)
+    local v=s.vehicle;local list={{bodies={v.chassis,v.wheels[1],v.wheels[2]}}}
+    for _,item in ipairs(s.items) do if item.body_type=='dynamic' then for _,part in ipairs(item.parts) do
+        if not (part.strength and part.strength.broken) then list[#list+1]={bodies={part.body}} end
+    end end end
+    for _,body in ipairs(s.crates) do list[#list+1]={bodies={body}} end
+    for _,g in ipairs(list) do g.was=speeds(g.bodies) end
+    return list
+end
+local function through(s,parts)
+    local touched={}
+    for _,part in ipairs(parts) do for _,c in ipairs(b2d.body.get_contact_data(part.body)) do for _,shape in ipairs({c.shape_a,c.shape_b}) do
+        local body=b2d.shape.get_body(shape.shape_id);if body~=part.body then touched[#touched+1]=body end
+    end end end
     for _,g in ipairs(s.before or {}) do
-        local hit=false;for _,b in ipairs(g.bodies) do for other in pairs(touched) do hit=hit or other==b and b~=part.body end end
+        local hit=false;for _,b in ipairs(g.bodies) do for _,other in ipairs(touched) do hit=hit or other==b end end
         if hit then for i,b in ipairs(g.bodies) do
             local v,w,was=b2d.body.get_linear_velocity(b),b2d.body.get_angular_velocity(b),g.was[i]
             b2d.body.set_linear_velocity(b,v+(was.v-v)*breaks.KEEP);b2d.body.set_angular_velocity(b,w+(was.w-w)*breaks.KEEP)
         end end
     end
 end
+-- First everything is decided from the contacts of the last step, then it breaks: a body that leaves the world takes
+-- its contacts with it, and the order of the list must not matter.
 local function crack(s,dt)
+    local all,hits={},{}
     for _,item in ipairs(s.items) do for i,part in ipairs(item.parts) do local b=part.strength;if b and not b.broken then
         local hit,impulse=contact(part.body)
         part.hit,part.force=math.max(part.hit or 0,hit),impulse/dt
         if breaks.step(b,item.spec,dt,hit,impulse,item.kind=='box' and item.body_type=='dynamic' and part.piece.mass*9.81 or 0) then
-            -- Between two steps: the pieces are pictures only, so nothing new collides.
-            if kinds.get(item.spec,'breaks')=='hit' then through(s,part) end
-            local at=sample(part.body);at.angle=b2d.body.get_angle(part.body);part.gone=at
-            release(item,i);b2d.body.set_active(part.body,false);s.broken=(s.broken or 0)+1
-            -- Its rest is taken now, alone and between the same two steps: later it would stop the engine (pitfall 13).
-            if item.body_type=='dynamic' then b2d.body.set_active(part.body,true);rested(part.body);b2d.body.set_active(part.body,false) end
+            all[#all+1]={item,i,part};if kinds.get(item.spec,'breaks')=='hit' then hits[#hits+1]=part end
         end
     end end end
+    if #hits>0 then through(s,hits) end
+    for _,b in ipairs(all) do
+        -- Between two steps: the pieces are pictures only, so nothing new collides.
+        local item,i,part=b[1],b[2],b[3]
+        local at=sample(part.body);at.angle=b2d.body.get_angle(part.body);part.gone=at
+        release(item,i);b2d.body.set_active(part.body,false);s.broken=(s.broken or 0)+1
+        -- Its rest is taken now, alone and between the same two steps: later it would stop the engine (pitfall 13).
+        if item.body_type=='dynamic' then b2d.body.set_active(part.body,true);rested(part.body);b2d.body.set_active(part.body,false) end
+    end
 end
 -- One decision per physics tick. The velocity change is the same for the chassis and both wheels, so a
 -- zone never works against the suspension.
@@ -198,11 +218,7 @@ end
 function M.fixed(s,dt,active)
     if not s.ready then return end
     crack(s,dt);zones(s,dt,active)
-    if s.brittle then
-        s.before={{bodies={s.vehicle.chassis,s.vehicle.wheels[1],s.vehicle.wheels[2]}}}
-        for _,b in ipairs(s.bodies) do if not (b.part and b.part.strength and b.part.strength.broken) then s.before[#s.before+1]={bodies={b.body}} end end
-        for _,g in ipairs(s.before) do g.was=speeds(g.bodies) end
-    end
+    if s.brittle then s.before=movers(s) end
 end
 -- The ID of a loose body, for plates.
 function M.actor(s,body) for _,b in ipairs(s.bodies or {}) do if b.body==body then return b.key end end end

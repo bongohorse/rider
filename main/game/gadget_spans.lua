@@ -14,7 +14,7 @@ local function line(dx,dy,s,n)
 end
 -- dx, dy: the right end; slack: extra length in percent. Returns the plank joints, left to right.
 function M.points(dx,dy,slack)
-    local key=string.format('%.6g|%.6g|%.6g',dx,dy,slack)
+    local key=string.format('%.17g|%.17g|%.17g',dx,dy,slack)
     if memo[key] then return memo[key] end
     local direct=math.sqrt(dx*dx+dy*dy);local want=direct*(1+slack/100)
     -- The depth of the sag that gives this length.

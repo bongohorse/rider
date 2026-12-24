@@ -104,10 +104,11 @@ module.exports=async function(h){
  const last=(await replay()).generation;await key('e');
  // The counter is tapped once this session's own HUD is up.
  await wait(g=>window.riderReplay.generation>g&&window.riderReplay.ticks>60&&window.riderMechanisms?.sequence>=2&&window.riderFpsCounter,last);
- await page.evaluate(()=>{const raf=window.requestAnimationFrame.bind(window);window.riderFast=true;window.requestAnimationFrame=cb=>window.riderFast?setTimeout(()=>cb(performance.now()),2):raf(cb);});
+ // First the taps: they are timed in browser frames, and a tap between two frames of the engine gets lost.
  for(const cap of [90,120]){
   await pointer.tap(page,await pointer.hudPoint(page,'fps'),{label:'cap '+cap});await wait(cap=>window.riderFpsCounter.cap===cap,cap);
  }
+ await page.evaluate(()=>{const raf=window.requestAnimationFrame.bind(window);window.riderFast=true;window.requestAnimationFrame=cb=>window.riderFast?setTimeout(()=>cb(performance.now()),2):raf(cb);});
  await wait(()=>window.riderFpsCounter.fps>100);measurements.objects_fast_fps=(await page.evaluate(()=>window.riderFpsCounter)).fps;
  for(let i=0;i<12;i++){
   const before=(await state()).session_generation;await key('e');await edit();await key('e');

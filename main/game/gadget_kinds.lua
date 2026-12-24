@@ -4,7 +4,7 @@
 -- Pure: metres, seconds and radians; no engine calls.
 local dense=require 'main.game.dense'
 local spans=require 'main.game.gadget_spans'
-local M={MAX=48,MAX_BODIES=160,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2}
+local M={MAX=48,MAX_BODIES=160,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2,LIP=.02}
 -- The largest angle that survives the engine's 14-digit json.encode and stays within pi on reload.
 M.MAX_ANGLE=3.1415926535897
 -- Mass per square metre, friction and bounce. The buggy weighs 48 kg, a 1.2 m wooden crate 8 kg.
@@ -84,6 +84,8 @@ function M.to_world(o,u,v)
     local c,s=M.axes(o)
     return o.position[1]+u*c-v*s,o.position[2]+u*s+v*c
 end
+-- LIP: how far a pad stands out of the road. It has to be higher than the road for the wheels to touch it, but every
+-- centimetre throws a fast buggy into the air.
 -- The box around the shape in local axes: u from, u to, v from, v to. Spring and conveyor hold their
 -- surface at v=0, so they are placed flush with the ground like a plate.
 function M.box(o)
@@ -91,8 +93,8 @@ function M.box(o)
     if k=='ball' or k=='barrel' or k=='boulder' then local r=get(o,'radius');return -r,r,-r,r end
     if k=='box' then local w,h=get(o,'width')/2,get(o,'height')/2;return -w,w,-h,h end
     if k=='turbo' or k=='motor' then local w,h=get(o,'length')/2,get(o,'height')/2;return -w,w,-h,h end
-    if k=='spring' then local w=get(o,'width')/2;return -w,w,-.12,.06 end
-    if k=='conveyor' then local w=get(o,'length')/2;return -w,w,-M.THICK,.05 end
+    if k=='spring' then local w=get(o,'width')/2;return -w,w,-.12,M.LIP end
+    if k=='conveyor' then local w=get(o,'length')/2;return -w,w,-M.THICK,M.LIP end
     -- The weight hangs below its anchor.
     if k=='pendulum' then local r=get(o,'radius');return -r,r,-get(o,'length')-r,.15 end
     local w=get(o,'length')/2;return -w,w,-M.PLANK/2,M.PLANK/2
