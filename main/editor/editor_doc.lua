@@ -712,9 +712,7 @@ function M.blocked(e,p)
     -- Zones and pads are driven through; loose things and seesaws stand in the way.
     local kinds=require('main.game.gadget_kinds')
     for _,o in ipairs(spec and spec.gadgets or {}) do if kinds.solid(o) then
-        local r={math.huge,-math.huge,math.huge,-math.huge}
-        for _,q in ipairs(kinds.outline(o)) do r[1]=math.min(r[1],q[1]);r[2]=math.max(r[2],q[1]);r[3]=math.min(r[3],q[2]);r[4]=math.max(r[4],q[2]) end
-        if r[2]>box[1] and r[1]<box[2] and r[4]>box[3] and r[3]<box[4] then return {type=o.kind,id=o.id} end
+        for _,r in ipairs(kinds.boxes(o)) do if r[2]>box[1] and r[1]<box[2] and r[4]>box[3] and r[3]<box[4] then return {type=o.kind,id=o.id} end end
     end end
     local hit
     each_segment(e,function(a,b,o) if not hit and segment_box(a,b,box) then hit=o end end)

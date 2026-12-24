@@ -9,7 +9,7 @@ local function check(o,bounds) return kinds.validate({o},{vehicle=true},bounds) 
 for _,t in ipairs(kinds.TILES) do
     local o=object(t.kind,0,0,t.set);assert(check(o,{-50,50,-50,50}),t.id)
     o.position[2]=kinds.lift(o)
-    if kinds.solid(o) and t.kind~='seesaw' then near(kinds.extents(o)[3],0,t.id..' stands on the ground',1e-3) end
+    if kinds.solid(o) and t.kind~='seesaw' and t.kind~='bridge' and t.kind~='pendulum' then near(kinds.extents(o)[3],0,t.id..' stands on the ground',1e-3) end
 end
 -- The low end of a seesaw lies on the ground and thins out: a wheel rolls on without a step.
 for _,limit in ipairs({5,20,45}) do

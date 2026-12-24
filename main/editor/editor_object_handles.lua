@@ -6,12 +6,16 @@ local M={TURN=.8}
 local MAX_ANGLE=kinds.MAX_ANGLE
 -- Handles per type. corner: width and height, the opposite corner stays. top: a radius, the lowest point
 -- stays. end: length, the other end stays; slope: that end also sets the angle. both: length around the
--- middle. turn: the angle. lift: a gate's travel.
+-- middle. turn: the angle. lift: a gate's travel. left, right: the ends of a bridge, sag: its slack.
+-- weight: where a hanging weight starts, girth: its radius.
 local HANDLES={
     ball={'top'},barrel={'top'},boulder={'top','turn'},box={'corner','turn'},turbo={'corner','turn'},motor={'corner'},
     spring={'end','turn'},conveyor={'slope'},seesaw={'both'},crate={'turn'},plate={'both'},gate={'lift'},
+    bridge={'left','right','sag'},pendulum={'weight','girth'},
 }
-local LABELS={corner='size',top='size',['end']='width',slope='length and slope',both='length',turn='turn',lift='lift height'}
+-- A drag of these goes to the snapped point: road ends attract the ends of a bridge.
+M.SNAPS={left=true,right=true}
+local LABELS={corner='size',top='size',['end']='width',slope='length and slope',both='length',turn='turn',lift='lift height',left='left end',right='right end',sag='slack',weight='chain length and start',girth='size'}
 -- Limits of the O1 settings, which have no table of kinds.
 local O1={plate={width={1,8,3}},gate={travel={3.5,6,4.5}},crate={angle={-MAX_ANGLE,MAX_ANGLE,0}}}
 local function copy(t) local r={};for k,v in pairs(t) do r[k]=v end;return r end
@@ -50,12 +54,19 @@ local function top(type,v)
     if type=='spring' then return 0 end
     return type=='boulder' and get(type,v,'radius') or get(type,v,'height')/2
 end
+-- A flat curve that hangs by a part d of its chord is about 8/3 d^2 longer; slack is in percent.
+local SAG=800/3
+local function chord(type,v) return math.sqrt(get(type,v,'length')^2+get(type,v,'rise')^2) end
 local function place(type,v,name)
     local a=angle(type,v)
     if name=='turn' then return world(type,v,a,0,top(type,v)+M.TURN) end
     if name=='top' then return {v.x,v.y+get(type,v,'radius')} end
     if name=='corner' then return world(type,v,a,get(type,v,span(type))/2,get(type,v,'height')/2) end
     if name=='lift' then return {v.x,v.y+1.5+get(type,v,'travel')} end
+    if name=='left' then return {v.x,v.y} end
+    if name=='right' then return {v.x+get(type,v,'length'),v.y+get(type,v,'rise')} end
+    if name=='sag' then return {v.x+get(type,v,'length')/2,v.y+get(type,v,'rise')/2-chord(type,v)*math.sqrt(get(type,v,'slack')/SAG)} end
+    if name=='weight' or name=='girth' then return world(type,v,a,0,-get(type,v,'length')-(name=='girth' and get(type,v,'radius') or 0)) end
     if type=='seesaw' then a=math.max(-get(type,v,'limit'),math.min(get(type,v,'limit'),a)) end
     return world(type,v,a,get(type,v,span(type))/2,0)
 end
@@ -64,6 +75,7 @@ function M.list(o)
     for _,name in ipairs(HANDLES[o.type] or {}) do list[#list+1]={name=name,p=place(o.type,v,name),label=LABELS[name],round=name=='turn'} end
     return list
 end
+function M.point(type,values,name) return place(type,values,name) end
 local function step(v,s) if not s or s<=0 then return v end;return math.floor(v/s+.5)*s end
 -- The values after the handle moved by d metres. steps: {length=grid step or nil, angle=degrees or nil}.
 function M.drag(type,name,from,d,steps)
@@ -76,6 +88,19 @@ function M.drag(type,name,from,d,steps)
     elseif name=='top' then
         local r=get(type,from,'radius');local low=from.y-r
         v.radius=clamp(type,'radius',step((p[2]-low)/2,grid and grid/5));v.y=low+v.radius
+    elseif name=='right' then
+        v.length,v.rise=clamp(type,'length',p[1]-from.x),clamp(type,'rise',p[2]-from.y)
+    elseif name=='left' then
+        local r=place(type,from,'right')
+        v.length,v.rise=clamp(type,'length',r[1]-p[1]),clamp(type,'rise',r[2]-p[2]);v.x,v.y=r[1]-v.length,r[2]-v.rise
+    elseif name=='sag' then
+        local low=math.max(0,from.y+get(type,from,'rise')/2-p[2])/chord(type,from)
+        v.slack=clamp(type,'slack',step(SAG*low*low,grid and 1))
+    elseif name=='weight' then
+        local dx,dy=p[1]-from.x,p[2]-from.y
+        v.length=clamp(type,'length',step(math.sqrt(dx*dx+dy*dy),grid and grid/2));v.angle=clamp(type,'angle',step(math.atan2(dx,-dy),turn))
+    elseif name=='girth' then
+        v.radius=clamp(type,'radius',step(math.sqrt((p[1]-from.x)^2+(p[2]-from.y)^2)-get(type,from,'length'),grid and grid/5))
     elseif name=='lift' then v.travel=clamp(type,'travel',step(p[2]-from.y-1.5,grid and grid/2))
     elseif name=='corner' then
         local key,a=span(type),angle(type,from);local c,s=math.cos(a),math.sin(a)
@@ -104,8 +129,8 @@ end
 -- What a drag changed, in words: "width 2.50 m, height 1.20 m".
 function M.describe(type,v,from)
     local t={}
-    for _,k in ipairs({'length','width','height','radius','travel','angle'}) do if v[k]~=nil and v[k]~=from[k] then
-        t[#t+1]=k=='angle' and string.format('angle %.0f deg',math.deg(v[k])) or string.format('%s %.2f m',k=='travel' and 'lift' or k,v[k])
+    for _,k in ipairs({'length','rise','slack','width','height','radius','travel','angle'}) do if v[k]~=nil and v[k]~=from[k] then
+        t[#t+1]=k=='angle' and string.format('angle %.0f deg',math.deg(v[k])) or k=='slack' and string.format('slack %.0f %%',v[k]) or string.format('%s %.2f m',k=='travel' and 'lift' or k,v[k])
     end end
     return table.concat(t,', ')
 end

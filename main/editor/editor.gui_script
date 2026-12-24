@@ -1967,7 +1967,7 @@ local function canvas_move(self,action)
             local key=anchor_key(params)
             changed=key~=(drag.key or anchor_key(drag.p0));drag.key=key
         elseif mui.is(o) then
-            params=mui.drag(o,drag.handle,drag.p0,{p[1]-drag.press[1],p[2]-drag.press[2]},steps(self))
+            params=mui.drag(o,drag.handle,drag.p0,mui.snaps(drag.handle) and mui.way(o,drag.handle,drag.p0,snap(self,p)) or {p[1]-drag.press[1],p[2]-drag.press[2]},steps(self))
             changed=not same_params(params,drag.params or drag.p0)
         else
             params=prefab.drag(o,drag.handle,drag.p0,{p[1]-drag.press[1],p[2]-drag.press[2]},steps(self))

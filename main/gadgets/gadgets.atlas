@@ -23,6 +23,9 @@ images {
   image: "/main/gadgets/box-metal.png"
 }
 images {
+  image: "/main/gadgets/box-glass.png"
+}
+images {
   image: "/main/gadgets/beam-rubber.png"
 }
 images {
@@ -33,6 +36,69 @@ images {
 }
 images {
   image: "/main/gadgets/beam-metal.png"
+}
+images {
+  image: "/main/gadgets/beam-glass.png"
+}
+images {
+  image: "/main/gadgets/weak-box-rubber.png"
+}
+images {
+  image: "/main/gadgets/weak-box-wood.png"
+}
+images {
+  image: "/main/gadgets/weak-box-stone.png"
+}
+images {
+  image: "/main/gadgets/weak-box-metal.png"
+}
+images {
+  image: "/main/gadgets/weak-box-glass.png"
+}
+images {
+  image: "/main/gadgets/weak-beam-rubber.png"
+}
+images {
+  image: "/main/gadgets/weak-beam-wood.png"
+}
+images {
+  image: "/main/gadgets/weak-beam-stone.png"
+}
+images {
+  image: "/main/gadgets/weak-beam-metal.png"
+}
+images {
+  image: "/main/gadgets/weak-beam-glass.png"
+}
+images {
+  image: "/main/gadgets/shard-rubber.png"
+}
+images {
+  image: "/main/gadgets/shard-wood.png"
+}
+images {
+  image: "/main/gadgets/shard-stone.png"
+}
+images {
+  image: "/main/gadgets/shard-metal.png"
+}
+images {
+  image: "/main/gadgets/shard-glass.png"
+}
+images {
+  image: "/main/gadgets/bridge.png"
+}
+images {
+  image: "/main/gadgets/weak-bridge.png"
+}
+images {
+  image: "/main/gadgets/post.png"
+}
+images {
+  image: "/main/gadgets/chain.png"
+}
+images {
+  image: "/main/gadgets/hook.png"
 }
 images {
   image: "/main/gadgets/barrel.png"
