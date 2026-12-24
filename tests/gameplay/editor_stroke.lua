@@ -250,6 +250,12 @@ end
 do
     local d,e=level({flat(nil,20,60),{id='o2',type='line',locked=true,points={{40,6},{0,6}}}});local before=D.copy(e);local kept=text(e.objects[2])
     local id=S.draw(e,hand(8,30,function(x) return 6-(x-8)*6/22 end),OPTS);assert(id=='o1' and D.validate(d));assert(text(e.objects[2])==kept and not D.lock_conflict(before,e))
+    -- Touched at both ends (the second time already turned): both pieces, their connection and the decoration stay.
+    d,e=level({{id='o1',type='line',points={{60,5},{30,5}}},{id='o2',type='line',points={{30,5},{30,0},{0,0}}}},{{from='o1',to='o2'}})
+    e.decorations={version=1,next_id=2,items={{id='d1',source='o1',distance=5,offset=0,placement='front',tilt=false,asset='cone'}}};D.refresh_version(e)
+    local were={text(e.objects[1]),text(e.objects[2]),text(e.connections),text(e.decorations)}
+    id=S.draw(e,hand(20,29.9,function(x) return (x-20)*2.5/9.9 end),OPTS);assert(id=='o3' and D.validate(d),'a ramp of its own')
+    assert(text(e.objects[1])==were[1] and text(e.objects[2])==were[2] and text(e.connections)==were[3] and text(e.decorations)==were[4],'a touched run was turned round')
     d,e=level({{id='o1',type='line',points={{0,0},{10,0},{10,2},{40,2}}}});id=S.draw(e,hand(9.8,20,hill(9.8,20,2,2.1)),OPTS);assert(id=='o1' and #e.objects==1 and D.validate(d))
 end
 -- 20. The ends run in gently: far beside the ground, the way back to it is long enough to stay drivable; too short a stroke is refused.
@@ -261,5 +267,7 @@ do
     end
     assert(steepest<32,'the ground turns by '..steepest..' degrees');print(string.format('joining 2.4 m beside a 45 degree slope turns the ground by at most %.0f degrees',steepest))
     local _,e=level({{id='o1',type='line',points={{-40,-40},{40,40}}}});local id,why=S.draw(e,{{0,3},{.5,2},{1.2,-2.2}},{snap=3,sigma=.35,deviation=.25});assert(not id and why:find('further',1,true))
+    -- Ends that would close to less than half of the drawn width are refused too, however long that still is.
+    _,e=level({{id='o1',type='line',points={{-40,-40},{40,40}}}});id,why=S.draw(e,{{0,3},{2.5,2.5},{5,2}},{snap=3,sigma=.35,deviation=.25});assert(not id and why:find('further',1,true),'too much of the stroke is lost')
 end
 print('PASS terrain pen and brush: noise, direction, folds, range replacement, free ends, runs, prefabs, limits, untouched points identical')

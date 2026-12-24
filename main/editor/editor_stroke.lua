@@ -433,8 +433,8 @@ function M.draw(e,samples,opts)
         if from and not covered(e,from,1,pts) then from=nil end
         if to and not covered(e,to,-1,pts) then to=nil end
     end
-    -- A run that the stroke only touches stays exactly as it was drawn.
-    for _,was in ipairs(turned) do if not (from and was.ids[from.id]) and not (to and was.ids[to.id]) then
+    -- A run that the stroke only touches stays exactly as it was drawn; the last copy may be of a turned run, so the first wins.
+    for k=#turned,1,-1 do local was=turned[k];if not (from and was.ids[from.id]) and not (to and was.ids[to.id]) then
         for i,o in ipairs(e.objects) do if was.ids[o.id] then e.objects[i]=was.objects[o.id] end end
         for i=#e.connections,1,-1 do if was.ids[e.connections[i].from] then table.remove(e.connections,i) end end
         for _,c in ipairs(was.connections) do e.connections[#e.connections+1]=c end
