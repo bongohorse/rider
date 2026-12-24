@@ -1,0 +1,5 @@
+material: "/main/gadgets/effect/effect.material"
+vertices: "/main/gadgets/effect/quads.buffer"
+primitive_type: PRIMITIVE_TRIANGLES
+position_stream: "position"
+textures: "/main/gadgets/effect/shapes.png"

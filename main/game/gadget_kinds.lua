@@ -4,7 +4,7 @@
 -- Pure: metres, seconds and radians; no engine calls.
 local dense=require 'main.game.dense'
 local spans=require 'main.game.gadget_spans'
-local M={MAX=48,MAX_BODIES=160,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2,LIP=.02,CHAIN=.26}
+local M={MAX=48,MAX_BODIES=160,MAX_COORD=600,THICK=.3,PLANK=.18,TAPER=.2,LIP=.02,CHAIN=.26,EDGE=.3}
 -- The largest angle that survives the engine's 14-digit json.encode and stays within pi on reload.
 M.MAX_ANGLE=3.1415926535897
 -- Mass per square metre, friction and bounce. The buggy weighs 48 kg, a 1.2 m wooden crate 8 kg.
@@ -15,7 +15,7 @@ M.MATERIALS={
     metal={density=36,friction=.45,bounce=.05},
     glass={density=15,friction=.35,bounce=.05},
 }
-M.GROUPS={{id='bodies',name='Loose things'},{id='blocks',name='Platforms and things that break'},{id='zones',name='Zones and pads'},{id='moving',name='Moving parts'}}
+M.GROUPS={{id='bodies',name='Loose things'},{id='blocks',name='Platforms and things that break'},{id='zones',name='Zones and pads'},{id='moving',name='Moving parts'},{id='effects',name='Effects'}}
 -- An irregular eight-sided boulder (the most corners one convex body may have), radius 1.
 M.BOULDER={{1,.08},{.74,.66},{.12,.96},{-.58,.82},{-.98,.22},{-.86,-.46},{-.2,-.95},{.62,-.8}}
 local function number(key,label,min,max,default,unit) return {key=key,label=label,min=min,max=max,default=default,unit=unit or ''} end
@@ -23,6 +23,7 @@ local function number(key,label,min,max,default,unit) return {key=key,label=labe
 local function angle(key,label,min,max,default) local f=number(key,label,min,max,default,'deg');f.degrees=true;return f end
 local function choice(key,label,default,choices,names) return {key=key,label=label,default=default,choices=choices,names=names} end
 local function material(default,glass) return choice('material','Material',default,glass and {'rubber','wood','stone','metal','glass'} or {'rubber','wood','stone','metal'},{rubber='Rubber',wood='Wood',stone='Stone',metal='Metal',glass='Glass'}) end
+local function color(key,label,default) return {key=key,label=label,default=default,color=true,unit=''} end
 -- when: the row shows only while another setting has this value.
 local function delay() local f=number('delay','Holds for',.1,10,.8,'s');f.when={'breaks','load'};return f end
 local function ball_only(f) f.when={'carries','ball'};return f end
@@ -42,6 +43,16 @@ M.KINDS={
     pendulum={name='Hanging weight',group='moving',body='dynamic',joint=true,fields={number('length','Chain length',1,15,4,'m'),choice('carries','Carries','ball',{'ball','nothing'},{ball='A ball',nothing='Nothing'}),ball_only(number('radius','Radius',.3,2,.7,'m')),ball_only(material('metal')),angle('angle','Starts at',-90,90,50)}},
     -- Its ends hold what they lie on at the start (M.grab); it has no body of its own.
     chain={name='Chain',group='moving',joint=true,fields={number('length','Second end to the right by',-12,12,4,'m'),number('rise','Second end higher by',-12,12,0,'m'),number('slack','Slack',0,60,5,'%')}},
+    -- Pictures only (course_effects.lua): particles that come out of a line across its direction.
+    effect={name='Effect',group='effects',fields={
+        choice('shape','Looks like','puff',{'puff','flame','glow','dot','spark','drop','star','ring','bubble','flake','leaf','paper'},
+            {puff='Puff',flame='Flame',glow='Glow',dot='Dot',spark='Spark',drop='Drop',star='Star',ring='Ring',bubble='Bubble',flake='Snowflake',leaf='Leaf',paper='Paper'}),
+        choice('plays','Plays','always',{'always','pass'},{always='Always',pass='When the buggy comes past'}),
+        choice('layer','Drawn','buggy',{'road','buggy','front'},{road='Behind the road',buggy='Behind the buggy',front='In front'}),
+        color('color','Color at first','#ffffff'),color('color_middle','Color later','#e6e6ee'),color('color_end','Color at the end','#b4b4c0'),choice('colors','Colors','life',{'life','mixed'},{life='Change with age',mixed='One each'}),number('opacity','Opacity',5,100,80,'%'),
+        number('amount','Amount',1,200,20),number('life','Lives for',.2,8,2,'s'),number('size','Size at first',.05,5,.6,'m'),number('size_end','Size at the end',0,8,1.6,'m'),
+        number('width','Source width',0,60,.4,'m'),angle('angle','Direction',-180,180,0),angle('spread','Spread',0,360,30),number('speed','Speed',0,25,2,'m/s'),
+        number('fall','Falls',-15,20,0,'m/s2'),number('drag','Slowed by air',0,6,.5),number('wobble','Wobble',0,4,.2,'m'),angle('spin','Turns',0,720,40)}},
 }
 -- Tiles of the library in display order; a tile may place a kind with other settings.
 M.TILES={
@@ -52,6 +63,17 @@ M.TILES={
     {id='weak_floor',kind='box',name='Weak floor',group='blocks',set={width=3,height=.3,hold='fixed',breaks='load'}},{id='glass',kind='box',name='Glass',group='blocks',set={width=3,height=.25,material='glass',hold='fixed',breaks='hit'}},
     {id='turbo',kind='turbo'},{id='motor',kind='motor'},{id='spring',kind='spring'},{id='conveyor',kind='conveyor'},
     {id='seesaw',kind='seesaw'},{id='bridge',kind='bridge'},{id='pendulum',kind='pendulum'},{id='chain',kind='chain'},
+    {id='fire',kind='effect',name='Fire',set={shape='flame',color='#ffe27a',color_middle='#ff8f1f',color_end='#c92a16',opacity=90,amount=50,life=1,size=.75,size_end=.2,width=1,spread=math.rad(20),speed=3.2,fall=-2,drag=.8,wobble=.1}},
+    {id='smoke',kind='effect',name='Smoke',set={color='#8a8a96',color_middle='#6c6c78',color_end='#4c4c58',opacity=60,amount=14,life=3.2,size=.5,size_end=2.6,spread=math.rad(24),speed=1.8,fall=-.6,drag=.3,wobble=.4}},
+    {id='steam',kind='effect',name='Steam',set={amount=40,life=1.3,size=.25,size_end=1.5,width=.2,spread=math.rad(18),speed=8,drag=2.4,opacity=70,wobble=.1}},
+    {id='sparks',kind='effect',name='Sparks',set={shape='spark',color='#fffbe0',color_middle='#ffd24a',color_end='#ff6a1a',opacity=100,amount=45,life=.9,size=.5,size_end=.15,width=.1,spread=math.rad(110),speed=9,fall=14,drag=.4,wobble=0,layer='front'}},
+    {id='water',kind='effect',name='Waterfall',set={shape='drop',color='#eafaff',color_middle='#8fd8f6',color_end='#5ab4e6',opacity=85,amount=130,life=1.4,size=.5,size_end=.7,width=3,angle=M.MAX_ANGLE,spread=math.rad(8),speed=2,fall=9.8,drag=.1,wobble=0,layer='road'}},
+    {id='snow',kind='effect',name='Snow',set={shape='flake',color_middle='#ffffff',color_end='#e4f2ff',opacity=95,amount=30,life=6.5,size=.3,size_end=.3,width=24,angle=M.MAX_ANGLE,spread=math.rad(20),speed=1.6,drag=0,wobble=.6,spin=math.rad(60),layer='front'}},
+    {id='leaves',kind='effect',name='Leaves',set={shape='leaf',colors='mixed',color='#8fcf4a',color_middle='#e8b93a',color_end='#d8702a',opacity=100,amount=5,life=5,size=.42,size_end=.42,width=6,angle=M.MAX_ANGLE,spread=math.rad(50),speed=1.2,fall=.2,drag=.2,wobble=1,spin=math.rad(150)}},
+    {id='fireflies',kind='effect',name='Fireflies',set={shape='glow',color='#f6ffb0',color_middle='#d8ff62',color_end='#9ee83a',opacity=95,amount=6,life=4,size=.35,size_end=.2,width=9,spread=math.rad(360),speed=.5,drag=.2,wobble=1.4}},
+    {id='bubbles',kind='effect',name='Bubbles',set={shape='bubble',color='#ffffff',color_middle='#d8f6ff',color_end='#c0e8ff',opacity=90,amount=8,life=3.5,size=.25,size_end=.65,width=1.5,spread=math.rad(30),speed=1.2,fall=-.3,drag=.3,wobble=.5}},
+    {id='confetti',kind='effect',name='Confetti',set={plays='pass',shape='paper',colors='mixed',color='#ffd23f',color_middle='#ff5d8f',color_end='#4cc9f0',opacity=100,amount=80,life=3,size=.3,size_end=.3,width=1,spread=math.rad(70),speed=16,fall=6,drag=1.6,wobble=.4,spin=math.rad(540),layer='front'}},
+    {id='firework',kind='effect',name='Firework',set={plays='pass',shape='star',colors='mixed',color='#fff3b8',color_middle='#ffd23f',color_end='#ff5d5d',opacity=100,amount=90,life=1.8,size=.6,size_end=.15,width=0,spread=math.rad(360),speed=11,fall=3,drag=2.2,wobble=0,spin=math.rad(200),layer='road'}},
 }
 for _,t in ipairs(M.TILES) do t.name=t.name or M.KINDS[t.kind].name;t.group=t.group or M.KINDS[t.kind].group end
 local function finite(n) return type(n)=='number' and n==n and math.abs(n)<100000 end
@@ -104,6 +126,8 @@ function M.box(o)
     if k=='turbo' or k=='motor' then local w,h=get(o,'length')/2,get(o,'height')/2;return -w,w,-h,h end
     if k=='spring' then local w=get(o,'width')/2;return -w,w,-.12,M.LIP end
     if k=='conveyor' then local w=get(o,'length')/2;return -w,w,-M.THICK,M.LIP end
+    -- The line the particles come out of, wide enough to be picked.
+    if k=='effect' then local w=get(o,'width')/2+M.EDGE;return -w,w,-M.EDGE,M.EDGE end
     -- The weight hangs below its anchor.
     if k=='pendulum' then local r=weight(o);return -r,r,-get(o,'length')-r,.15 end
     local w=get(o,'length')/2;return -w,w,-M.PLANK/2,M.PLANK/2
@@ -173,7 +197,7 @@ end
 -- How far a new object's position lies above the clicked point, so it stands on the ground.
 function M.lift(o)
     local k=kind_of(o)
-    if k=='spring' or k=='conveyor' or k=='bridge' or k=='chain' then return 0 end
+    if k=='spring' or k=='conveyor' or k=='bridge' or k=='chain' or k=='effect' then return 0 end
     -- The weight clears the ground when it swings through.
     if k=='pendulum' then return get(o,'length')+weight(o)+.15 end
     if k=='seesaw' then
@@ -276,6 +300,7 @@ function M.check(kind,f,v)
         for _,c in ipairs(f.choices) do if v==c then return true end end
         return nil,M.KINDS[kind].name..': unsupported '..f.label:lower()..' '..tostring(v):sub(1,40),true
     end
+    if f.color then if type(v)=='string' and v:match('^#%x%x%x%x%x%x$') then return true end;return nil,M.KINDS[kind].name..': '..f.label:lower()..' must be a color like #ffcc00' end
     local shown=finite(v) and (f.degrees and math.deg(v) or v)
     if not shown or shown<f.min-1e-6 or shown>f.max+1e-6 then
         return nil,string.format('%s: %s must be %g to %g%s',M.KINDS[kind].name,f.label:lower(),f.min,f.max,f.unit~='' and ' '..f.unit or '')
@@ -298,7 +323,7 @@ function M.validate(list,ids,bounds)
             local ok,err,future=M.check(o.kind,f,v);if not ok then return nil,err..' ('..o.id..')',future end
         end end
         bodies=bodies+M.count(o);if bodies>M.MAX_BODIES then return nil,'Course objects need more than '..M.MAX_BODIES..' moving parts (a bridge counts its planks)' end
-        if bounds then local b=M.extents(o);if b[1]<=bounds[1] or b[2]>=bounds[2] or b[3]<=bounds[3] or b[4]>=bounds[4] then return nil,M.KINDS[o.kind].name..' '..o.id..' exceeds the safety bounds' end end
+        if bounds and o.kind~='effect' then local b=M.extents(o);if b[1]<=bounds[1] or b[2]>=bounds[2] or b[3]<=bounds[3] or b[4]>=bounds[4] then return nil,M.KINDS[o.kind].name..' '..o.id..' exceeds the safety bounds' end end
     end
     return true
 end

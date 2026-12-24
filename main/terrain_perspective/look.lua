@@ -3,7 +3,7 @@ local projection=require 'main.terrain_perspective.projection'
 local M={ID='authored-v1',LOCAL={'width','side','shading'}}
 local cache=setmetatable({},{__mode='k'})
 -- Editor versions whose source can carry a 3D look.
-local VERSIONS={};for v=7,19 do VERSIONS[v]=true end
+local VERSIONS={};for v=7,20 do VERSIONS[v]=true end
 local function source(d) return d and (type(d.editor)=='table' and d.editor or (d.schema~=nil and {} or d)) end
 function M.authored(d) local e=source(d);return e and e.road_profile==M.ID end
 function M.params(d)
@@ -17,7 +17,7 @@ function M.has_sections(d)
 end
 function M.validate(e)
  if e.road_profile~=M.ID then return true end
- if not VERSIONS[e.editor_version] or e.compiler_version~=e.editor_version then return nil,'Authored 3D look requires supported editor/compiler version 7 through 19 source; keep the original file.',true end
+ if not VERSIONS[e.editor_version] or e.compiler_version~=e.editor_version then return nil,'Authored 3D look requires supported editor/compiler version 7 through 20 source; keep the original file.',true end
  local l=e.road_look
  if type(l)~='table' or l.version~=1 then return nil,'Unsupported 3D look version; keep the original file.',true end
  for k in pairs(l) do if k~='version' and k~='params' then return nil,'Unsupported 3D look field '..tostring(k),true end end

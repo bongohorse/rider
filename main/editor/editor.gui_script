@@ -2163,6 +2163,20 @@ local function look_slide(name)
         end
     end
 end
+-- A slider, color or list of a course object in the browser panel: moving previews, letting go is one Undo step.
+local function object_slide(self,name)
+    local ok,v=pcall(json.decode,name:match("^[%a_]+:(.*)$"))
+    local o=ok and type(v)=="table" and type(v.key)=="string" and find(v.id)
+    -- The press that closes a color picker may already have picked something else or begun a drag on the course: what
+    -- was let go is stored all the same, after that drag (update).
+    if name:sub(5,8)=="drop" then
+        if self.drag then self.late_drop={name=name,opened=editor.opened};return end
+        editor.set_preview(nil)
+        if o and mui.is(o) then mui.apply(self,o,v.key,v.value) end
+    elseif o and mui.is(o) and not self.drag and v.id==editor.selection and #editor.selected_ids()==1 then
+        local shown=mui.preview(o,v.key,v.value);if shown then editor.set_preview({[o.id]=shown}) end
+    end
+end
 local function look_press(self,name)
     if not terrain_look.session then return end
     if name=='look_close' then terrain_look.confirm();terrain_look.close();cancel(self);return end
@@ -3253,6 +3267,8 @@ function update(self,dt)
             chrome.status(cs.line)
             -- #175: the passages, again after a change of the own ones.
             if passage_tool.sent~=passage_tool.version() then passage_tool.sent=passage_tool.version();chrome.passages(passage_tool.tiles()) end
+            local late=self.late_drop
+            if late and not self.drag then self.late_drop=nil;if late.opened==editor.opened and editor.mode=="edit" then object_slide(self,late.name) end end
             for _,name in ipairs(chrome.take()) do
                 -- Same gates as a Defold button press: nothing runs behind a dialog, and a press while a
                 -- field is focused only confirms (or keeps) the field.
@@ -3260,9 +3276,13 @@ function update(self,dt)
                 elseif self.field then
                     -- Same rule as a Defold press with a focused field: steppers step that field (or confirm and
                     -- then act), any other press only confirms the field.
+                    -- A slider of an object is already being moved: it goes on once the field is confirmed.
                     if name:match("^[di][en]c_") or name=="plus" or name=="minus" or name=="zoom_in" or name=="zoom_out" or name=="drop_to_track" or name:match("^auto_") then
                         if not step_focused(self,name) then confirm_name(self);if not self.field then on_button(self,name) end end
-                    else confirm_name(self,true) end
+                    else
+                        confirm_name(self,true)
+                        if not self.field and name:match("^obj_") then object_slide(self,name) end
+                    end
                 elseif name:match("^decor_asset_") then
                     -- #705: a Decor tile arms that preset (or fence) in the Decor tool, opening the tool if needed.
                     if editor.tool~="decoration" then set_tool(self,"decoration") end
@@ -3292,6 +3312,7 @@ function update(self,dt)
                     if editor.tool~="decoration" then on_button(self,"tool_decoration") end
                 elseif name=="grid_toggle" then editor.grid=not editor.grid;editor.touch()
                 elseif name:match("^look_drag:") or name:match("^look_drop:") then look_slide(name)
+                elseif name:match("^obj_drag:") or name:match("^obj_drop:") then object_slide(self,name)
                 elseif name:match("^look_") then look_press(self,name)
                 elseif name=="bg_layers" then
                     -- One hosted panel at a time: the layer settings leave the Decor tool first.

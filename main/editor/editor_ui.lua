@@ -558,6 +558,10 @@ function M.render(u,d)
                     end
                     y=y+64
                     if f.error then y=paragraph(rx+16,y-8,f.error,248,C.error,12,clip)+8 end
+                elseif f.slide and u.rec then
+                    -- The browser panel: name, slider or color, value in one line.
+                    button(f.name,rx+16,y,248,f.value,false,f.label..(f.slide.list and '' or ': type directly; Enter applies, Esc cancels'));u.rec[#u.rec].slide=f.slide;y=y+44
+                    if f.error then y=paragraph(rx+16,y-8,f.error,248,C.error,12,clip)+8 end
                 elseif f.choices then row(f.name,f.label..': '..f.value,nil,nil,nil,'Cycle '..f.label)
                 else row(f.name,f.label,f.unit,f.value,f.error) end
             end

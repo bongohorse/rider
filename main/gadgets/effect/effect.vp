@@ -1,0 +1,56 @@
+#version 140
+// Every particle is where its age puts it: nothing is stored or sent per frame but the time (course_effects.lua).
+// position: a corner, -10000 or 10000 so that the engine never leaves a mesh out by its box, and the number of the particle.
+in highp vec3 position;
+out mediump vec2 var_uv;
+out lowp vec4 var_color;
+uniform vs_uniforms {
+    highp mat4 world_view_proj;
+    highp vec4 beat;    // time in s, born per second, longest life in s, how many
+    highp vec4 way;     // direction (0 up, counterclockwise), spread, speed in m/s, width of the source in m
+    highp vec4 force;   // fall in m/s2, drag per s, wobble in m, turning in rad/s
+    highp vec4 form;    // size at first and at the end in m, opacity, place of the picture
+    highp vec4 mode;    // 1: one burst; 0 turns, 1 upright, 2 along its way; 1: one color each; how much it shines
+    highp vec4 first;
+    highp vec4 middle;
+    highp vec4 last;
+};
+highp vec4 random(highp float n) {
+    highp vec4 p=fract(vec4(n)*vec4(.1031,.1030,.0973,.1099));
+    p+=dot(p,p.wzxy+33.33);
+    return fract((p.xxyz+p.yzzw)*p.zywx);
+}
+void main() {
+    highp float i=position.z;
+    highp float since=beat.x-i/beat.y;
+    highp float period=beat.w/beat.y;
+    highp float turn=mode.x>.5?0.:floor(since/period);
+    highp float seed=i+1.+mod(turn,97.)*beat.w;
+    highp vec4 r=random(seed),q=random(seed+7919.);
+    highp float age=since-turn*period;
+    highp float life=beat.z*(.65+.35*r.x);
+    highp float k=age/life;
+    highp float shown=(i<beat.w && age>=0. && k<1.)?1.:0.;
+    age=clamp(age,0.,beat.z);k=clamp(k,0.,1.);
+    // How far it flew and how much it gave way to the fall, slowed down by the air.
+    highp float slow=exp(-force.y*age);
+    highp float travel=force.y>.01?(1.-slow)/force.y:age;
+    highp float fall=force.y>.01?(age-travel)/force.y:.5*age*age;
+    highp float a=way.x+(r.y-.5)*way.y;
+    highp vec2 v=vec2(-sin(a),cos(a))*way.z*(.6+.4*r.z);
+    highp vec2 p=vec2(cos(way.x),sin(way.x))*(r.w-.5)*way.w+v*travel;
+    p.y-=force.x*fall;
+    p.x+=force.z*sin(age*(1.5+1.5*q.x)+q.y*6.2832)*min(1.,age);
+    highp float size=mix(form.x,form.y,k)*(.7+.6*q.z)*.5*shown;
+    highp float b=0.;
+    if (mode.y<.5) b=q.w*6.2832+force.w*age*(q.x<.5?-1.:1.);
+    else if (mode.y>1.5) { highp vec2 now=v*slow-vec2(0.,force.x*travel);b=atan(now.y,now.x+1e-5); }
+    highp vec2 corner=position.xy*1e-4,c=corner*size;
+    p+=vec2(c.x*cos(b)-c.y*sin(b),c.x*sin(b)+c.y*cos(b));
+    gl_Position=world_view_proj*vec4(p,0.,1.);
+    var_uv=vec2((mod(form.w,8.)+.5+corner.x*.47)/8.,1.-(floor(form.w/8.)+.5-corner.y*.47)/2.);
+    lowp vec3 tone=k<.5?mix(first.rgb,middle.rgb,k*2.):mix(middle.rgb,last.rgb,k*2.-1.);
+    if (mode.z>.5) tone=q.y<.34?first.rgb:q.y<.67?middle.rgb:last.rgb;
+    lowp float a1=form.z*smoothstep(0.,.08,k)*(1.-smoothstep(.6,1.,k));
+    var_color=vec4(tone*a1,a1*(1.-mode.w)); // premultiplied; what shines covers less of what is behind it
+}

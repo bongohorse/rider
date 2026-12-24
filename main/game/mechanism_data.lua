@@ -14,7 +14,8 @@ function M.extents(d)
  for _,v in ipairs(d.crates) do a[#a+1]={v.position[1]-.9,v.position[1]+.9,v.position[2]-.9,v.position[2]+.9} end
  for _,v in ipairs(d.plates) do a[#a+1]={v.position[1]-(v.width or 3)/2,v.position[1]+(v.width or 3)/2,v.position[2]-.05,v.position[2]+.55} end
  for _,v in ipairs(d.gates) do a[#a+1]={v.position[1]-M.GUARD,v.position[1]+M.GUARD,v.position[2]-1.5,v.position[2]+1.5+v.travel} end
- for _,v in ipairs(d.gadgets or {}) do a[#a+1]=gadgets.extents(v) end
+ -- An effect is a picture: it moves no bounds, whose floor ends a run.
+ for _,v in ipairs(d.gadgets or {}) do if v.kind~='effect' then a[#a+1]=gadgets.extents(v) end end
  return a
 end
 function M.validate(d,bounds)

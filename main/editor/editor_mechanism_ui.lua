@@ -12,6 +12,7 @@ local overlay=require 'main.editor.editor_overlay'
 local C=require('main.editor.editor_ui').c
 local gadgets=require 'main.game.gadget_kinds'
 local handles=require 'main.editor.editor_object_handles'
+local effects=require 'main.game.course_effects'
 local M={is=mech.is,KINDS={crate=true,plate=true,gate=true}}
 for _,t in ipairs(gadgets.TILES) do M.KINDS[t.id]=true end
 -- Lines that object outlines may take from the overlay's pool of 192; links and gate travel need up to 104.
@@ -45,6 +46,7 @@ function M.assign(e,id,values)
     return nil,'Select an object first'
 end
 M.let_go=mech.let_go
+M.preview=mech.preview
 -- What a chain holds, in words.
 function M.holding(o)
     local a,b=mech.holds(editor.doc.editor,o)
@@ -58,7 +60,7 @@ local HINTS={ball='It rolls as soon as you play.',box='Set its size and material
     turbo='Pushes along its arrows; turn it with Direction.',motor='No drive inside; Motor can also switch it off or on for good.',spring='Launch speed sets the height, Tilt the direction.',
     conveyor='A negative speed turns it around.',seesaw='Set length and how far it tips in Properties.',
     bridge='Drag its ends onto the road, or the middle for more slack.',pendulum='Drag the weight to set the chain and where it starts.',
-    chain='Drag its ends onto the things it should hold, or the middle for more slack.'}
+    chain='Drag its ends onto the things it should hold, or the middle for more slack.',effect='Change it in Properties: every slider shows at once.'}
 -- The library shows some kinds several times; these tiles say what is special about them.
 local TILE_HINTS={platform='It stands fixed in the air.',weak_crate='It breaks when something hits it hard.',weak_floor='It breaks after a moment under weight.',glass='It breaks when something hits it hard.'}
 -- The library's Objects tab: groups and tiles with their pictures.
@@ -106,9 +108,10 @@ function M.click(self,o,i)
         if editor.commit(function(e) return mech.set(e,o.id,fd.key) end,true) then self.ui_error=nil end
         return
     end
-    local t=number_text(mech.value(o,fd.key))
+    local t=fd.color and mech.value(o,fd.key) or number_text(mech.value(o,fd.key))
     self.field={text=t,initial=t,all=true,param=fd.key,id=o.id,label=fd.label,unit=fd.unit}
     self.ui.reveal='param_'..i
+    if fd.color then editor.message='Type a color like #ffcc00; Enter applies, Esc cancels.';return end
     editor.message=string.format('Type %s (%s to %s%s); Enter applies, Esc cancels.',fd.label:lower(),number_text(fd.min),number_text(fd.max),fd.unit~='' and ' '..fd.unit or '')
 end
 -- Enter (or a click elsewhere: closing) applies a number field; invalid input keeps the source unchanged.
@@ -121,6 +124,15 @@ function M.confirm(self,closing)
     remember(self,f.param,(closing and 'Not applied: ' or '')..f.error)
     if closing then self.field=nil end
 end
+-- Letting go of a slider, a color or a list: one Undo step.
+function M.apply(self,o,key,value)
+    if mech.gadget(o) and mech.same(o,key,value) then return end
+    local lost=0;local ok,err=editor.commit(function(e) local done,why,n=mech.set(e,o.id,key,value);lost=n or 0;return done,why end,true)
+    if not ok then editor.message=kept(err);return end
+    -- What was typed into another field and refused stays to be read.
+    if self.ui_error and self.ui_error.key~=key then self.ui_error.revision=editor.doc.editor.revision;return end
+    self.ui_error=nil;editor.message=lost>0 and mech.let_go(lost) or ''
+end
 -- Properties content of one selected mechanism: rows, disabled steps and the link actions.
 function M.fields(self,sel,fields,actions)
     local f=self.field
@@ -131,7 +143,7 @@ function M.fields(self,sel,fields,actions)
         if focused then value=f.all and '['..f.text..']' or f.text..'_' end
         -- Number rows carry their unit in the label and have no -/+ pair: one pooled box per row keeps the
         -- largest plate (9 actor rows, 8 links) inside the fixed 128-box pool. Typing and Tab still apply.
-        fields[#fields+1]={name=name,label=fd.label..(not fd.choices and fd.unit~='' and ' ('..fd.unit..')' or ''),unit=not fd.choices and '' or nil,value=value,choices=fd.choices~=nil,
+        fields[#fields+1]={name=name,label=fd.label..(not fd.choices and fd.unit~='' and ' ('..fd.unit..')' or ''),unit=not fd.choices and '' or nil,value=value,choices=fd.choices~=nil,slide=mech.slide(sel,fd),
             error=focused and f.error or self.ui_error and self.ui_error.key==fd.key and self.ui_error.message or nil}
     end
     if sel.type=='plate' then actions[#actions+1]={name='wire',label=self.wire==sel.id and 'Click a gate... [Esc]' or 'Connect to a gate',tip='Then click a gate: one directed plate -> gate connection. Esc cancels.'} end
@@ -208,6 +220,9 @@ local function meaning(o)
     elseif k=='turbo' then return {string.format('Pushes up to %.0f km/h',get(o,'limit')*3.6)}
     elseif k=='motor' then return {({inside='No drive while inside',off='Drive stays off until a zone turns it on',on='Turns the drive on again'})[get(o,'mode')]}
     elseif k=='spring' then local up=get(o,'power')*math.cos(get(o,'angle'));return {string.format('Throws about %.1f m high',up*up/(2*9.81))}
+    elseif k=='effect' then
+        local n,rate=effects.crowd(o);local asked=get(o,'amount')
+        return {string.format(get(o,'plays')=='pass' and '%d at once, each time' or rate<asked-1e-6 and 'About %d in the air, more are not possible' or 'About %d in the air',n)}
     elseif k=='conveyor' then local v=get(o,'speed');return {v==0 and 'Stands still' or string.format('Carries %s at %.0f km/h',v>0 and 'to the right' or 'to the left',math.abs(v)*3.6)} end
     return {}
 end

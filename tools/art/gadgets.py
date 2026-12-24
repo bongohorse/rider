@@ -1,5 +1,6 @@
 """Original pictures of the course objects (#689-#693); --write regenerates, --check audits committed pixels, --contact OUT previews."""
 import argparse
+import json
 import math
 from pathlib import Path
 import random
@@ -453,6 +454,125 @@ def gate():
     return done(image, 64, 320)
 
 
+# The pictures of particles in the order of course_effects.lua's SHAPE, eight in a row; white, the course gives the color.
+SHAPES = ('puff', 'glow', 'dot', 'spark', 'drop', 'star', 'leaf', 'flake', 'bubble', 'paper', 'flame', 'ring')
+PARTICLES = 200
+
+
+def shape(name):
+    """One particle, 64 pixels; what flies along its way points to the right."""
+    image, d, w, h = canvas(64, 64)
+    c = w/2
+    white, light, grey = (255, 255, 255, 255), (226, 228, 238, 255), (190, 194, 212, 255)
+
+    def disc(x, y, r, fill):
+        d.ellipse((c+(x-r)*c, c+(y-r)*c, c+(x+r)*c, c+(y+r)*c), fill=fill)
+
+    def poly(points, fill):
+        d.polygon([(c+x*c, c+y*c) for x, y in points], fill=fill)
+
+    def soft(inner):
+        """Full up to inner, then fading to nothing at the rim."""
+        for i in range(48):
+            r = .96-(.96-inner)*i/47
+            disc(0, 0, r, (255, 255, 255, round(255*((i+1)/48)**1.8)))
+
+    if name == 'puff':
+        lumps = ((-.36, .2, .5), (.34, .24, .46), (0, .34, .5), (-.2, -.26, .52), (.28, -.2, .5), (0, 0, .6))
+        for x, y, r in lumps:
+            disc(x, y+.05, r, grey)
+        for x, y, r in lumps:
+            disc(x-.03, y-.04, r*.9, light)
+        for x, y, r in lumps[3:]:
+            disc(x-.07, y-.12, r*.72, white)
+    elif name == 'glow':
+        soft(.12)
+        disc(0, 0, .22, white)
+    elif name == 'dot':
+        disc(0, 0, .92, light)
+        disc(-.06, -.08, .78, white)
+    elif name == 'spark':
+        poly(((.98, 0), (.5, -.15), (-.98, 0), (.5, .15)), light)
+        poly(((.94, 0), (.5, -.09), (-.5, 0), (.5, .09)), white)
+    elif name == 'drop':
+        disc(.52, 0, .4, light)
+        poly(((-.96, 0), (.4, -.38), (.4, .38)), light)
+        disc(.56, -.06, .26, white)
+    elif name == 'star':
+        points = [(r*math.sin(i*math.pi/5), -r*math.cos(i*math.pi/5)+.04) for i, r in enumerate((.96, .44)*5)]
+        poly(points, white)
+        for i in range(1, 10, 2):
+            poly((points[i], points[(i+1) % 10], (0, .04)), light)
+    elif name == 'leaf':
+        rim = [(-.94+1.88*i/24, -.46*math.sin(math.pi*i/24)**.8) for i in range(25)]
+        poly(rim+[(x, -y) for x, y in reversed(rim)], light)
+        poly(rim+[(.94, 0), (-.94, 0)], white)
+        d.line((c-.9*c, c, c+.9*c, c), fill=grey, width=round(.07*c))
+    elif name == 'flake':
+        for i in range(6):
+            a = i*math.pi/3
+            x, y = math.cos(a), math.sin(a)
+            d.line((c, c, c+x*.9*c, c+y*.9*c), fill=white, width=round(.16*c))
+            disc(x*.88, y*.88, .08, white)
+            for turn in (-.7, .7):
+                u, v = x*.5, y*.5
+                d.line((c+u*c, c+v*c, c+(u+.32*math.cos(a+turn))*c, c+(v+.32*math.sin(a+turn))*c), fill=white, width=round(.13*c))
+        disc(0, 0, .2, white)
+    elif name == 'bubble':
+        disc(0, 0, .94, (255, 255, 255, 235))
+        disc(0, 0, .82, (255, 255, 255, 70))
+        d.arc((c-.66*c, c-.66*c, c+.66*c, c+.66*c), 195, 265, fill=white, width=round(.16*c))
+        disc(.38, .4, .09, white)
+    elif name == 'paper':
+        poly(((-.8, -.5), (.72, -.6), (.8, .5), (-.72, .6)), light)
+        poly(((-.8, -.5), (.72, -.6), (.2, .1), (-.75, .2)), white)
+    elif name == 'flame':
+        def tongue(size, y0):
+            """A drop with its tip up, leaning a little."""
+            turn = [i*math.pi/24 for i in range(48)]
+            return [(size*(1.1*math.sin(a)*abs(math.sin(a/2))**1.4+.08*math.sin(a/2)), y0-size-size*1.02*math.cos(a)) for a in turn]
+        poly(tongue(.9, .92), light)
+        poly(tongue(.55, .84), white)
+    else:
+        disc(0, 0, .94, white)
+        disc(0, 0, .7, (255, 255, 255, 0))
+    return done(image, 64, 64)
+
+
+def shapes():
+    sheet = Image.new('RGBA', (512, 128), (255, 255, 255, 0))
+    for i, name in enumerate(SHAPES):
+        sheet.paste(shape(name), (i % 8*64, i//8*64))
+    # White under what is clear, so no dark rim shows between two pixels.
+    r, g, b, a = sheet.split()
+    clear = a.point(lambda v: 255 if v == 0 else 0)
+    for band in (r, g, b):
+        band.paste(255, mask=clear)
+    return Image.merge('RGBA', (r, g, b, a))
+
+
+def quads():
+    """The one mesh of all effects: two triangles per particle, whose number is the third value (effect.vp)."""
+    data = [v for i in range(PARTICLES) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, -1), (1, 1), (-1, 1)) for v in (x*10000, y*10000, i)]
+    return json.dumps([{'name': 'position', 'type': 'float32', 'count': 3, 'data': data}], separators=(',', ':'))+'\n'
+
+
+# What a library picture shows: (shape, x, y, size, turn, color) on 256 pixels.
+EFFECTS = {
+    'fire': [('flame', 128, 120, 220, 0, '#d8321a'), ('flame', 86, 172, 130, 8, '#ff7a1e'), ('flame', 172, 168, 136, -8, '#ff9a22'), ('flame', 128, 178, 126, 0, '#fff0a0')],
+    'smoke': [('puff', 168, 62, 116, 0, '#6c6c78'), ('puff', 108, 112, 124, 40, '#83838f'), ('puff', 146, 164, 104, 80, '#9a9aa6'), ('puff', 120, 214, 76, 10, '#b4b4be')],
+    'steam': [('puff', 176, 58, 112, 0, '#d4dae6'), ('puff', 118, 98, 108, 40, '#e6ebf4'), ('puff', 138, 156, 78, 80, '#f4f7fc'), ('puff', 128, 206, 50, 10, '#ffffff')],
+    'sparks': [('spark', 128+math.cos(a)*72, 150-math.sin(a)*72, 118, math.degrees(a), c) for a, c in ((.1, '#ff8a2a'), (.65, '#ffd24a'), (1.2, '#fff2a8'), (1.75, '#ffd24a'), (2.3, '#ff8a2a'), (2.9, '#ff6a1a'))]+[('glow', 128, 156, 120, 0, '#fff2a8')],
+    'water': [('drop', x, y, 92, -90, c) for x, y, c in ((60, 60, '#8fd8f6'), (128, 44, '#eafaff'), (196, 66, '#8fd8f6'), (92, 134, '#c4ecfb'), (162, 140, '#5ab4e6'), (60, 204, '#5ab4e6'), (128, 214, '#8fd8f6'), (196, 206, '#c4ecfb'))],
+    'snow': [('flake', 88, 84, 120, 10, '#ffffff'), ('flake', 186, 128, 92, 30, '#e4f2ff'), ('flake', 104, 196, 82, 50, '#ffffff')],
+    'leaves': [('leaf', 92, 74, 130, 30, '#8fcf4a'), ('leaf', 178, 134, 124, -40, '#e8b93a'), ('leaf', 92, 196, 116, 12, '#d8702a')],
+    'fireflies': [('glow', 76, 78, 116, 0, '#d8ff62'), ('glow', 188, 118, 136, 0, '#f6ffb0'), ('glow', 98, 194, 98, 0, '#9ee83a')],
+    'bubbles': [('bubble', 94, 92, 128, 0, '#d8f6ff'), ('bubble', 188, 140, 96, 0, '#ffffff'), ('bubble', 104, 204, 72, 0, '#c0e8ff')],
+    'confetti': [('paper', x, y, 62, t, c) for x, y, t, c in ((60, 70, 20, '#ff5d8f'), (128, 44, -30, '#ffd23f'), (198, 76, 50, '#4cc9f0'), (92, 132, -10, '#4cc9f0'), (168, 146, 30, '#ff5d8f'), (128, 206, 70, '#ffd23f'), (52, 192, 10, '#ffd23f'), (206, 206, -40, '#4cc9f0'))],
+    'firework': [('star', 128+math.cos(i*math.pi/4)*88, 128-math.sin(i*math.pi/4)*88, 66, i*20, ('#ffd23f', '#ff5d5d')[i % 2]) for i in range(8)]+[('star', 128, 128, 90, 0, '#ffffff')],
+}
+
+
 def tile(name):
     """The library picture of an object, 64 pixels wide, put together from the game's own pictures."""
     sheet = Image.new('RGBA', (256, 256), (0, 0, 0, 0))
@@ -465,6 +585,10 @@ def tile(name):
         image = image.rotate(turn, Image.Resampling.BICUBIC, expand=True)
         sheet.alpha_composite(image, (round(x-image.width/2), round(y-image.height/2)))
 
+    if name in EFFECTS:
+        for picture, x, y, size, turn, color in EFFECTS[name]:
+            put(lambda: shape(picture), x, y, size, size, turn, [int(color[i:i+2], 16)/255 for i in (1, 3, 5)]+[1])
+        return sheet.resize((64, 64), Image.Resampling.LANCZOS)
     whole = {'weak_crate': 'weak-box-wood', 'ball': 'ball-rubber', 'steel_ball': 'ball-metal', 'crate': 'box-wood', 'metal_box': 'box-metal', 'barrel': 'barrel', 'boulder': 'boulder'}
     if name in whole:
         put(IMAGES[whole[name]], 128, 128, 216, 216)
@@ -521,7 +645,7 @@ def tile(name):
     return sheet.resize((64, 64), Image.Resampling.LANCZOS)
 
 
-TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'platform', 'weak_crate', 'weak_floor', 'glass', 'bridge', 'pendulum', 'chain', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate')
+TILES = ('crate', 'ball', 'steel_ball', 'box', 'metal_box', 'beam', 'barrel', 'boulder', 'platform', 'weak_crate', 'weak_floor', 'glass', 'bridge', 'pendulum', 'chain', 'turbo', 'motor', 'spring', 'conveyor', 'seesaw', 'plate', 'gate', *EFFECTS)
 MATERIALS = ('rubber', 'wood', 'stone', 'metal')
 BLOCKS = (*MATERIALS, 'glass')
 IMAGES = {
@@ -538,6 +662,7 @@ IMAGES = {
 }
 FILES = {
     'gadgets.atlas': lambda: ''.join(f'images {{\n  image: "/main/gadgets/{n}.png"\n}}\n' for n in IMAGES)+'margin: 0\nextrude_borders: 2\ninner_padding: 0\n',
+    'effect/quads.buffer': quads,
 }
 
 
@@ -610,6 +735,8 @@ def write(out=OUT):
     (out/'thumbs').mkdir(exist_ok=True)
     (out/'depth').mkdir(exist_ok=True)
     sides().save(out/'depth/sides.png', optimize=True)
+    (out/'effect').mkdir(exist_ok=True)
+    shapes().save(out/'effect/shapes.png', optimize=True)
     for name in TILES:
         tile(name).save(out/'thumbs'/f'{name}.png', optimize=True)
     for name, text in FILES.items():
@@ -625,6 +752,9 @@ def check(out=OUT):
     image = Image.open(out/'depth/sides.png')
     if image.mode != 'RGBA' or image.tobytes() != sides().tobytes():
         errors.append('depth/sides: pixels differ')
+    image = Image.open(out/'effect/shapes.png')
+    if image.mode != 'RGBA' or image.tobytes() != shapes().tobytes():
+        errors.append('effect/shapes: pixels differ')
     for name in TILES:
         image = Image.open(out/'thumbs'/f'{name}.png')
         if image.mode != 'RGBA' or image.tobytes() != tile(name).tobytes():

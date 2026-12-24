@@ -2,7 +2,7 @@
 
 Binding vocabulary and data model for level materials, depth, light, backgrounds, decorations and local textures under [#121](https://github.com/bongohorse/rider/issues/121). Decisions are Claudio's of 2026-11-05 unless noted; the [#536 experiment](https://github.com/bongohorse/rider/issues/536) tested them. Issue labels hold task state.
 
-**Contents:** [Boundary](#boundary) · [Vocabulary](#vocabulary) · [Track material](#track-material) · [Depth look](#depth-look) · [Vehicle position](#vehicle-position) · [Facing](#facing) · [Run order](#run-order) · [Light](#light) · [Vehicle shadow](#vehicle-shadow) · [Backgrounds and foreground](#backgrounds-and-foreground) · [Driving effects](#driving-effects) · [Decorations](#decorations) · [Local textures](#local-textures) · [Format and compatibility](#format-and-compatibility) · [Assets](#assets) · [Measurement](#measurement) · [Task map](#task-map)
+**Contents:** [Boundary](#boundary) · [Vocabulary](#vocabulary) · [Track material](#track-material) · [Depth look](#depth-look) · [Vehicle position](#vehicle-position) · [Facing](#facing) · [Run order](#run-order) · [Light](#light) · [Vehicle shadow](#vehicle-shadow) · [Backgrounds and foreground](#backgrounds-and-foreground) · [Driving effects](#driving-effects) · [Effects](#effects) · [Decorations](#decorations) · [Local textures](#local-textures) · [Format and compatibility](#format-and-compatibility) · [Assets](#assets) · [Measurement](#measurement) · [Task map](#task-map)
 
 ## Boundary
 
@@ -116,6 +116,19 @@ A soft ellipse lies on the driving line below the vehicle and follows the slope.
 - The finish gate replaces the plain finish line and its label on levels with a material. Its base stands on the authored finish line; the crossing test stays with the run.
 - `tools/art/effects.py` generates `main/effects/`; `--check` compares the committed files. Particle work stays within the project limits of 64 effects and 1024 particles.
 
+
+## Effects
+
+Fire, smoke, steam, sparks, a waterfall, snow, leaves, fireflies, bubbles, confetti and a firework (#656) are course objects of the kind `effect`: placed from the library, changed in Properties, copied, mirrored and kept in passages like any other. The ready ones are only settings, so a new look needs no code. Pictures only: an effect has no body, nothing in the game reads it and it moves no course bounds (whose floor ends a run). A course whose only objects are effects starts no object runtime and drives exactly as without them (`mechanisms.idle`).
+
+- **Route (#665):** one fixed mesh of 200 squares (`main/gadgets/effect/quads.buffer`) and a vertex shader that puts each particle where its age belongs (`effect.vp`). The game sends one time value per effect and frame. So every setting can change while it plays, the cost for the game does not grow with the number of particles, a paused run stands still, and an effect that comes into view has always been running. The built-in ParticleFX stays for the dust, the landing and the finish: its settings can only be changed in the Defold editor.
+- **Settings** (`gadget_kinds.lua`): picture, when it plays, layer, three colors over its life or one each, opacity, amount per second, life, size at first and at the end, width of the source, direction, spread, speed, fall, air, wobble, turning. At most 200 are in the air per effect; with a long life fewer are born per second, and Properties says so.
+- **When:** always, or in one burst each time the buggy comes within 4 m beside and 15 m above or below. In the editor such a burst repeats, so one sees what it does.
+- **Layers:** behind the road, behind the buggy, in front.
+- **Less motion** (system setting): steady effects are still pictures, bursts do not play; in the editor a burst is a still picture too.
+- **Cost:** one mesh and one draw call per effect in view; outside the view it does not exist. A course has room for 48 objects, effects included. The road may use 128 of the engine's 160 meshes; if there is no room, the effect is left out.
+- **Mixing:** every mesh of the world pass gives premultiplied colors (`world.render_script`), because sprites leave that blending behind (#632). Glow and sparks cover less of what is behind them, so they shine.
+- `tools/art/gadgets.py` makes the pictures (`shapes.png`, in the order of `course_effects.SHAPE`), the mesh and the library tiles.
 ## Decorations
 
 - A decoration belongs to the track, not to world XY: terrain source ID, position along the run, offset from the line, placement, tilt flag and asset ID.

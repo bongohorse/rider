@@ -22,13 +22,13 @@ local dense=require "main.game.dense"
 -- settings. The compiled O1 mechanisms (station schema 5) are unchanged.
 local mechanisms=require "main.editor.editor_mechanisms"
 -- New documents stay at 13; material raises to 14, authored backgrounds to 15, decorations to 16, coin paths (#672) to 17.
--- Older readers refuse new data.
-local M={EDITOR_VERSION=13,COMPILER_VERSION=13,MATERIAL_EDITOR_VERSION=14,BACKGROUND_EDITOR_VERSION=15,DECORATION_EDITOR_VERSION=16,COIN_PATH_EDITOR_VERSION=17,PICKUP_HINT_EDITOR_VERSION=18,GADGET_EDITOR_VERSION=19}
+-- Chains and effects need 20. Older readers refuse new data and leave the file alone.
+local M={EDITOR_VERSION=13,COMPILER_VERSION=13,MATERIAL_EDITOR_VERSION=14,BACKGROUND_EDITOR_VERSION=15,DECORATION_EDITOR_VERSION=16,COIN_PATH_EDITOR_VERSION=17,PICKUP_HINT_EDITOR_VERSION=18,GADGET_EDITOR_VERSION=19,LATER_GADGET_EDITOR_VERSION=20}
 local coin_path=require 'main.editor.editor_coin_path'
 local decorations=require 'main.decorations.source'
 -- The lowest version that holds a document's optional visual blocks.
 local function visual_version(e)
-    if mechanisms.any_gadget(e) then return M.GADGET_EDITOR_VERSION end
+    if mechanisms.any_gadget(e) then return mechanisms.any_later(e) and M.LATER_GADGET_EDITOR_VERSION or M.GADGET_EDITOR_VERSION end
     for _,o in ipairs(e.objects or {}) do if o.type=='coin' and o.indicator~=nil then return M.PICKUP_HINT_EDITOR_VERSION end end
     return e.coin_paths and M.COIN_PATH_EDITOR_VERSION or e.decorations and M.DECORATION_EDITOR_VERSION or e.backgrounds and M.BACKGROUND_EDITOR_VERSION or e.material and M.MATERIAL_EDITOR_VERSION or M.EDITOR_VERSION
 end
@@ -333,7 +333,7 @@ function M.validate(doc)
     if type(e)~="table" then return nil,"Missing editor block" end
     local profile_ok,profile_err=require('main.terrain_perspective.profile').validate(doc)
     if not profile_ok then return nil,profile_err,true end
-    if (e.editor_version~=1 and e.editor_version~=2 and e.editor_version~=3 and e.editor_version~=4 and e.editor_version~=5 and e.editor_version~=6 and e.editor_version~=7 and e.editor_version~=8 and e.editor_version~=9 and e.editor_version~=10 and e.editor_version~=11 and e.editor_version~=12 and e.editor_version~=13 and e.editor_version~=M.MATERIAL_EDITOR_VERSION and e.editor_version~=M.BACKGROUND_EDITOR_VERSION and e.editor_version~=M.DECORATION_EDITOR_VERSION and e.editor_version~=M.COIN_PATH_EDITOR_VERSION and e.editor_version~=M.PICKUP_HINT_EDITOR_VERSION and e.editor_version~=M.GADGET_EDITOR_VERSION) or e.compiler_version~=e.editor_version then
+    if (e.editor_version~=1 and e.editor_version~=2 and e.editor_version~=3 and e.editor_version~=4 and e.editor_version~=5 and e.editor_version~=6 and e.editor_version~=7 and e.editor_version~=8 and e.editor_version~=9 and e.editor_version~=10 and e.editor_version~=11 and e.editor_version~=12 and e.editor_version~=13 and e.editor_version~=M.MATERIAL_EDITOR_VERSION and e.editor_version~=M.BACKGROUND_EDITOR_VERSION and e.editor_version~=M.DECORATION_EDITOR_VERSION and e.editor_version~=M.COIN_PATH_EDITOR_VERSION and e.editor_version~=M.PICKUP_HINT_EDITOR_VERSION and e.editor_version~=M.GADGET_EDITOR_VERSION and e.editor_version~=M.LATER_GADGET_EDITOR_VERSION) or e.compiler_version~=e.editor_version then
         return nil,"Unsupported editor version "..tostring(e.editor_version).."/compiler "..tostring(e.compiler_version),true
     end
     if type(e.revision)~="number" or e.revision<0 or e.revision%1~=0 or type(e.next_id)~="number" or e.next_id<1 or e.next_id%1~=0 then return nil,"Invalid editor revision" end
@@ -746,19 +746,21 @@ end
 
 -- The authored extent {x0, x1, y0, y1}: both ends of every terrain and hull edge, labels, the START
 -- vehicle box and the FINISH segment (Fit level, LE6; R13 adds the margin to it).
-local function extent(e)
+local function extent(e,pictures)
     local b={math.huge,-math.huge,math.huge,-math.huge}
     local function add(x,y) b[1]=math.min(b[1],x);b[2]=math.max(b[2],x);b[3]=math.min(b[3],y);b[4]=math.max(b[4],y) end
     -- Both ends of every edge: an open line's last point is no edge's start.
     each_segment(e,function(a,b) add(a[1],a[2]);add(b[1],b[2]) end)
     for _,o in ipairs(e.objects) do if o.type=='label' or o.type=='coin' then add(o.position[1],o.position[2]);if o.type=='coin' then local r=require('main.game.coin_data').radius(o);add(o.position[1]-r,o.position[2]-r);add(o.position[1]+r,o.position[2]+r) end end end
     for _,r in ipairs(require('main.game.mechanism_data').extents(mechanisms.runtime(e))) do add(r[1],r[3]);add(r[2],r[4]) end
+    -- An effect is only a picture: Fit level shows it, the bounds do not follow it.
+    if pictures then for _,o in ipairs(e.objects) do if o.type=='effect' then local r=require('main.game.gadget_kinds').extents(o);add(r[1],r[3]);add(r[2],r[4]) end end end
     local s=e.start.position
     add(s[1]+M.VEHICLE[1],s[2]+M.VEHICLE[3]);add(s[1]+M.VEHICLE[2],s[2]+M.VEHICLE[4])
     if e.finish then local f=e.finish.position;add(f[1],f[2]-M.FINISH_BELOW);add(f[1],f[2]+M.FINISH_ABOVE) end
     return b
 end
-M.extent=extent
+function M.extent(e) return extent(e,true) end
 -- R13: bounds from terrain, hulls, labels, START (vehicle box) and FINISH segment plus a margin.
 local function bounds(e)
     local b=extent(e)

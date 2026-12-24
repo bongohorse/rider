@@ -24,16 +24,22 @@ local function base()
 end
 local function add(d,tile,x) local e=d.editor;local id='o'..e.next_id;e.next_id=e.next_id+1;e.objects[#e.objects+1]=M.new_gadget(M.tile(tile),id,{x,0});D.refresh_version(e);return e.objects[#e.objects] end
 
--- One of every tile: valid, version 19, compiled as mechanism version 2, and the same after a reload.
+-- One of every tile: valid, version 20 (19 without chains and effects), compiled as mechanism version 2, and the same after a reload.
 local d=base();assert(D.validate(d) and d.editor.editor_version==13,'a level without objects keeps its version')
 for i,t in ipairs(kinds.TILES) do
     local o=add(d,t.id,10+i*12)
-    assert(#looks.parts(o)>0 and #M.outline(o)>=4 and M.distance(o,o.position)==0,t.id)
+    -- An effect is made of particles, not of pictures (course_effects.lua).
+    assert((#looks.parts(o)>0)==(t.kind~='effect') and #M.outline(o)>=4 and M.distance(o,o.position)==0,t.id)
 end
-assert(d.editor.editor_version==19 and D.validate(d))
+assert(d.editor.editor_version==20 and D.validate(d))
+local nineteen=D.copy(d);for i=#nineteen.editor.objects,1,-1 do local t=nineteen.editor.objects[i].type;if t=='chain' or t=='effect' then table.remove(nineteen.editor.objects,i) end end
+D.refresh_version(nineteen.editor);assert(nineteen.editor.editor_version==19 and D.validate(nineteen))
+add(nineteen,'chain',500);assert(nineteen.editor.editor_version==20)
+-- A level with a chain that was saved as 19 still opens.
+nineteen.editor.editor_version,nineteen.editor.compiler_version=19,19;assert(D.validate(nineteen))
 local out=assert(D.compile(d));assert(out.mechanisms.version==2 and #out.mechanisms.gadgets==#kinds.TILES and out.schema==5,'compiled')
 assert(data.validate(out))
-local again=assert(D.open_level(J.decode(enc(out))));assert(#again.editor.objects==#d.editor.objects and again.editor.editor_version==19)
+local again=assert(D.open_level(J.decode(enc(out))));assert(#again.editor.objects==#d.editor.objects and again.editor.editor_version==20)
 assert(enc(assert(D.compile(again)).mechanisms)==enc(out.mechanisms),'the same after saving and opening')
 -- An older version number refuses the objects instead of dropping them.
 local old=D.copy(d);old.editor.editor_version,old.editor.compiler_version=17,17
@@ -50,7 +56,7 @@ local function lines_keep(level,why)
         if M.gadget(o) then n=n+1;assert(o.kind==nil and enc(o)==enc(d.editor.objects[n+1]),why..': '..o.id) end
         top=math.max(top,tonumber(o.id:match('^o(%d+)$') or 0))
     end
-    assert(n==#kinds.TILES and opened.editor.next_id>top and opened.editor.editor_version==19,why)
+    assert(n==#kinds.TILES and opened.editor.next_id>top and opened.editor.editor_version==20,why)
     assert(D.validate(opened));assert(enc(assert(D.compile(opened)).mechanisms)==enc(out.mechanisms),why..' compiles the same objects')
     return opened
 end

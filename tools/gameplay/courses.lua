@@ -4,6 +4,7 @@
 -- Road: every run is one drivable stretch of anchors {x, y, slope[, slope after a kink]}; between two runs is an
 -- open jump gap. `wall` closes the cut end of a run downwards. build_courses.lua turns this into editor levels, so
 -- every course opens in the editor as curves that can be edited like an own level.
+-- `effects` are tiles of the library {tile, x, y, settings}: pictures only, they change nothing about the drive.
 local M={}
 local function arc(x,y,v,deg,n,step)
     -- Coins along the flight of a jump that leaves (x, y) at v m/s and deg.
@@ -26,6 +27,8 @@ M.courses['first-run']={
         {{118.5,1.6,-8},{132,-1,0},{148,2,0},{162,-.4,0},{172,0,0},{184,2.8,32}},
         {{187.8,2,0},{198.5,2.3,0},{215,-1.6,0},{231,3,0},{246,0,0},{255,2.4,24,0},{263,2.4,0,-22},{274,0,0},{300,0,0}}
     },
+    -- Leaves drift through the wood, fireworks at the finish.
+    effects={{'leaves',97,7,{width=36,amount=18,life=7,size=.55,size_end=.55,speed=1.6,fall=.4,layer='road'}},{'firework',289,8},{'firework',296,10,{color='#ffffff',color_middle='#8fe3ff',color_end='#ff8ad0'}}},
     coins={{20,1.9},{24,2.5},{28,2.6}},
     fuel_cans={{100,.6},{209,.2}},
     gems={{147.5,2.9},{193,3.4}},
@@ -64,6 +67,8 @@ M.courses['rolling-hills']={
         {{272,-.6,-14},{284,-3,0},{298,.2,14},{308,1.4,0},{345,1.4,0}}
     },
     platforms={{107,.7,20,.5,name='High shelf'}},
+    -- Dust that the wind lifts off the edges of the quarry, and a firework at the finish.
+    effects={{'smoke',101.5,-4,{color='#e8c79a',color_middle='#d9b184',color_end='#c99f74',opacity=45,layer='road',width=2}},{'smoke',237.5,-3,{color='#e8c79a',color_middle='#d9b184',color_end='#c99f74',opacity=45,layer='road',width=2}},{'firework',327,10}},
     coins={},fuel_cans={{88,-.4},{190,-.9}},gems={{122,2.1}},signs={},
     scenes={{92.5,'arrow',{tilt=true}},{164,'arrow',{tilt=true}},{256,'arrow',{tilt=true}}}
 }
@@ -83,6 +88,12 @@ M.courses['ridge-run']={
         {{282,1.5,0},{291,4,12},{302,7,0,-38},{309,2,-26},{313,1.2,8}},
         {{317,.3,-14},{330,-2,0},{342,.8,26}},
         {{350.5,.6,-14},{362,-.6,0},{390,-.6,0}}
+    },
+    -- The gaps glow: embers and fire from below, smoke over the long jump.
+    effects={
+        {'sparks',84,-4,{layer='road',speed=14,amount=30}},{'fire',84,-3.4,{layer='road',width=2.5,size=1.6,speed=5}},
+        {'smoke',213,3,{color='#6a5656',color_middle='#544648',color_end='#403638',layer='road',width=6,amount=8,size=1.2,size_end=3.4,opacity=35}},{'fire',213,.8,{layer='road',width=7,size=2.2,amount=70,speed=6}},{'sparks',213,1,{layer='road',width=6,speed=17,amount=40}},
+        {'fire',256.5,-3.4,{layer='road',width=1.6,size=1.5,speed=5}},{'fire',346,-4,{layer='road',width=6,size=2.2,amount=70,speed=6}},{'sparks',346,-3,{layer='road',width=5,speed=17,amount=40}},{'firework',377,8}
     },
     coins={},fuel_cans={{72,-.4},{160,10.7},{242,-.9}},gems={{91.5,1.9},{274.5,2.4}},signs={},
     scenes={{76,'arrow',{tilt=true}},{201,'arrow',{tilt=true}},{335,'arrow',{tilt=true}}}
@@ -108,6 +119,7 @@ M.courses['playground']={
         {'plate',288,-2,{mode='toggle'}},{'gate',314,-2,{speed=2,travel=3.5}},{'ball',324,-2,{radius=1.1}}
     },
     links={{18,19}},
+    effects={{'steam',30,0,{layer='road'}},{'confetti',117,3},{'sparks',235,-1,{width=.3}},{'water',246,9,{width=6}},{'bubbles',150,-2},{'firework',347,7}},
     coins={{38,1.4},{40,1.6},{42,1.7},{44,1.9},{46,2.1},{176,-.6},{178,-.6},{180,-.6},{182,-.6}},signs={},
     scenes={{97,'arrow',{tilt=true}}}
 }
