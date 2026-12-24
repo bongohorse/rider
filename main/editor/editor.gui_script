@@ -183,6 +183,7 @@ local function cancel(self)
     self.wire,self.selected_link=nil,nil
     clear_auto(self)
     self.drag,self.pan,self.box,self.held,self.pending=nil,nil,nil,{},nil
+    if stroke_tool.busy() then stroke_tool.cancel() end
     if editor.preview then editor.preview=nil;editor.touch() end
     if editor.preview_objects then editor.set_preview(nil) end
 end
@@ -1126,7 +1127,7 @@ local function set_tool(self,tool)
     if self.drawing and tool~=self.drawing.kind:gsub("line","draw") then finish_drawing(self) end
     if tool=='decoration' and editor.tool~='decoration' then track_panel.close();background_panel.close();terrain_look.close();decoration_tool.open()
     elseif tool~='decoration' and editor.tool=='decoration' then decoration_tool.close() end
-    editor.tool=tool;self.place=nil;coin_tool.reset();stroke_tool.reset()
+    stroke_tool.quiet();editor.tool=tool;self.place=nil;coin_tool.reset();stroke_tool.reset()
     if GESTURES[tool] and GESTURES[tool].hint then editor.message=GESTURES[tool].hint() end
     editor.touch()
 end

@@ -3,11 +3,13 @@
 -- Only the part between the two ends of the stroke changes: what lies before and after keeps its points.
 local doc=require 'main.editor.editor_doc'
 local edit=require 'main.editor.editor_edit'
+local decorations=require 'main.decorations.source'
 -- STEP: distance of the points a stroke is worked with. BLEND: the length over which a stroke that starts or ends on
 -- terrain runs into it. MIN_LENGTH: shorter strokes are refused. DEVIATION: the largest distance the finished curve may
 -- have from the smoothed stroke outside the blends (the fit gets this minus the sampling tolerance). MERGE: pieces are
--- joined into one curve only below this number of compiled points (a curve may have 2048).
-local M={STEP=.25,BLEND=2,MIN_LENGTH=1,DEVIATION={min=.05,max=.25},RADIUS={min=1,max=8,start=2.5},MERGE=1200}
+-- joined into one curve only below this number of compiled points (a curve may have 2048). NEAR: ground beyond an end
+-- of the stroke that is replaced with it lies at most this far above or below the stroke.
+local M={STEP=.25,BLEND=2,MIN_LENGTH=1,DEVIATION={min=.05,max=.25},RADIUS={min=1,max=8,start=2.5},MERGE=1200,NEAR=5}
 local function dist(a,b) return math.sqrt((a[1]-b[1])^2+(a[2]-b[2])^2) end
 local function clamp(v,a,b) return math.max(a,math.min(b,v)) end
 local function ease(t) t=clamp(t,0,1);return t*t*(3-2*t) end
@@ -101,6 +103,9 @@ function M.fit(pts,tol,t0,t1)
         local d0,d1=direction(i),direction(j)
         local a,b=handles(pts,s,i,j,d0,d1)
         local p0,p3=pts[i],pts[j]
+        -- Handles that do not pass each other in x: a part from left to right never turns back.
+        local wide,both=p3[1]-p0[1],a*d0[1]+b*d1[1]
+        if wide>0 and d0[1]>=0 and d1[1]>=0 and both>wide then a,b=a*wide/both,b*wide/both end
         local p1,p2={p0[1]+d0[1]*a,p0[2]+d0[2]*a},{p3[1]-d1[1]*b,p3[2]-d1[2]*b}
         local worst,at=0,nil
         for k=i+1,j-1 do
@@ -197,37 +202,142 @@ local function before(run,a,b)
     return a.t<b.t
 end
 local function in_run(e,a,b) for _,id in ipairs(edit.run_of(e,a.id)) do if id==b.id then return true end end return false end
--- Everything of the run after (side 1) or before (side -1) a point lies between x0 and x1: the stroke replaces it.
-local function covered(e,at,side,x0,x1)
+local function height(pts,x)
+    local lo,hi=1,#pts
+    while hi-lo>1 do local m=math.floor((lo+hi)/2);if pts[m][1]<=x then lo=m else hi=m end end
+    local a,b=pts[lo],pts[hi]
+    return a[2]+(b[2]-a[2])*clamp((x-a[1])/math.max(1e-9,b[1]-a[1]),0,1)
+end
+-- Everything of the run after (side 1) or before (side -1) a point lies along the stroke: the stroke replaces it.
+local function covered(e,at,side,stroke)
+    local x0,x1=stroke[1][1],stroke[#stroke][1]
     local run=edit.run_of(e,at.id);local own
     for i,id in ipairs(run) do if id==at.id then own=i end end
     for i=side>0 and own or 1,side>0 and #run or own do
         local pts=doc.path(find(e,run[i]));local a,b=1,#pts
         if i==own then if side>0 then a=at.k+1 else b=at.k end end
-        for k=a,b do if pts[k][1]<x0-.02 or pts[k][1]>x1+.02 then return false end end
+        for k=a,b do
+            local p=pts[k]
+            if p[1]<x0-.02 or p[1]>x1+.02 or math.abs(p[2]-height(stroke,p[1]))>M.NEAR then return false end
+        end
     end
     return true
 end
-local function joint(p,i,o) return {p={p[1],p[2]},["in"]={i[1],i[2]},out={o[1],o[2]},mode=(i[1]~=0 or i[2]~=0) and (o[1]~=0 or o[2]~=0) and 'smooth' or 'free'} end
+local function zero(h) return h[1]==0 and h[2]==0 end
+local function joint(p,i,o) return {p={p[1],p[2]},["in"]={i[1],i[2]},out={o[1],o[2]},mode=not zero(i) and not zero(o) and 'smooth' or zero(i) and zero(o) and 'corner' or 'free',cut=true} end
+-- The finished anchors of a piece. A straight stretch between two corners is one chord, however long; next to a joint
+-- (marked `cut`) it would be sampled every half metre. A corner close to the joint keeps the rest of it one chord.
+local function finished(list)
+    local out={}
+    for i,a in ipairs(list) do
+        local b=list[i-1]
+        if b and zero(b.out) and zero(a["in"]) and dist(a.p,b.p)>2*M.STEP and (a.cut and b.mode=='corner' or b.cut and a.mode=='corner') then
+            local p,q=a.p,b.p;if not a.cut then p,q=q,p end
+            local t=M.STEP/dist(p,q);out[#out+1]={p={p[1]+(q[1]-p[1])*t,p[2]+(q[2]-p[2])*t},["in"]={0,0},out={0,0},mode='corner'}
+        end
+        out[#out+1]=a
+    end
+    for _,a in ipairs(out) do a.cut=nil end
+    return out
+end
 local function link(e,from,to) e.connections[#e.connections+1]={from=from,to=to} end
+local function text(v)
+    if type(v)~='table' then return tostring(v) end
+    local k={};for n in pairs(v) do k[#k+1]=n end
+    table.sort(k,function(a,b) return tostring(a)<tostring(b) end)
+    for i,n in ipairs(k) do k[i]=tostring(n)..'='..text(v[n]) end
+    return '{'..table.concat(k,',')..'}'
+end
 local function same_look(a,b)
-    local function text(v) if type(v)~='table' then return tostring(v) end;local k={};for n in pairs(v) do k[#k+1]=n end;table.sort(k);for i,n in ipairs(k) do k[i]=n..'='..text(v[n]) end;return '{'..table.concat(k,',')..'}' end
     return text(a.road_look)==text(b.road_look) and (b.name==nil or a.name==b.name)
 end
--- Moves both ends of pts onto q0 and q1 (or leaves them, nil); the shift fades out over `reach`.
-local function blend(pts,q0,q1,reach)
+-- Moves both ends of pts onto q0 and q1 (or leaves them, nil). The shift fades out over M.BLEND, further if it goes far
+-- sideways; the result never runs back. nil: nothing is left between the two ends.
+local function blend(pts,q0,q1)
     local s=lengths(pts);local total,n=s[#s],#pts
-    reach=math.min(reach,total/2)
-    local out={}
-    for i,p in ipairs(pts) do
-        local x,y=p[1],p[2]
-        if q0 then local w=1-ease(s[i]/reach);x,y=x+(q0[1]-pts[1][1])*w,y+(q0[2]-pts[1][2])*w end
-        if q1 then local w=1-ease((total-s[i])/reach);x,y=x+(q1[1]-pts[n][1])*w,y+(q1[2]-pts[n][2])*w end
-        out[i]={x,y}
+    local a,b=q0 or pts[1],q1 or pts[n]
+    local u,v={a[1]-pts[1][1],a[2]-pts[1][2]},{b[1]-pts[n][1],b[2]-pts[n][2]}
+    local r0,r1=math.min(total/2,math.max(M.BLEND,4*math.abs(u[1]))),math.min(total/2,math.max(M.BLEND,4*math.abs(v[1])))
+    if b[1]-a[1]<M.MIN_LENGTH/2 then return nil end
+    local out={{a[1],a[2]}}
+    for i=2,n-1 do
+        local w0,w1=1-ease(s[i]/r0),1-ease((total-s[i])/r1)
+        local x=pts[i][1]+u[1]*w0+v[1]*w1
+        if x>out[#out][1]+.02 and x<b[1]-.02 then out[#out+1]={x,pts[i][2]+u[2]*w0+v[2]*w1} end
     end
-    if q0 then out[1]={q0[1],q0[2]} end
-    if q1 then out[n]={q1[1],q1[2]} end
+    out[#out+1]={b[1],b[2]}
     return out
+end
+-- Decorations stand on a piece at a distance from its start. remember: where on the ground they stand before a change;
+-- follow: the same places afterwards, on the run of `id` or a piece a prefab left behind a jump. Where the ground is new they keep their x.
+local function remember(e)
+    local list,parts,was,known={},{},{},{}
+    for _,o in ipairs(e.objects) do known[o.id]=true end
+    for _,o in ipairs(e.decorations and e.decorations.items or {}) do
+        local id=o.source;local piece=find(e,id)
+        if piece and doc.terrain(piece) then
+            if not parts[id] then parts[id],was[id]=doc.parts(piece),text(piece) end
+            local function spot(d) local x,y=decorations.resolve(parts[id],math.min(d,decorations.length(parts[id])),0,false);return x and {x,y} end
+            if o.distance<=decorations.length(parts[id])+1e-6 then list[#list+1]={o=o,a=spot(o.distance),b=o.to and spot(o.to)} end
+        end
+    end
+    return {list=list,was=was,known=known}
+end
+local function follow(e,memory,id)
+    if #memory.list==0 then return end
+    local run,parts,same=edit.run_of(e,id),{},{}
+    local listed={};for _,x in ipairs(run) do listed[x]=true end
+    for _,o in ipairs(e.objects) do if not memory.known[o.id] and not listed[o.id] and doc.terrain(o) then run[#run+1]=o.id end end
+    local function parts_of(x) if not parts[x] then parts[x]=doc.parts(find(e,x)) end;return parts[x] end
+    -- The place on piece x that is closest to p, or with `level` the closest one straight above or below it: distance, gap.
+    local function spot(x,p,level)
+        local best,gap,before=nil,math.huge,0
+        for _,pts in ipairs(parts_of(x)) do for i=1,#pts-1 do
+            local a,b=pts[i],pts[i+1];local dx,dy=b[1]-a[1],b[2]-a[2];local l=math.sqrt(dx*dx+dy*dy)
+            if l>0 then
+                local t=clamp(((p[1]-a[1])*dx+(p[2]-a[2])*dy)/(l*l),0,1)
+                if level then t=dx~=0 and (p[1]-a[1])/dx or -1 end
+                if t>=0 and t<=1 then
+                    local d=dist(p,{a[1]+dx*t,a[2]+dy*t})
+                    if d<gap then best,gap=before+l*t,d end
+                end
+                before=before+l
+            end
+        end end
+        return best,gap
+    end
+    local function at(own,p)
+        local ids={};if find(e,own) then ids[1]=own end
+        for _,x in ipairs(run) do if x~=own then ids[#ids+1]=x end end
+        for _,try in ipairs({{near=.02},{near=math.huge,level=true},{near=math.huge}}) do
+            local id_,d_,g_
+            for i,x in ipairs(ids) do
+                local d,g=spot(x,p,try.level)
+                if d and g<=try.near and (not g_ or g<g_-1e-6) then id_,d_,g_=x,d,g end
+                if i==1 and x==own and try.near==.02 and d_ then break end
+            end
+            if d_ then return id_,d_ end
+        end
+    end
+    for _,m in ipairs(memory.list) do
+        local o=m.o;local own=o.source;local piece=find(e,own)
+        if same[own]==nil then same[own]=piece~=nil and text(piece)==memory.was[own] end
+        if not same[own] then
+            local x,d=at(own,m.a)
+            if o.to and x then
+                local y,t=at(own,m.b)
+                local function index(v) for i,w in ipairs(run) do if v==w then return i end end return 0 end
+                if x==y then d,t=math.min(d,t),math.max(d,t)
+                else
+                    -- A fence belongs to one piece: it keeps its longer part.
+                    if index(x)>index(y) then x,d,y,t=y,t,x,d end
+                    local rest=decorations.length(parts_of(x))-d
+                    if rest>=t then t=d+rest else x,d=y,0 end
+                end
+                if t-d>.01 then o.source,o.distance,o.to=x,d,t end
+            elseif x then o.source,o.distance=x,d end
+        end
+    end
 end
 -- Puts pts (left to right) into the level. from, to: located points where it joins terrain, or nil for a free end; what
 -- lies between them is replaced, neither side moves. Returns the id of the piece that holds the new part.
@@ -245,14 +355,16 @@ local function place(e,pts,from,to,tol)
     end
     local a,b=from and find(e,from.id),to and find(e,to.id)
     local p0,p1=a and a.anchors[ia].p,b and b.anchors[ib].p
-    local new=M.fit(blend(pts,p0,p1,M.BLEND),tol,a and direction(e,a.id,ia,'in'),b and direction(e,b.id,ib,'out'))
+    pts=blend(pts,p0,p1)
+    if not pts then return nil,'Drag further along the track.' end
+    local new=M.fit(pts,tol,a and direction(e,a.id,ia,'in'),b and direction(e,b.id,ib,'out'))
     local out,list=function(i) return new[i].out end,{}
     local function keep(src,i,j) for k=i,j do list[#list+1]=src[k] end end
     local function inner(i,j) for k=i,j do list[#list+1]=new[k] end end
     local gone={}
     if a and b and a.id==b.id then
         keep(a.anchors,1,ia-1);list[#list+1]=joint(p0,a.anchors[ia]["in"],out(1));inner(2,#new-1)
-        list[#list+1]=joint(p1,new[#new]["in"],a.anchors[ib].out);keep(a.anchors,ib+1,#a.anchors);a.anchors=list
+        list[#list+1]=joint(p1,new[#new]["in"],a.anchors[ib].out);keep(a.anchors,ib+1,#a.anchors);a.anchors=finished(list)
         return a.id
     end
     local next,prev=doc.links(e)
@@ -261,25 +373,26 @@ local function place(e,pts,from,to,tol)
         local id=prev[b.id];local stop={};for _,x in ipairs(gone) do stop[x]=true end
         while id and not stop[id] and not (a and id==a.id) do gone[#gone+1]=id;stop[id]=true;id=prev[id] end
     end
+    for _,id in ipairs(gone) do if find(e,id).hidden then return nil,'A hidden piece lies under the stroke. Show it first, or end the stroke before it.' end end
     if not b then
-        keep(a.anchors,1,ia-1);list[#list+1]=joint(p0,a.anchors[ia]["in"],out(1));inner(2,#new);a.anchors=list
+        keep(a.anchors,1,ia-1);list[#list+1]=joint(p0,a.anchors[ia]["in"],out(1));inner(2,#new);a.anchors=finished(list)
         edit.remove(e,gone);return a.id
     end
     if not a then
-        inner(1,#new-1);list[#list+1]=joint(p1,new[#new]["in"],b.anchors[ib].out);keep(b.anchors,ib+1,#b.anchors);b.anchors=list
+        inner(1,#new-1);list[#list+1]=joint(p1,new[#new]["in"],b.anchors[ib].out);keep(b.anchors,ib+1,#b.anchors);b.anchors=finished(list)
         edit.remove(e,gone);return b.id
     end
     -- Two pieces: one curve if nothing tells them apart, else two that stay connected.
     local after=next[b.id]
     keep(a.anchors,1,ia-1);list[#list+1]=joint(p0,a.anchors[ia]["in"],out(1));inner(2,#new-1)
     if ib==#b.anchors or same_look(a,b) and #doc.path(a)+#doc.path(b)<M.MERGE then
-        list[#list+1]=joint(p1,new[#new]["in"],b.anchors[ib].out);keep(b.anchors,ib+1,#b.anchors);a.anchors=list
+        list[#list+1]=joint(p1,new[#new]["in"],b.anchors[ib].out);keep(b.anchors,ib+1,#b.anchors);a.anchors=finished(list)
         gone[#gone+1]=b.id;edit.remove(e,gone)
         for i=#e.connections,1,-1 do if e.connections[i].from==a.id then table.remove(e.connections,i) end end
         if after then link(e,a.id,after) end
     else
-        list[#list+1]=new[#new];a.anchors=list
-        local rest={joint(p1,{0,0},b.anchors[ib].out)};for k=ib+1,#b.anchors do rest[#rest+1]=b.anchors[k] end;b.anchors=rest
+        list[#list+1]=new[#new];a.anchors=finished(list)
+        local rest={joint(p1,{0,0},b.anchors[ib].out)};for k=ib+1,#b.anchors do rest[#rest+1]=b.anchors[k] end;b.anchors=finished(rest)
         edit.remove(e,gone)
         for i=#e.connections,1,-1 do local c=e.connections[i];if c.from==a.id or c.to==b.id then table.remove(e.connections,i) end end
         link(e,a.id,b.id)
@@ -292,35 +405,46 @@ local function fit_tolerance(deviation) return clamp(deviation,M.DEVIATION.min,M
 function M.draw(e,samples,opts)
     local pts=M.stroke(samples,opts.sigma)
     if not pts or lengths(pts)[#pts]<M.MIN_LENGTH then return nil,'Hold the mouse button and drag to draw the ground.' end
-    local x0,x1=pts[1][1],pts[#pts][1]
+    local memory,drawn=remember(e),nil
     local function join(p)
         local at=opts.snap and M.locate(e,p,opts.snap)
-        if at and not at.forward then edit.orient(e,at.id);at=M.locate(e,p,opts.snap) end
+        if at and not at.forward then
+            drawn=drawn or {objects=doc.copy(e.objects),connections=doc.copy(e.connections)}
+            edit.orient(e,at.id);at=M.locate(e,p,opts.snap)
+        end
         return at and at.forward and at or nil,at and at.q
     end
     local from,q0=join(pts[1]);local to,q1=join(pts[#pts])
     if from and to and in_run(e,from,to) then
         if not before(edit.run_of(e,from.id),from,to) then from,to=nil,nil end
     else
-        if from and not covered(e,from,1,x0,x1) then from=nil end
-        if to and not covered(e,to,-1,x0,x1) then to=nil end
+        if from and not covered(e,from,1,pts) then from=nil end
+        if to and not covered(e,to,-1,pts) then to=nil end
     end
     local id,err
-    if from or to then id,err=place(e,blend(pts,not from and q0,not to and q1,M.BLEND),from,to,fit_tolerance(opts.deviation))
+    pts=blend(pts,not from and q0 or nil,not to and q1 or nil)
+    if not pts then return nil,'Drag further along the track.' end
+    if from or to then
+        id,err=place(e,pts,from,to,fit_tolerance(opts.deviation))
+        if not id then return nil,err end
+        follow(e,memory,id)
     else
-        -- A free piece only touches the ground, like a ramp standing on it.
+        -- A free piece only touches the ground, like a ramp standing on it. That ground stays exactly as it was drawn.
+        if drawn then e.objects,e.connections=drawn.objects,drawn.connections end
         id=edit.new_id(e)
-        e.objects[#e.objects+1]={id=id,type='curve',anchors=M.fit(blend(pts,q0,q1,M.BLEND),fit_tolerance(opts.deviation))}
+        e.objects[#e.objects+1]={id=id,type='curve',anchors=M.fit(pts,fit_tolerance(opts.deviation))}
     end
-    if not id then return nil,err end
     return id,from and to and 'Replaced the ground between both ends of the stroke.' or (from or to) and 'Joined to the ground.' or 'New ground of its own.'
 end
 
 -- The ground around a located point that is one unbroken line: pieces with their points and where along it they lie.
+-- A hidden piece ends it: the brush never changes what is not seen.
 local function stretch(e,at)
     local list,hit
     for _,id in ipairs(edit.run_of(e,at.id)) do
-        for j,pts in ipairs(doc.parts(find(e,id))) do
+        local hidden=find(e,id).hidden
+        if hidden then if hit then return list,hit end;list=nil end
+        for j,pts in ipairs(hidden and {} or doc.parts(find(e,id))) do
             if not list or j>1 then
                 if hit then return list,hit end
                 list={len=0}
@@ -377,6 +501,7 @@ function M.smooth(e,p,q,radius)
     local pts,err,plan=M.softened(e,p,q,radius)
     if not pts then return nil,err end
     if plan.moved<.005 then return nil,'This part is smooth already.' end
+    local memory=remember(e)
     local function touched() local t={};for _,x in ipairs(plan.list) do if x.to>plan.a+1e-6 and x.from<plan.b-1e-6 then t[#t+1]=x end end;return t end
     local again
     for _,x in ipairs(touched()) do if find(e,x.id).type=='prefab' then
@@ -414,8 +539,9 @@ function M.smooth(e,p,q,radius)
         for k=2,#new-1 do made[#made+1]=new[k] end
         made[#made+1]=joint(line[#line],new[#new]["in"],old[w.ib].out)
         for k=w.ib+1,#old do made[#made+1]=old[k] end
-        find(e,w.id).anchors=made
+        find(e,w.id).anchors=finished(made)
     end
+    follow(e,memory,work[1].id)
     return work[1].id
 end
 return M

@@ -22,7 +22,11 @@ module.exports=async function(h){
  await drag(hill.slice(0,20),true);assert.equal((await ed()).revision,first);
  await page.screenshot({path:path.join(out,'terrain-pen-drawing.png')});
  await key('Escape');await page.mouse.up();await pointer.frames(page);assert.equal((await ed()).revision,first);assert.equal((await doc()).objects[0].type,'line');
- await drag(hill);await revision(first+1);let d=await doc();
+ // Losing the keyboard focus drops it too: neither the button's release nor the next click finishes the old stroke.
+ await drag(hill.slice(0,20),true);await page.evaluate(()=>document.querySelector('canvas').blur());await page.waitForTimeout(150);await page.mouse.up();await pointer.frames(page);
+ const away=await screen([40,3]);await page.mouse.move(away.x,away.y);await page.mouse.down();await pointer.frames(page);await page.mouse.up();await pointer.frames(page,{n:8});
+ assert.equal((await ed()).revision,first,'a stroke survived the focus loss');
+ await page.waitForTimeout(1100);await drag(hill);await revision(first+1);let d=await doc();
  assert.equal(d.objects.length,1);let a=anchors(d);assert.ok(top(a,6,24)>3.5&&top(a,6,24)<4.4,'hill height '+top(a,6,24));
  for(const p of points)assert.ok(a.some(x=>x.p[0]===p[0]&&x.p[1]===p[1]),'the point '+p+' beside the stroke is gone');
  const drawn=a.length;await page.screenshot({path:path.join(out,'terrain-pen-hill.png')});
@@ -38,7 +42,7 @@ module.exports=async function(h){
  await key('z',['Control']);await settle();assert.ok(Math.abs(await height()-once)<1e-9);
  await page.screenshot({path:path.join(out,'terrain-pen-smooth.png')});
  // Drive it: START stands before the hill.
- await button('tool_select');await key('e');await played('terrain-pen');
+ await button('tool_select');assert.equal((await ed()).message,'','the hint goes with its tool');await key('e');await played('terrain-pen');
  // station_distance counts from START (x 0): past 25 m the buggy is over the hill, and it never got there under it.
  await page.keyboard.down('ArrowUp');
  try{await page.waitForFunction(()=>window.riderTelemetry.station_distance>25,null,{timeout:20000});}finally{await page.keyboard.up('ArrowUp');}

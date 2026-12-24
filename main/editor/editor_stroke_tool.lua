@@ -11,8 +11,9 @@ local function tremor(px) return math.min(2,math.max(.35,6*px)) end
 local function smoothing() return editor.tool=='smooth' end
 -- Where a stroke end would join the ground.
 local function joint(p) local at=not M.free and M.locate_px and S.locate(editor.doc.editor,p,snap(M.locate_px));return at and at.q end
+-- Worked out when it is drawn, once per frame however often the mouse reports.
 local function preview()
-    M.line,M.ends=nil,{}
+    M.stale=false;M.line,M.ends=nil,{}
     if smoothing() then
         local lo,hi=M.lo or M.hover,M.hi or M.hover
         if lo then M.line=S.softened(editor.doc.editor,lo,hi,M.radius) end
@@ -29,23 +30,24 @@ local function add(p)
         if p[1]>M.hi[1] then M.hi=p end
     elseif dist(p,M.points[#M.points])>=2*M.locate_px then M.points[#M.points+1]=p end
 end
-local function clear() M.points,M.lo,M.hi,M.drag,M.line,M.ends=nil,nil,nil,nil,nil,nil end
+local function clear() M.points,M.lo,M.hi,M.drag,M.line,M.ends=nil,nil,nil,nil,nil,nil;M.stale=true end
+local function changed() M.stale=true;editor.touch() end
 -- px: metres of one screen pixel. held: the modifier keys (Ctrl: the ends join nothing).
 function M.press(p,_,held,px)
     clear();M.opened,M.locate_px,M.free,M.drag=editor.opened,px,held.ctrl,true
     p={p[1],p[2]};M.hover=p
     if smoothing() then M.lo,M.hi=p,p else M.points={p} end
-    editor.message='';preview();editor.touch()
+    editor.message='';changed()
 end
 function M.hover_at(p,held,px)
     M.hover,M.free={p[1],p[2]},held.ctrl
     if not M.drag then M.locate_px=px end
-    preview();editor.touch()
+    changed()
 end
 function M.move(p,_,held)
     if not M.drag then return end
     M.hover,M.free={p[1],p[2]},held.ctrl
-    add(M.hover);preview();editor.touch()
+    add(M.hover);changed()
 end
 function M.release(p)
     if not M.drag then return end
@@ -64,7 +66,7 @@ function M.release(p)
         note=said
     end,true)
     M.said=ok and note or nil;editor.message=ok and (note or '') or err or 'Edit refused'
-    preview();editor.touch()
+    changed()
 end
 function M.busy() return M.drag==true end
 function M.cancel() clear();editor.message='';editor.touch() end
@@ -75,15 +77,16 @@ function M.hint()
         or 'Hold the button and drag a hill: from ground to ground it replaces the part between; ending in the air makes a ramp.'
     return M.said
 end
--- Before Play: hints belong to the editor, only refusals and save errors may show while driving.
+-- Before Play and another tool: the hint goes with the tool, only refusals and save errors stay.
 function M.quiet() if M.said and editor.message==M.said then editor.message='' end;M.said=nil end
 -- Typed - and + change the brush (any keyboard layout).
 function M.text(t)
     if not smoothing() or (t~='-' and t~='+') then return end
     M.radius=math.max(S.RADIUS.min,math.min(S.RADIUS.max,M.radius+(t=='+' and M.STEP or -M.STEP)))
-    editor.message=M.hint();preview();editor.touch()
+    editor.message=M.hint();changed()
 end
 function M.draw(line,handle,colors)
+    if M.stale and editor.doc then preview() end
     if smoothing() and M.hover then
         local c,r=M.hover,M.radius;local last
         for i=0,16 do local a=i*math.pi/8;local q={c[1]+r*math.cos(a),c[2]+r*math.sin(a)};if last then line(last,q,colors.path,1) end;last=q end

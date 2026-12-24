@@ -158,4 +158,65 @@ do
     -- A click without dragging works on the spot.
     d,e=level({{id='o1',type='line',points={{0,0},{10,3},{20,0}}}});assert(S.smooth(e,{10,3},{10,3},2));assert(D.validate(d));assert(height(D.path(e.objects[1]),10)<2.9)
 end
+-- 13. Long straight ground stays one chord beside a stroke or a smoothed spot, so a long course can still be played.
+do
+    for _,x1 in ipairs({600,1500,3000}) do
+        local d,e=level({flat(nil,-10,x1)});assert(S.draw(e,hand(10,25,hill(10,25,4)),OPTS));assert(D.validate(d))
+        local n=#D.path(e.objects[1]);assert(S.draw(e,hand(40,52,hill(40,52,2)),OPTS));assert(S.smooth(e,{17,4},{18,4},2.5));assert(S.smooth(e,{x1/2,0},{x1/2,0},2)==nil);assert(D.validate(d))
+        local pts=D.path(e.objects[1]);assert(#pts<2*n and n<120,n..' and '..#pts..' points')
+        for _,p in ipairs(pts) do if p[1]<9.95 or p[1]>52.05 then assert(p[2]==0,'straight ground bent') end end
+        assert(D.compile(d))
+    end
+end
+-- 14. Decorations keep their place: across a merge, a removed piece, an extension to the left, a turned run, uphill of a new hill.
+do
+    local R=require 'main.decorations.source'
+    local function item(id,source,distance,more) local o={id='d'..id,source=source,distance=distance,offset=0,placement='front',tilt=false,asset='cone'};for k,v in pairs(more or {}) do o[k]=v end;return o end
+    local function dress(d,items) d.editor.decorations={version=1,next_id=#items+1,items=items};D.refresh_version(d.editor);assert(D.validate(d)) end
+    local function spot(e,i,to) local o=e.decorations.items[i];local x,y=R.resolve(D.parts(piece(e,o.source)),to and o.to or o.distance,0,false);return x,y end
+    local function near(e,i,x,y,to) local a,b=spot(e,i,to);assert(a and math.abs(a-x)<.02 and (not y or math.abs(b-y)<.02),'decoration '..i..' at '..tostring(a)..' '..tostring(b)..', wanted '..x) end
+    local d,e=level({flat('g',-10,20),flat('g',20,60,0,'o2')},{{from='o1',to='o2'}});dress(d,{item(1,'o2',30),item(2,'o1',5),item(3,'o1',27.5),item(4,'o2',20,{to=35,asset='fence-wood'})})
+    local before=D.copy(e);before.decorations.items[1].locked=true;e.decorations.items[1].locked=true
+    assert(S.draw(e,hand(10,25,hill(10,25,4)),OPTS)=='o1');assert(D.validate(d) and #e.objects==1)
+    near(e,1,50,0);near(e,2,-5,0);near(e,3,17.5);local _,y=spot(e,3);assert(math.abs(y-4)<.3,'on the new hill');near(e,4,40,0);near(e,4,55,0,true)
+    assert(#D.compile(d).decorations.items==3 and #D.compile(d).decorations.fences==1);assert(not D.lock_conflict(before,e),'a locked decoration stops the stroke')
+    e.decorations.items[1].offset=1;assert(D.lock_conflict(before,e))
+    -- Only its own move is a conflict: same ground, other place.
+    local moved=D.copy(before);moved.decorations.items[1].distance=31;assert(D.lock_conflict(before,moved))
+    -- Two pieces that stay two: what stood on the second one keeps standing there, a fence keeps its longer part.
+    d,e=level({flat('g',-10,20),flat('h',20,60,0,'o2')},{{from='o1',to='o2'}});dress(d,{item(1,'o2',30),item(2,'o2',2),item(3,'o2',1,{to=30,asset='fence-wood'})})
+    S.draw(e,hand(10,25,hill(10,25,4)),OPTS);assert(D.validate(d) and #e.objects==2);near(e,1,50,0);near(e,2,22);assert(e.decorations.items[2].source=='o1' and e.decorations.items[1].source=='o2');near(e,3,50,0,true);assert(e.decorations.items[3].source=='o2')
+    -- Extended to the left; a run drawn from right to left is turned round.
+    d,e=level({flat(nil,0,60)});dress(d,{item(1,'o1',30)});S.draw(e,hand(-20,0,function(x) return -x*.1 end),OPTS);assert(#e.objects==1);near(e,1,30,0)
+    d,e=level({{id='o1',type='line',points={{60,0},{0,0}}}});dress(d,{item(1,'o1',10),item(2,'o1',5,{to=20,asset='fence-wood'})});S.draw(e,hand(10,25,hill(10,25,4)),OPTS);assert(#e.objects==1 and D.validate(d));near(e,1,50,0);near(e,2,40,0);near(e,2,55,0,true)
+    -- A free piece above leaves the ground and its direction alone.
+    d,e=level({{id='o1',type='line',points={{60,0},{0,0}}}});dress(d,{item(1,'o1',10)});S.draw(e,hand(10,20,function(x) return (x-10)*.4 end),OPTS);assert(#e.objects==2 and e.objects[1].points[1][1]==60 and e.decorations.items[1].distance==10)
+    -- The brush.
+    d,e=level({{id='o1',type='line',points={{0,0},{10,5},{20,0},{60,0}}}});dress(d,{item(1,'o1',2*math.sqrt(125)+30)});near(e,1,50,0);assert(S.smooth(e,{9,4},{11,4},3));near(e,1,50,0)
+end
+-- 15. Hidden ground is never changed unseen.
+do
+    local function three() local d,e=level({flat('a',-5,10),flat('b',10,20,0,'o2'),flat('c',20,60,0,'o3')},{{from='o1',to='o2'},{from='o2',to='o3'}});e.objects[2].hidden=true;return d,e end
+    local _,e=three();local id,why=S.draw(e,hand(5,30,hill(5,30,4)),OPTS);assert(not id and why:find('hidden piece',1,true),tostring(why))
+    local d;d,e=three();local kept=D.copy(e.objects[2]);S.smooth(e,{9.5,0},{9.9,0},2);assert(D.validate(d) and e.objects[2].type=='line' and e.objects[2].points[2][1]==kept.points[2][1])
+end
+-- 16. On a steep slope, zoomed out: the stroke starts beside the ground and still never runs back.
+do
+    local worst=0
+    for _,slope in ipairs({.5,1,1.5,-1.5,2.2,-2.2}) do for _,px in ipairs({.02,.05,.1,.2}) do for _,side in ipairs({-.9,-.5,.5,.9}) do for _,rise in ipairs({0,1,-1}) do
+        local snap=math.min(3,math.max(.3,16*px));local function ground(x) return slope*x end
+        local d,e=level({{id='o1',type='line',points={{-40,ground(-40)},{40,ground(40)}}}})
+        local off=side*snap*math.sqrt(1+slope*slope);local stroke=hand(-10,10,function(x) return ground(x)+off+rise*4*math.sin(math.pi*(x+10)/20)^2 end)
+        local id=S.draw(e,stroke,{snap=snap,sigma=math.min(2,math.max(.35,6*px)),deviation=3*px});assert(id=='o1' and #e.objects==1);assert(D.validate(d))
+        local pts=D.path(e.objects[1]);local back=0;for i=2,#pts do back=back+math.max(0,pts[i-1][1]-pts[i][1]) end;worst=math.max(worst,back)
+        assert(back<1e-6,string.format('slope %.1f, %.2f m/px, side %.1f: runs back %.3f m',slope,px,side,back))
+    end end end end
+end
+-- 17. A connected piece far above the stroke is not taken for ground under it.
+do
+    local d,e=level({flat(nil,-5,20),{id='o2',type='line',points={{20,0},{22,15},{30,15}}}},{{from='o1',to='o2'}})
+    local id=S.draw(e,hand(15,40,function(x) return (x-15)*.05 end),OPTS);assert(id=='o3' and #e.objects==3 and #e.connections==1 and D.validate(d))
+    -- Nearby ground beyond the start is replaced.
+    d,e=level({flat(nil,-5,20),flat(nil,20,30,0,'o2')},{{from='o1',to='o2'}});id=S.draw(e,hand(15,40,function(x) return (x-15)*.1 end),OPTS);assert(id=='o1' and #e.objects==1 and D.validate(d))
+end
 print('PASS terrain pen and brush: noise, direction, folds, range replacement, free ends, runs, prefabs, limits, untouched points identical')
