@@ -2,7 +2,9 @@
 local layout=require 'main.decorations.layout'
 local motion=require 'main.decorations.motion'
 local assets=require('main.decorations.assets').ASSETS
-local M={SHADOWS=8,SHADES=1.4} -- at most so many shadows on the road; square metres of picture from which a thing casts one
+-- At most so many shadows on the road; square metres of picture from which a thing casts one; metres in which a shadow
+-- comes in, so it never pops up while others drop out.
+local M={SHADOWS=8,SHADES=1.4,COMES=3,THIN={lamp=true}}
 local ENABLE,DISABLE=hash('enable'),hash('disable')
 local function tint_for(item,selected)
     if item.stale then return 1,.3,.3,.8 end
@@ -34,7 +36,7 @@ local function apply(o,item,scale,selected)
     local r,g,b,a=tint_for(item,selected)
     local key=r..':'..g..':'..b..':'..a
     if o.tint~=key then go.set(o.url,'tint',vmath.vector4(r,g,b,a));o.tint=key end
-    o.t,o.asset,o.placement,o.source_id=t,item.asset,item.placement,item.id
+    o.t,o.asset,o.placement,o.source_id,o.hidden=t,item.asset,item.placement,item.id,item.hidden or item.stale
 end
 local function create(scale)
     local id=factory.create('#decoration',vmath.vector3(),nil,nil,vmath.vector3(1/scale/layout.PPM,1/scale/layout.PPM,1))
@@ -124,15 +126,17 @@ end
 function M.shade(s,x)
     local list={}
     for _,o in ipairs(s.items) do
-        local a=o.on and o.placement=='behind' and assets[o.asset]
-        if a and a.width*a.height>=M.SHADES then list[#list+1]=o end
+        local a=o.on and o.placement=='behind' and not o.hidden and not M.THIN[o.asset] and assets[o.asset]
+        local size=a and o.t.scale*sys.get_config_number('physics.scale',.01)*layout.PPM
+        if a and a.width*a.height*size*size>=M.SHADES then list[#list+1]=o end
     end
     table.sort(list,function(a,b) return math.abs(a.t.x-x)<math.abs(b.t.x-x) end)
     local scale,out=sys.get_config_number('physics.scale',.01),{}
+    local next=list[M.SHADOWS+1];local edge=next and math.abs(next.t.x-x)*scale
     for i=1,math.min(M.SHADOWS,#list) do
         local o=list[i];local a=assets[o.asset];local size=o.t.scale*scale*layout.PPM;local foot=a.height/2-a.sink
         out[i]=vmath.vector4(o.t.x*scale+math.sin(o.t.angle)*foot*size+.2*a.width*size,o.t.y*scale-math.cos(o.t.angle)*foot*size,
-            .5*a.width*size,a.height>=2.5 and .5 or .35)
+            .5*a.width*size,(a.height>=2.5 and .5 or .35)*(edge and math.min(1,(edge-math.abs(o.t.x-x)*scale)/M.COMES) or 1))
     end
     return out
 end

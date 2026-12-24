@@ -5,6 +5,7 @@ in lowp vec4 var_color;
 in highp vec3 var_uv;
 in highp vec4 var_side;
 in lowp float var_flipped;
+in lowp float var_loose;
 in lowp float var_shading;
 in mediump float var_light;
 out vec4 frag_color;
@@ -13,25 +14,31 @@ uniform lowp sampler2D tex1; // Band, starts at the driving line, 1 m tall
 uniform lowp sampler2D tex2; // Fill, 4 m x 4 m
 uniform fs_uniforms { highp vec4 shade[8]; }; // what stands behind the road and shades it: x, y, half width in m, strength
 const float SURFACE_FAR_EDGE=0.1875; // above image row 24 of 128 the art may fray
-// The Fill repeats every 4 m. A second look at it, turned by 90 degrees, takes over in patches of some ten metres, and
-// broad lighter and darker areas lie over both: no row of the same stones across the picture.
+// The Fill repeats every 4 m. Broad lighter and darker areas lie over it. Loose soil also gets a second look, turned by
+// 90 degrees, in patches of some ten metres: no row of the same stones across the picture. Bricks, plates and joints
+// have a direction and stay as they are.
 vec3 soil(vec2 p) {
-    float patch=smoothstep(-0.12,0.12,sin(p.x*1.7+2.1*sin(p.y*1.3+0.7))+0.6*sin(p.y*2.3-p.x*0.6));
     float broad=0.5+0.25*(sin(p.x*0.9-p.y*1.9)+sin(p.y*1.1+p.x*0.37+1.3));
     vec3 a=texture(tex2,p).rgb;
     vec3 b=texture(tex2,vec2(-p.y,p.x)+vec2(0.37,0.61)).rgb;
+    float patch=var_loose*smoothstep(-0.12,0.12,sin(p.x*1.7+2.1*sin(p.y*1.3+0.7))+0.6*sin(p.y*2.3-p.x*0.6));
     return mix(a,b,patch)*mix(0.86,1.12,broad);
 }
 // The shadow of trees, bushes and rocks behind the road: strongest at the back edge, gone a little below the line.
 // It leans to the right on its way to the front, away from the sun.
 float shaded(vec2 at,float front) {
     float dark=0.0;
+    // The crown breaks the light up: the edge is no clean line.
+    float leaves=0.05*sin(at.x*7.0+front*5.0)+0.03*sin(at.x*19.0-front*9.0);
     for(int i=0;i<8;i++) {
         vec4 s=shade[i];
         if(s.w<=0.0) break;
-        // The crown breaks the light up: the edge is no clean line.
-        float d=(at.x-s.x-0.7*front)/s.z+0.05*sin(at.x*7.0+front*5.0+float(i))+0.03*sin(at.x*19.0-front*9.0);
-        dark=max(dark,s.w*smoothstep(0.0,1.0,1.0-d*d-0.25*front*front)*step(abs(at.y-s.y),2.5));
+        float d=(at.x-s.x-0.7*front)/s.z;
+        if(abs(d)>1.1) continue;
+        d+=leaves;
+        // A road far above or below is not in this shadow.
+        float reach=max(2.0,s.z);
+        dark=max(dark,s.w*smoothstep(0.0,1.0,1.0-d*d-0.25*front*front)*(1.0-smoothstep(reach,1.4*reach,abs(at.y-s.y))));
     }
     return 1.0-dark;
 }
