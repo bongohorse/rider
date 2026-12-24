@@ -10,7 +10,7 @@ async function libraryTap(page,name){
 async function revealLibrary(page,name){
  let e=await page.evaluate(()=>window.riderEditor);
  if(e?.open_dialog||e?.help_open||e?.warnings_open)return;
- const tab=/^kind_/.test(name)?'track':/^object_(?!name$)/.test(name)?'objects':/^tool_(start|finish|coin|coin_path|fuel|gem)$/.test(name)?'play':/^tool_(crate|plate|gate|ball|steel_ball|box|metal_box|beam|barrel|boulder|turbo|motor|spring|conveyor|seesaw|bridge|pendulum|platform|weak_crate|weak_floor|glass)$/.test(name)?'things':null;
+ const tab=/^kind_/.test(name)?'track':/^pass_/.test(name)?'pass':/^object_(?!name$)/.test(name)?'objects':/^tool_(start|finish|coin|coin_path|fuel|gem)$/.test(name)?'play':/^tool_(crate|plate|gate|ball|steel_ball|box|metal_box|beam|barrel|boulder|turbo|motor|spring|conveyor|seesaw|bridge|pendulum|platform|weak_crate|weak_floor|glass)$/.test(name)?'things':null;
  if(!tab)return;
  if(!e.visible.includes(name)){
   if(e.ui.tools_collapsed){await libraryTap(page,'collapse_tools');e=await page.evaluate(()=>window.riderEditor);}
@@ -39,7 +39,7 @@ async function revealNew(page,name){
 }
 async function reveal(page,name){
  if(/^new(_|$)/.test(name))return revealNew(page,name);
- if((await page.evaluate(()=>window.riderEditor?.buttons?.lib_play))&&/^(object_(?!name$)|kind_|tool_)/.test(name))return revealLibrary(page,name);
+ if((await page.evaluate(()=>window.riderEditor?.buttons?.lib_play))&&/^(object_(?!name$)|kind_|tool_|pass_)/.test(name))return revealLibrary(page,name);
  if(INSPECTOR_NAME.test(name)&&await page.evaluate(()=>!!document.querySelector('#rider-chrome-insp')&&!document.querySelector('#rider-chrome-insp').hidden))return revealInspector(page,name);
  if(/^(object_(?!name$)|collapse_objects|kind_|collapse_prefabs|collapse_gameplay|collapse_tool_category|tool_)/.test(name)){
   let e=await page.evaluate(()=>window.riderEditor);

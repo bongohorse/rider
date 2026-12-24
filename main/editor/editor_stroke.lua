@@ -408,6 +408,25 @@ local function place(e,pts,from,to,tol)
     end
     return a.id
 end
+-- Opens the run at a located point (it runs to the right there): the ids of the pieces that end and start there, still
+-- connected; nil on a side where the run has none. A piece is only turned into a curve if it has to be cut.
+function M.part(e,at)
+    local next,prev=doc.links(e);local o=find(e,at.id)
+    if dist(doc.entry(o),at.q)<.02 then return prev[o.id],o.id elseif dist(doc.exit(o),at.q)<.02 then return o.id,next[o.id] end
+    local ats,err=plain(e,{at})
+    if not ats then return nil,nil,err end
+    at=ats[1];local i=anchor_at(e,at);next,prev=doc.links(e)
+    if i==1 then return prev[at.id],at.id elseif i==#find(e,at.id).anchors then return at.id,next[at.id] end
+    return at.id,assert(edit.split_curve(e,at.id,i))
+end
+-- The slope with which a piece starts (side "out") or arrives (side "in") at its end; nil if it is a wall there.
+function M.slope(e,id,side)
+    local o=find(e,id);local u
+    if o.type=='curve' then u=direction(e,id,side=='in' and #o.anchors or 1,side)
+    else local p=doc.path(o);local i=side=='in' and #p-1 or 1;u=unit(p[i+1][1]-p[i][1],p[i+1][2]-p[i][2]) end
+    return u and u[1]>.3 and u[2]/u[1] or nil
+end
+M.remember,M.follow,M.joint,M.finished=remember,follow,joint,finished
 local function fit_tolerance(deviation) return clamp(deviation,M.DEVIATION.min,M.DEVIATION.max)-doc.SAMPLING.tolerance end
 -- A finished stroke. opts: snap (metres within which an end joins terrain, nil: never), sigma, deviation.
 -- Returns the id of the piece, a note, or nil and the reason.
@@ -427,6 +446,8 @@ function M.draw(e,samples,opts)
         return at and at.forward and at or nil,at and at.q
     end
     local from,q0=join(pts[1]);local to,q1=join(pts[#pts])
+    -- The end may have turned the run the start lies on.
+    if from then from=M.locate(e,pts[1],opts.snap);if not from.forward then from=nil end end
     if from and to and in_run(e,from,to) then
         if not before(edit.run_of(e,from.id),from,to) then from,to=nil,nil end
     else

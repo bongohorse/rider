@@ -256,6 +256,12 @@ do
     local were={text(e.objects[1]),text(e.objects[2]),text(e.connections),text(e.decorations)}
     id=S.draw(e,hand(20,29.9,function(x) return (x-20)*2.5/9.9 end),OPTS);assert(id=='o3' and D.validate(d),'a ramp of its own')
     assert(text(e.objects[1])==were[1] and text(e.objects[2])==were[2] and text(e.connections)==were[3] and text(e.decorations)==were[4],'a touched run was turned round')
+    -- Two different runs drawn from right to left, one touched at each end: both stay as they were.
+    d,e=level({{id='o1',type='line',points={{60,0},{0,0}}},{id='o2',type='line',points={{70,8},{-20,8}}}});were={text(e.objects[1]),text(e.objects[2])}
+    id=S.draw(e,hand(6,45,function(x) return (x-6)*8/39 end),OPTS);assert(id=='o3' and D.validate(d));assert(text(e.objects[1])==were[1] and text(e.objects[2])==were[2],'one of two touched runs was turned round')
+    -- The end turns the run on which the start already lies: the start is looked up again.
+    d,e=level({{id='o1',type='line',points={{60,0},{20,0},{20,5},{40,5}}}});were=text(e.objects[1]);id=S.draw(e,hand(25,50,function(x) return 5-(x-25)*5/25 end),OPTS)
+    assert(id=='o2' and D.validate(d) and text(e.objects[1])==were,'the ground runs back')
     d,e=level({{id='o1',type='line',points={{0,0},{10,0},{10,2},{40,2}}}});id=S.draw(e,hand(9.8,20,hill(9.8,20,2,2.1)),OPTS);assert(id=='o1' and #e.objects==1 and D.validate(d))
 end
 -- 20. The ends run in gently: far beside the ground, the way back to it is long enough to stay drivable; too short a stroke is refused.

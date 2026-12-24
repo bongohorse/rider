@@ -37,6 +37,7 @@ LE6_EXPECTED={
         "g4_coin_authoring_stable_ids_undo_and_reload",
         "g672_coin_path_draw_bend_spacing_undo_export_delete",
         "g563_terrain_pen_and_smooth_brush_undo_and_drive",
+        "g175_passages_place_keep_name_reload_delete_and_drive",
         "drop_to_track_selection_height_skips_single_undo_and_reload",
         "along_track_shared_arc_height_mixed_invalidation_and_reload",
         "auto_coins_deterministic_preview_replace_exact_apply_undo_and_reload",

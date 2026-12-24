@@ -257,7 +257,7 @@ module.exports=async function uiChecks(h){
  checkpoint('start:medal_editor');
  await require('../gameplay/check_medal_editor.cjs')(h);
  checkpoint('done:medal_editor');
- if(h.part==='1/2')return; // Part 1 stops after 16 cases; full local run still executes all 25.
+ if(h.part==='1/2')return; // Part 1 stops after 16 cases; full local run still executes all 26.
  checkpoint('start:zoom_editor');
  await require('../gameplay/check_zoom_editor.cjs')(h);
  checkpoint('done:zoom_editor');
@@ -270,6 +270,9 @@ module.exports=async function uiChecks(h){
  checkpoint('start:terrain_pen_editor');
  await require('../gameplay/check_terrain_pen_editor.cjs')(h);
  checkpoint('done:terrain_pen_editor');
+ checkpoint('start:passages_editor');
+ await require('../gameplay/check_passages_editor.cjs')(h);
+ checkpoint('done:passages_editor');
  checkpoint('start:drop_editor');
  await require('../gameplay/check_drop_editor.cjs')(h);
  checkpoint('done:drop_editor');

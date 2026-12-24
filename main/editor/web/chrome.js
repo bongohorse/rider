@@ -19,6 +19,8 @@ let favs = new Set(), tookFocus = false, over = false;
 let looks = {bg: [], tex: []}, sliding = null;
 // #689: the Objects tab (groups and tiles with pictures from Lua, sent once).
 let things = {groups: [], items: []};
+// #175 Passages tab: ready ones and own ones with their outlines from Lua, sent when the own ones change.
+let passages = {groups: [], items: [], own: []}, dropping = '';
 const AUTO = [.9, .75, .55, .35, .15, -.1], OVERRIDES = [['surface', 'Surface'], ['band', 'Band'], ['fill', 'Fill']];
 
 try { favs = new Set(JSON.parse(localStorage.getItem(FAVS) || '[]')); } catch (e) { favs = new Set(); }
@@ -53,7 +55,7 @@ const worldArt = ([id, , a, b, c, d]) => `<svg viewBox="0 0 96 56" preserveAspec
 const GAMEPLAY = [['start','Start'],['finish','Finish'],['coin','Coin'],['coin_path','Coin path'],['fuel','Fuel'],['gem','Gem']];
 const GAME_TOOLS = new Set(GAMEPLAY.map(g => g[0]));
 // Rail: one tab per library page; tabs are view state of the chrome and publish as lib_<id>.
-const RAIL = [['play','flag','var(--k-play)','Gameplay'],['track','ramp','var(--k-track)','Track parts'],['things','crate','#ffa94d','Objects'],['decor','tree','var(--k-decor)','Decor'],
+const RAIL = [['play','flag','var(--k-play)','Gameplay'],['track','ramp','var(--k-track)','Track parts'],['pass','map','#8ce99a','Passages'],['things','crate','#ffa94d','Objects'],['decor','tree','var(--k-decor)','Decor'],
   ['bg','mountain','var(--k-bg)','Background'],['tex','texture','var(--k-tex)','Ground texture'],['objects','list','var(--k-obj)','Level objects']];
 // #717: Prefab parts and Decor live in the library (Track parts tiles, Decor tab), not here.
 const TOOLS = [['select','cursor','Select · move [S]'],['draw','pencil','Draw line [D]'],['curve','curve','Draw curve [C]'],['pen','hill','Terrain pen: drag to draw hills [B]'],['smooth','smooth','Smooth: drag along the ground [N]'],['label','text','Label [L]'],['pan','hand','Pan']];
@@ -180,6 +182,11 @@ body.rider-portrait #rider-chrome{visibility:hidden}
 #rider-chrome .lib-decor .chips .chip{display:inline-flex;align-items:center;gap:4px;--c:var(--k-decor)}#rider-chrome .lib-decor .chips svg{width:14px;height:14px}
 #rider-chrome .lib-group{margin:10px 2px 6px;font:800 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}#rider-chrome .lib-group:first-child{margin-top:0}
 #rider-chrome .lib-things .tile img{width:70%;height:62%;object-fit:contain;margin-bottom:12px;pointer-events:none}
+#rider-chrome .lib-pass .tile{aspect-ratio:1.9;--c:#8ce99a}#rider-chrome .lib-pass .tile svg{width:100%;height:100%;margin-bottom:12px;pointer-events:none}
+#rider-chrome .lib-pass .tile .road{fill:none;stroke:#8ce99a;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}#rider-chrome .lib-pass .tile .soil{fill:#8ce99a2e;stroke:none}
+#rider-chrome .lib-pass .tile .thing{fill:none;stroke:#ffa94d;stroke-width:1.6;stroke-linejoin:round}#rider-chrome .lib-pass .tile.on .road{stroke:var(--ink)}#rider-chrome .lib-pass .tile.on .soil{fill:#0d0f1340}
+#rider-chrome .pass-make{display:flex;gap:6px}#rider-chrome .pass-make .b{--h:38px;flex:1;min-width:0;font:800 12px var(--body)}#rider-chrome .pass-make .b.on{--c:#8ce99a}
+#rider-chrome .pass-own{display:flex;gap:6px;margin-top:6px}#rider-chrome .pass-own input{flex:1;min-width:0;height:34px;padding:0 8px}#rider-chrome .pass-own .b{--h:34px;font:800 12px var(--body)}#rider-chrome .pass-own .b.sure{--c:var(--danger);background:var(--danger);color:var(--ink)}
 #rider-chrome .dt{position:relative}#rider-chrome .dt .tile{width:100%;--c:var(--k-decor)}
 #rider-chrome .dt .tile img{width:62%;height:62%;object-fit:contain;margin-bottom:10px;pointer-events:none}
 #rider-chrome .dt .fav{position:absolute;left:3px;top:3px;width:22px;height:22px;display:grid;place-items:center;color:#ffffff50;background:none;border:0;padding:0;cursor:pointer}
@@ -214,6 +221,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   root.addEventListener('change', e => {
     if (e.target.matches('.lib-range')) depth(e.target, true);
     else if (e.target.matches('.lib-select')) override(e.target);
+    else if (e.target.matches('.pass-name')) queue.push('pass_name:' + JSON.stringify({id: e.target.dataset.id, name: e.target.value}));
     // A 3D look slider changed by keyboard (no pointer release) also ends its preview.
     else if (e.target.matches('.insp-range') && !sliding) lookDrop(e.target);
   });
@@ -227,7 +235,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   };
   addEventListener('pointerup', release, true); addEventListener('pointercancel', release, true);
   root.addEventListener('input', e => { if (e.target.matches('.lib-find')) { find = e.target.value; decorGrid(); } });
-  root.addEventListener('keydown', e => { if (e.target.matches('.kf:not(.lib-find)') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); document.querySelector('canvas')?.focus(); return; }
+  root.addEventListener('keydown', e => { if (e.target.matches('.kf:not(.lib-find)') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); if (e.key === 'Escape' && e.target.matches('.pass-name')) e.target.value = e.target.defaultValue; document.querySelector('canvas')?.focus(); return; }
     if (e.target.matches('.lib-find') && (e.key === 'Escape' || e.key === 'Enter')) { e.preventDefault(); if (e.key === 'Escape') { find = e.target.value = ''; decorGrid(); } document.querySelector('canvas')?.focus(); } });
   const closeMenu = () => { if (menuOpen || newOpen) { menuOpen = newOpen = false; render(state); } };
   document.addEventListener('pointerdown', e => { if (!root.contains(e.target) || e.target.closest('.insp-host')) closeMenu(); }, true);
@@ -245,6 +253,8 @@ body.rider-portrait #rider-chrome{visibility:hidden}
   addEventListener('pointerup', endMap); addEventListener('pointercancel', endMap);
   // Like the Defold editor buttons, a chrome button acts on press. preventDefault keeps keyboard focus on
   // the canvas (the editor treats canvas blur as focus loss).
+  // "Sure?" on a passage's delete button only waits for the next press on it: any other press takes it back.
+  addEventListener('pointerdown', e => { if (dropping && e.target.closest?.('[data-pdrop]')?.dataset.pdrop !== dropping) dropping = ''; }, true);
   root.addEventListener('pointerdown', e => {
     const b = e.target.closest('button'); if (!b || b.closest('.insp-host')) return;
     e.preventDefault();
@@ -261,6 +271,7 @@ body.rider-portrait #rider-chrome{visibility:hidden}
     }
     if (b.dataset.dcat || b.dataset.dworld) { if (b.dataset.dcat) cat = b.dataset.dcat; else world = b.dataset.dworld; libKey = ''; library(state); return; }
     if (b.dataset.look) { look(b.dataset); document.querySelector('canvas')?.focus(); return; }
+    if (b.dataset.pdrop) { if (dropping === b.dataset.pdrop) { dropping = ''; queue.push('pass_remove:' + b.dataset.pdrop); } else dropping = b.dataset.pdrop; libKey = ''; library(state); document.querySelector('canvas')?.focus(); return; }
     if (b.dataset.fav) { const id = b.dataset.fav; if (favs.has(id)) favs.delete(id); else favs.add(id); try { localStorage.setItem(FAVS, JSON.stringify([...favs])); } catch (e) { /* favourites stay for this session */ } decorGrid(); return; }
     if (!b.dataset.cmd) return;
     if (menuOpen || newOpen) { menuOpen = newOpen = false; render(state); }
@@ -353,13 +364,13 @@ function library(s) {
   if (!Array.isArray(L.objects)) L.objects = [];
   if (!Array.isArray(L.kinds)) L.kinds = [];
   // Follow the active tool: a prefab kind shows Track parts, a gameplay tool shows Gameplay, a search Objects.
-  if (s.tool !== lastTool) { if (s.tool === 'prefab') tab = 'track'; else if (GAME_TOOLS.has(s.tool)) tab = 'play'; else if (things.items.some(t => t.id === s.tool)) tab = 'things'; else if (s.tool === 'decoration') tab = 'decor'; lastTool = s.tool; }
+  if (s.tool !== lastTool) { if (s.tool === 'prefab') tab = 'track'; else if (GAME_TOOLS.has(s.tool)) tab = 'play'; else if (things.items.some(t => t.id === s.tool)) tab = 'things'; else if (s.tool === 'decoration') tab = 'decor'; else if (s.tool === 'passage' || s.tool === 'passage_cut') tab = 'pass'; lastTool = s.tool; }
   if (L.searching) tab = 'objects';
   // A focused slider or list, or a slider drag, keeps its element: the tab catches up afterwards.
-  if ((tab === 'bg' || tab === 'tex') && (sliding || document.activeElement?.matches?.('#rider-lib-pane .kf:not(.lib-find)'))) return;
+  if ((tab === 'bg' || tab === 'tex' || tab === 'pass') && (sliding || document.activeElement?.matches?.('#rider-lib-pane .kf:not(.lib-find)'))) return;
   // The Decor tab is rebuilt only for its own data, so a level edit does not reset the search box while typing.
   const key = tab === 'decor' ? JSON.stringify(['decor', L.collapsed, L.decor, s.tool === 'decoration', world, cat, decor.items.length])
-    : tab === 'bg' || tab === 'tex' ? JSON.stringify([tab, L.collapsed, L.look, looks.bg.length, looks.tex.length]) : JSON.stringify([L, s.tool, tab, tab === 'things' && things.items.length]);
+    : tab === 'bg' || tab === 'tex' ? JSON.stringify([tab, L.collapsed, L.look, looks.bg.length, looks.tex.length]) : tab === 'pass' ? JSON.stringify(['pass', L.collapsed, L.pass, s.tool, dropping, passages.items.length]) : JSON.stringify([L, s.tool, tab, tab === 'things' && things.items.length]);
   if (key === libKey) return;
   libKey = key;
   dock.classList.toggle('closed', !!L.collapsed);
@@ -380,6 +391,17 @@ function library(s) {
     h = head('track') + '<div class="pbody"><div class="grid lib-grid3" style="--c:var(--k-track)">' + L.kinds.map((k, i) =>
       `<button type="button" class="tile named${s.tool === 'prefab' && L.kind === k.id ? ' on' : ''}" data-cmd="kind_${UI.esc(k.id)}" title="${i + 1}: ${UI.esc(k.full)} — click to place; Esc cancels">${art(k.id)}<span class="nm">${UI.esc(k.name)}</span></button>`).join('')
       + '</div><p class="hint">Keys 1–7 pick a part while Prefab [P] is active.</p></div>';
+  } else if (tab === 'pass') {
+    const P = L.pass || {}, armed = s.tool === 'passage' && P.armed, own = passages.own.find(t => t.id === armed);
+    const tile = t => `<button type="button" class="tile named${armed === t.id ? ' on' : ''}" data-cmd="pass_take:${UI.esc(t.id)}" title="${UI.esc(t.name)}, ${Math.round(t.box[1] - t.box[0])} m: click where it goes; the course behind it moves on">${outline(t)}<span class="nm">${UI.esc(t.name)}</span></button>`;
+    const grid = list => `<div class="grid lib-grid2">${list.map(tile).join('')}</div>`;
+    h = head('pass') + '<div class="pbody lib-pass"><div class="pass-make">'
+      + UI.button({icon: 'brk', label: 'Keep a stretch', on: s.tool === 'passage_cut', title: 'Drag along your course: that stretch becomes a passage of your own', d: {cmd: 'pass_cut'}})
+      + UI.button({icon: 'copy', label: 'Selection', disabled: !P.picked, title: P.picked ? 'The selected objects become a passage of your own' : 'Select objects first', d: {cmd: 'pass_selection'}}) + '</div>'
+      + '<h4 class="lib-group">Mine</h4>' + (passages.own.length ? grid(passages.own) : '<p class="hint">Keep a stretch of any course and use it again in another one.</p>')
+      + (own ? `<div class="pass-own"><input class="field kf pass-name" maxlength="32" value="${UI.esc(own.name)}" data-id="${UI.esc(own.id)}" spellcheck="false" autocomplete="off" aria-label="Name of this passage">`
+        + UI.button({icon: 'trash', label: dropping === own.id ? 'Sure?' : '', title: dropping === own.id ? 'Press again to delete it' : 'Delete this passage; placed copies stay', d: {pdrop: own.id}}).replace('class="b', dropping === own.id ? 'class="b sure' : 'class="b') + '</div>' : '')
+      + passages.groups.map(g => `<h4 class="lib-group">${UI.esc(g.name)}</h4>` + grid(passages.items.filter(t => t.group === g.id))).join('') + '</div>';
   } else if (tab === 'things') {
     // #689: everything that moves or acts on the buggy, by group; a tile arms its place tool.
     h = head('things') + '<div class="pbody lib-things">' + things.groups.map(g => `<h4 class="lib-group">${UI.esc(g.name)}</h4><div class="grid lib-grid3" style="--c:#ffa94d">` + things.items.filter(t => t.group === g.id).map(t =>
@@ -439,6 +461,18 @@ function library(s) {
   lastSel = sel; lastList = list;
 }
 
+// #175: a passage from the side. Heights are drawn up to three times too tall, or most would be a flat line.
+function outline(t) {
+  const [x0, x1, y0, y1] = t.box, w = Math.max(x1 - x0, 1), kx = Math.min(88 / w, 9), ky = Math.min(28 / Math.max(y1 - y0, .5), kx * 3);
+  const left = (96 - w * kx) / 2, low = 24 + (y1 - y0) * ky / 2, X = x => (left + (x - x0) * kx).toFixed(1), Y = y => (low - (y - y0) * ky).toFixed(1);
+  let soil = '', road = '', thing = '';
+  for (const l of Array.isArray(t.lines) ? t.lines : []) {
+    let d = ''; for (let i = 0; i < l.p.length; i += 2) d += (i ? 'L' : 'M') + X(l.p[i]) + ' ' + Y(l.p[i + 1]);
+    if (l.thing) thing += d; else { road += d; soil += d + `L${X(l.p[l.p.length - 2])} 50L${X(l.p[0])} 50z`; }
+  }
+  const dots = (Array.isArray(t.dots) ? t.dots : []).map(q => `<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="2.4" fill="${q[2] === 'fuel' ? '#ff4f5e' : q[2] === 'gem' ? '#b48cff' : q[2] === 'coin' ? '#ffd23f' : '#ffa94d'}"/>`).join('');
+  return `<svg viewBox="0 0 96 50" aria-hidden="true"><path class="soil" d="${soil}"/><path class="road" d="${road}"/><path class="thing" d="${thing}"/>${dots}</svg>`;
+}
 // Decor tiles: the armed preset is on while the Decor tool is active; a tile arms it (and opens the tool).
 function decorGrid() {
   const grid = q('#rider-decor-grid'); if (!grid) return;
@@ -494,6 +528,7 @@ function setPalette(p) {
   libKey = ''; if (state) library(state);
 }
 
+function setPassages(p) { const list = k => Array.isArray(p?.[k]) ? p[k] : []; passages = {groups: list('groups'), items: list('items'), own: list('own')}; libKey = ''; if (state) library(state); }
 function setThings(p) { things = {groups: Array.isArray(p?.groups) ? p.groups : [], items: Array.isArray(p?.items) ? p.items : []}; libKey = ''; if (state) library(state); }
 
 let inspKey = '', lastFocus = null, inspHead = '';
@@ -664,5 +699,5 @@ function rects() {
   }
   return JSON.stringify(out);
 }
-window.riderChrome = {render, take, rects, palette: setPalette, things: setThings, looks: setLooks, minimap: setMinimap, viewRect, statusLine, over() { return over && !!root && !root.hidden; }, get mapLog() { return mapLog.slice(); }, tookFocus() { const t = tookFocus; tookFocus = false; return t; }, get visible() { return !!(root && !root.hidden); }};
+window.riderChrome = {render, take, rects, palette: setPalette, things: setThings, passages: setPassages, looks: setLooks, minimap: setMinimap, viewRect, statusLine, over() { return over && !!root && !root.hidden; }, get mapLog() { return mapLog.slice(); }, tookFocus() { const t = tookFocus; tookFocus = false; return t; }, get visible() { return !!(root && !root.hidden); }};
 })();
