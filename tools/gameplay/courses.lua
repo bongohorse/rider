@@ -33,18 +33,18 @@ M.courses['first-run']={
     -- A farm at the start, a wood before the first gap, pastures on the hills, a flower meadow, and the farm again.
     scenes={
         {-11,'fence-wood',{to=11}},{-7,'hay',{scale=1.1}},{-5.2,'hay'},{-3.2,'cow',{offset=.2}},{7,'sheep',{offset=.2}},{9.4,'sheep',{offset=.2,scale=.8}},{13.5,'tree-oak',{scale=1.35}},
-        {16.4,'sign'},{30,'fence-wood',{to=49}},{33,'cow',{offset=.2}},{37.5,'cow',{offset=.2,scale=.85}},{43,'hay'},{52,'arrow',{tilt=true}},
+        {16.4,'sign'},{22,'bush-berry'},{30,'fence-wood',{to=49}},{38.2,'cow',{offset=.2}},{41.6,'cow',{offset=.2,scale=.85}},{45,'hay'},{52,'arrow',{tilt=true}},
         {62.4,'hay'},{64.2,'hay',{scale=1.15}},{72,'tree-oak',{scale=1.1}},
         {82,'stump'},{98.2,'stump',{scale=.9}},{105,'arrow',{tilt=true}},
-        {121.5,'rock-large'},{127,'fence-wood',{to=146}},{130,'sheep',{offset=.2}},{133.2,'sheep',{offset=.2,scale=.9}},{135.4,'sheep',{offset=.2,scale=.7}},{139,'tree-oak',{scale=1.3}},{150.5,'cow',{offset=.2}},
+        {121.5,'rock-large'},{127,'fence-wood',{to=146}},{130.6,'sheep',{offset=.2}},{132.8,'sheep',{offset=.2,scale=.85}},{134.2,'sheep',{offset=.2,scale=.65}},{139,'tree-oak',{scale=1.3}},{149.4,'cow',{offset=.2}},
         {158,'fence-wood',{to=173}},{161,'pig',{offset=.2}},{163.4,'pig',{offset=.2,scale=.85}},{166.2,'hay'},{169.2,'pig',{offset=.2,scale=.95}},{175.5,'arrow',{tilt=true}},
-        {190,'tree-oak',{scale=1.15}},{196,'rock-large',{scale=1.1}},{212,'stump'},{225,'cow',{offset=.2}},{231,'tree-oak',{scale=1.4}},
-        {249,'arrow',{tilt=true}},{258.6,'hay'},{266.5,'fence-wood',{to=298}},{270,'sheep',{offset=.2}},{275.4,'hay',{scale=1.1}},{277.4,'hay'},{286.4,'cow',{offset=.2}},{290,'pig',{offset=.2}},{292.5,'hay'},{296,'tree-oak',{scale=1.3}}
+        {190,'tree-oak',{scale=1.15}},{196,'rock-large',{scale=1.1}},{212,'stump'},{218,'bush-berry'},{226.6,'tree-oak',{scale=1.4}},{230.8,'cow',{offset=.2}},
+        {249,'arrow',{tilt=true}},{258.6,'hay'},{266.5,'fence-wood',{to=298}},{272.4,'sheep',{offset=.2}},{275.4,'hay',{scale=1.1}},{277.4,'hay'},{286.4,'cow',{offset=.2}},{290,'pig',{offset=.2}},{292.5,'hay'},{296,'tree-oak',{scale=1.3}}
     },
     dressing={
-        {assets={'bush-round','tree-oak','bush-berry'},stretch={-12,78},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.15,slope=35,seed=7},
-        {assets={'tree-pine','tree-pine','bush-round','tree-pine'},stretch={79,117},placement='behind',tilt=false,density=4.5,spacing=1.7,size_min=.75,size_max=1.45,slope=40,seed=9},
-        {assets={'bush-round','tree-oak','bush-berry'},stretch={118,184},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.2,slope=35,seed=4},
+        {assets={'bush-round','tree-oak'},stretch={-12,78},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.15,slope=35,seed=7},
+        {assets={'tree-pine','tree-pine','tree-pine','bush-round','tree-pine'},stretch={79,117},placement='behind',tilt=false,density=11,spacing=1.1,size_min=.75,size_max=1.45,slope=40,seed=9},
+        {assets={'bush-round','tree-oak'},stretch={118,184},placement='behind',tilt=false,density=1,spacing=4,size_min=.8,size_max=1.2,slope=35,seed=4},
         {assets={'tree-pine','bush-round','tree-oak'},stretch={187,265},placement='behind',tilt=false,density=1.5,spacing=3.5,size_min=.8,size_max=1.35,slope=35,seed=12},
         {assets={'mushrooms','grass-tall','mushrooms'},stretch={79,117},placement='behind',tilt=true,density=3,spacing=1.2,size_min=.7,size_max=1,slope=40,seed=2},
         {assets={'flowers','flowers','grass-tuft'},stretch={196,246},placement='behind',tilt=true,density=6,spacing=.9,size_min=.7,size_max=1.15,slope=40,seed=3},
