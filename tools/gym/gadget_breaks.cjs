@@ -7,7 +7,7 @@ const RAD=Math.PI/180,FIXED={hold:'fixed'};
 // Two gaps with bridges on the way, a weak crate between them; behind them things that fall on glass and weak floors.
 const COURSE={schema:5,units:'metres',id:'objects-break',name:'Bridges and breaking things',spawn:[2,1.7],start_speed:0,run_in:0,run_out:0,bounds:[-40,210,-20,40],
  chains:[[[20,0],[-30,0]],[[60,1],[32,1]],[[200,1],[70,1]]],hulls:[],labels:[],checkpoints:[],
- mechanisms:{version:2,crates:[],plates:[],gates:[],links:[],gadgets:[
+ mechanisms:{version:2,crates:[{id:'crate',position:[46,1.6]}],plates:[],gates:[],links:[],gadgets:[
   O('rope','bridge',20,0,{length:12,rise:1}),O('soft','box',42,1.6,{width:1.2,height:1.2,breaks:'hit'}),
   O('frail','bridge',60,1,{length:10,rise:0,breaks:'load',delay:.5}),O('block','box',65,2.4,{width:1.1,height:1.1,material:'metal'}),
   O('glass','box',100,5,{width:3,height:.25,material:'glass',breaks:'hit',...FIXED}),O('drop','ball',100,9,{radius:.7,material:'metal'}),

@@ -77,4 +77,17 @@ do
     crash(s,car.chassis,8,{{p.body,car.chassis,8,60}});gadgets.update(s,DT);assert(shown[p.id]==false and shattered==1);for _=1,50 do step() end
     gadgets.reset(s);gadgets.update(s,DT);assert(p.body.active and shown[p.id]==true and shattered==1,'mended after a while');assert(s.before==nil,'no speeds of the last run')
 end
-print('PASS object runtime: breaking together, speed through what breaks, Retry')
+-- Retry takes everything out before the first body returns, and they return in one order, whatever broke before.
+do
+    local s,car=session({box('a',{breaks='hit'}),box('b',{breaks='hit'}),HOOK})
+    local real,log=b2d.body.set_active,nil
+    b2d.body.set_active=function(b,on)
+        if on then if #log==0 then for _,i in ipairs(s.items) do for _,p in ipairs(i.parts) do assert(not p.body.active,'all out before the first returns') end end end;log[#log+1]=b end
+        real(b,on)
+    end
+    local function order() log={};gadgets.reset(s);local list=log;log={'crash'};return list end
+    local fresh=order();local a=part(s,'a');crash(s,car.chassis,8,{{a.body,car.chassis,8,60}});assert(a.strength.broken)
+    local after=order();b2d.body.set_active=real
+    assert(#fresh==3 and #after==3,#fresh..' '..#after);for i,b in ipairs(fresh) do assert(b==after[i],'the same order') end
+end
+print('PASS object runtime: breaking together, speed through what breaks, Retry and its order')

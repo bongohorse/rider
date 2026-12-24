@@ -134,7 +134,9 @@ function M.apply(v,command,dt)
     -- Without the preset key free_roll only a turbo's speed does that.
     if v.boosted or command.boost or (c.free_roll or 0)>0 then
         local velocity,angle=b2d.body.get_linear_velocity(v.chassis),b2d.body.get_angle(v.chassis)
-        local along,limit=velocity.x*math.cos(angle)+velocity.y*math.sin(angle),math.abs(c.motor_speed)*c.wheel_radius
+        -- The whole speed, so a pitched buggy does not brake; the chassis only says which way it rolls.
+        local along,limit=vmath.length(velocity),math.abs(c.motor_speed)*c.wheel_radius
+        if velocity.x*math.cos(angle)+velocity.y*math.sin(angle)<0 then along=-along end
         v.boosted=not grounded or along>limit or along<-limit and not drive
         grip(v,v.boosted and not brake and M.GLIDE or v.grip)
         -- Off the throttle the wheels keep turning with the road, so nothing jerks when they grip again.

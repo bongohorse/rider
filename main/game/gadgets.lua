@@ -108,10 +108,13 @@ end
 -- Before every other body moves: joints go, bodies return to their start, joints come back (D9).
 -- A fresh sleep timer (engine pitfall 9).
 local function rested(body) b2d.body.set_awake(body,false);b2d.body.set_awake(body,true) end
-function M.reset(s)
+-- All out of the world before the first comes back: the order the engine keeps them in must not depend on the last run.
+function M.clear(s)
     for _,item in ipairs(s.items) do release(item) end
-    -- All out of the world before the first comes back: the order the engine keeps them in must not depend on the last run.
     for _,item in ipairs(s.items) do for _,part in ipairs(item.parts) do b2d.body.set_active(part.body,false) end end
+end
+function M.reset(s)
+    M.clear(s)
     for _,item in ipairs(s.items) do
         local dynamic=item.body_type=='dynamic'
         for _,part in ipairs(item.parts) do

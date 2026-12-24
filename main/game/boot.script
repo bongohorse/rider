@@ -273,7 +273,7 @@ function update(self,dt)
     if self.initial_course and not self.loading and not self.levels.progress.checking then
         local id=self.initial_course;self.initial_course=nil
         -- The address may name a setup too (?preset=h); the controller checks it like on the first course.
-        local preset=html5 and html5.run("new URLSearchParams(location.search).get('preset') || ''") or ''
+        local preset=html5 and html5.run("(new URLSearchParams(location.search).get('preset') || '').slice(0,16)") or ''
         if levels.allowed(self.levels,id) then msg.post('#script','select_station',{id=id,preset=preset~='' and preset or vehicle_preset.default()}) end
     end
     if html5 then

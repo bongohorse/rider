@@ -49,6 +49,8 @@ local s=breaks.new();hold(s,plank,470,.4);near(breaks.strain(s,plank),.5,'half w
 assert(hold(s,plank,470,.9) and not breaks.step(s,plank,DT,0,99,0),'breaks once')
 assert(not hold(breaks.new(),plank,80,5,80),'its own weight does not break a standing crate')
 
+-- Ends that differ by less than a rounded number are different bridges: each ends exactly where it should.
+for _,dx in ipairs({12,12+1e-7,12+1e-12}) do local pts=spans.points(dx,1,2);assert(pts[#pts][1]==dx,'exact end') end
 -- In the editor: a bridge placed at a gap spans it, also over an open jump gap and a step.
 local d=D.blank('gaps','Gaps');local e=d.editor
 e.objects={{id='o1',type='line',points={{-20,0},{20,0}}},{id='o2',type='line',points={{30,1},{60,1}}},{id='o3',type='line',points={{100,1},{140,1}}}};e.next_id=4;assert(D.validate(d))

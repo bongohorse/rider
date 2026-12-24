@@ -33,6 +33,8 @@ v.reversing=true;assert(assist(300,{brake=1,front=true,reverse=true,speed=-3})==
 assert(assist(0,{throttle=1,rear=true})==0 and assist(0,{brake=1,front=true})==0,'Tip assist without the key')
 assert(assist(300,{throttle=1,rear=true,lean=1})>0 and not v.tipping,'Held lean must still wheelie')
 -- The wheels glide only while a turbo's speed is above the motor's own: a weak turbo must not take the grip away.
+vmath={length=function(v)return math.sqrt(v.x^2+v.y^2)end}
+local up,pitch=0,0;b2d.body.get_linear_velocity=function()return {x=speed,y=up}end;b2d.body.get_angle=function()return pitch end
 config.tip_assist,config.motor_speed,config.wheel_radius=0,-44,28;omega=0;contacts={[1]=true,[2]=true}
 local friction={};b2d.body.get_shapes=function(b)return {{shape_id=b}}end;b2d.shape={set_friction=function(id,f)friction[id]=f end}
 local g={chassis=0,wheels={1,2},joints={1,2},grip=.9,friction=.9}
@@ -48,5 +50,9 @@ assert(not glide(12,{}) and glide(14,{}) and glide(12.5,{}) and not glide(12.2,{
 speed=1400;V.apply(g,{throttle=0,brake_reverse=0,allow_reverse=false,lean=0},.1);assert(motors[1].speed==-44 and motors[1].torque==1 and friction[1]==V.GLIDE,'coasting wheels keep the road speed up to the limit')
 speed=600;V.apply(g,{throttle=0,brake_reverse=0,allow_reverse=false,lean=0},.1);assert(motors[1].speed==0 and friction[1]==.9,'below it coasting slows down as before')
 assert(not glide(-14,{}),'rolling back under power keeps the grip')
-config.free_roll=0;assert(not glide(14,{}),'without the key nothing changes')
+speed=-1400;V.apply(g,{throttle=0,brake_reverse=0,allow_reverse=false,lean=0},.1);assert(friction[1]==V.GLIDE and motors[1].speed==44,'rolling back off the throttle: freely, wheels backwards')
+pitch=math.rad(50);assert(glide(15,{}),'a wheelie does not brake');pitch=0
+up=1000;pitch=math.pi/4;assert(glide(10,{}) and not glide(5,{}),'the speed along a slope counts');up,pitch=0,0
+pitch=math.pi;assert(glide(-14,{}),'on its wheels in a loop forward is to the left');pitch=0
+config.free_roll=0;glide(5,{});assert(not glide(14,{}),'without the key nothing changes')
 print('PASS actual forward/reverse motor cutoff, reverse delay after recovery, braking/coast torque and lean retention; powered input excludes braking; wheels glide only above the motor speed, after a turbo or with free_roll')
