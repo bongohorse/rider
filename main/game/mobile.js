@@ -1,6 +1,11 @@
 // HTML5 input adapter. All vehicle writes remain in the fixed Lua owner.
 (() => {
   if (window.riderMobile) return;
+  // A browser starts sound only during an input. Defold 1.14.0 asks for it only for the mouse and touch on the canvas,
+  // so keys and the page's own buttons do it here, for the same Defold-owned context (engine pitfall 14). For the
+  // browser a finger counts when it lifts, not when it presses: a first pedal held down is silent until then.
+  const wakeSound=()=>{const context=window._dmJSDeviceShared?.audioCtx;if(context&&context.state!=='running')context.resume()?.catch(()=>{});};
+  for(const type of ['keydown','pointerdown','pointerup'])window.addEventListener(type,wakeSound,true);
   const forced=new URLSearchParams(location.search).get('touch');
   const enabled=forced==='1'||(forced!=='0'&&navigator.maxTouchPoints>0);
   // down: fingers really on a pedal; pointers: those that drive. Clearing input empties only the second (#668).
@@ -295,10 +300,6 @@
       b.addEventListener('pointerdown',e=>{
         if(e.button!==0||api.details||window.riderFeedback?.visible||window.riderCustom?.visible)return;
         e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,command);down.set(e.pointerId,command);
-        // Resume the existing Defold-owned context in this trusted DOM gesture;
-        // DOM controls do not reach GLFW's canvas-only audio unlock listener.
-        const context=window._dmJSDeviceShared?.audioCtx;
-        if(context&&context.state!=='running')context.resume()?.catch(()=>{});
         pending.started=true;b.classList.add('held');
       });
       const release=e=>{pointers.delete(e.pointerId);down.delete(e.pointerId);if(![...pointers.values()].includes(command))b.classList.remove('held');};
