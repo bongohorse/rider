@@ -22,12 +22,14 @@ local source=require 'tools.gameplay.courses'
 local WORLDS={
     meadow={
         {assets={'tree-oak','tree-pine','bush-round'},placement='behind',tilt=false,density=1.6,spacing=3,size_min=.8,size_max=1.35,slope=35,seed=7},
+        {assets={'hay','rock-large'},placement='behind',tilt=true,density=.35,spacing=3,size_min=.8,size_max=1.1,slope=15,seed=3},
         {assets={'grass-tuft','grass-tall','flowers','mushrooms'},placement='behind',tilt=true,density=4,spacing=1.2,size_min=.7,size_max=1.1,slope=40,seed=21}},
     quarry={
-        {assets={'rock-large','rock-small','stump'},placement='behind',tilt=true,density=1.8,spacing=2.5,size_min=.7,size_max=1.4,slope=40,seed=11},
-        {assets={'grass-tuft'},placement='behind',tilt=true,density=1.5,spacing=2,size_min=.7,size_max=1,slope=40,seed=5}},
+        {assets={'rock-red','cactus','rock-red','cactus','tree-pine'},placement='behind',tilt=false,density=1.6,spacing=3,size_min=.8,size_max=1.4,slope=40,seed=11},
+        {assets={'dry-bush','grass-tall'},placement='behind',tilt=true,density=2,spacing=1.6,size_min=.7,size_max=1.1,slope=40,seed=5}},
     volcano={
-        {assets={'rock-large','rock-small'},placement='behind',tilt=true,density=2.2,spacing=2,size_min=.6,size_max=1.5,slope=45,seed=13}}}
+        {assets={'spire-lava','tree-dead','spire-lava','rock-lava'},placement='behind',tilt=false,density=1.4,spacing=3,size_min=.7,size_max=1.4,slope=45,seed=13},
+        {assets={'rock-lava'},placement='behind',tilt=true,density=1.4,spacing=2,size_min=.35,size_max=.7,slope=45,seed=17}}}
 local CLIFF=4 -- m: height of the solid face at a jump gap
 local function round(v) return math.floor(v*1000+.5)/1000 end
 -- Anchors {x, y, slope in, slope out}; the tangents reach a third of the way to the neighbour.

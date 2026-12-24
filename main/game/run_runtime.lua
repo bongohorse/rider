@@ -3,7 +3,12 @@ local run=require 'main.game.run'
 local vehicle_preset=require 'main.game.vehicle_preset'
 local best=require 'main.game.run_best'
 local medals=require 'main.game.medals'
-local M={}
+local catalog=require 'main.game.course_catalog'
+local M={
+    ROLL_OUT=3, -- s of the world after the finish of a shipped course: the buggy brakes to a stop, the confetti falls
+    ROLL_BRAKE=.6,
+}
+function M.rolling(self) return self.race~=nil and self.race.state=='finished' and catalog.index(self.station.id)~=nil end
 function M.eligible(self)
     return self.station and (self.station.id=='first-run' or self.station.medal_times and self.station.finish) and not self.station.custom
         and self.station.start_speed==0 and self.preset==vehicle_preset.game and not self.modified
@@ -33,7 +38,7 @@ end
 function M.command(self,cmd,dt)
     local r=self.race;if not r then return cmd end
     if r.state=='ready' and (cmd.throttle>0 or cmd.brake_reverse>0 or cmd.lean~=0) then run.start(r,r.id) end
-    if r.state~='running' then return {throttle=0,brake_reverse=0,lean=0,allow_reverse=false} end
+    if r.state~='running' then return {throttle=0,brake_reverse=M.rolling(self) and M.ROLL_BRAKE or 0,lean=0,allow_reverse=false} end
     self.race_step=dt;return cmd
 end
 function M.finish(self)
@@ -52,7 +57,7 @@ function M.update(self,dt)
     best.poll(self.personal)
     if run.terminal(self.race) and not self.race_stopped then
         self.race_stopped=true
-        msg.post("main:/loader#script","run_stop",{generation=self.session_generation,id=self.race.id})
+        msg.post("main:/loader#script","run_stop",{generation=self.session_generation,id=self.race.id,after=M.rolling(self) and M.ROLL_OUT or 0})
     end
     self.race_poll=(self.race_poll or 0)+dt
     if self.race_poll<.05 and self.race.state=='running' then return end

@@ -8,6 +8,7 @@ go.property("perspective_material",resource.material("/main/terrain_perspective/
 go.property("preset_material",resource.material("/main/terrain_perspective/preset.material"))
 go.property("textured_material",resource.material("/main/terrain_perspective/textured.material"))
 go.property("sprite_material",resource.material("/builtins/materials/sprite.material"))
+go.property("particle_material",resource.material("/builtins/materials/particlefx.material"))
 local stations=require "main.game.stations"
 local custom=require "main.game.custom"
 local station_data=require "main.game.station_data"
@@ -417,10 +418,14 @@ function on_message(self,id,data,sender)
     -- the controller acknowledged (time_ready) and cleared its input, so no tick runs with input from before.
     elseif id==hash("run_stop") and data.generation==self.generation and catalog.index(self.station)~=nil and not self.loading then
         self.run_terminal=data.id
-        if time_scale.control(self.time,"suspend") then
-            self.time.seq=self.time.seq+1;time_scale.apply(self.time,"#world")
-            msg.post(OWNER,"time_state",time_scale.state(self.time,self.generation));msg.post("#ui","time_state",time_scale.state(self.time))
+        local generation=self.generation
+        local function stop(owner)
+            if owner.run_terminal==data.id and owner.generation==generation and not owner.loading and time_scale.control(owner.time,"suspend") then
+                owner.time.seq=owner.time.seq+1;time_scale.apply(owner.time,"#world")
+                msg.post(OWNER,"time_state",time_scale.state(owner.time,owner.generation));msg.post("#ui","time_state",time_scale.state(owner.time))
+            end
         end
+        if (data.after or 0)>0 then timer.delay(data.after,false,stop) else stop(self) end
     elseif id==hash("run_retry_resume") and data.generation==self.generation and data.id==self.run_terminal and not self.loading then
         self.run_terminal=nil;self.level_finished=nil
         self.time.paused=false;self.time.seq=self.time.seq+1

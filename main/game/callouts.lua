@@ -8,16 +8,18 @@ M.DURATION=1.2     -- seconds per callout, pop included
 M.POP=0.24         -- pop-in: grows to OVERSHOOT, then settles to 1
 M.FADE=0.35        -- last seconds fade to transparent
 M.OVERSHOOT=1.25
--- size: text scale in GUI reference units (the built-in font is 14 units high); tilt: degrees.
+-- size: text scale; one step is EM GUI reference units of letter height (em); tilt: degrees.
 M.STYLES={
-    crash={text='CRASH!',color={1,.32,.18},size=2.4,tilt=-8},
-    best={text='New best!',color={1,.84,.2},size=1.9,tilt=6},
+    crash={text='CRASH!',color={1,.32,.18},size=3.6,tilt=-8},
+    best={text='New best!',color={1,.84,.2},size=3,tilt=6},
 }
--- Candidate centre heights as fractions of the screen height, top first. All lie in the upper half, well
--- above the touch drive zones (bottom row, at most 8+100 CSS px high) and above the result card's text.
-M.ROWS={.82,.66,.5}
--- Conservative glyph box of the built-in font per scale unit (reference units).
-local CHAR_W,LINE_H=10,16
+-- Candidate centre heights as fractions of the screen height, top first, far enough apart for two callouts. All stay
+-- well above the touch drive zones (bottom row, at most 8+100 CSS px high).
+M.ROWS={.82,.6,.38}
+-- The display font (display.font, 48 units per em) and its conservative glyph box per scale step, outline included
+-- (reference units).
+local EM,FONT=17,48
+local CHAR_W,LINE_H=11,16
 local function overlaps(a,b) return a.x0<b.x1 and b.x0<a.x1 and a.y0<b.y1 and b.y0<a.y1 end
 function M.new() return {enabled=true,items={},seen={}} end
 function M.set_enabled(q,on)
@@ -94,9 +96,9 @@ function M.render(q,nodes)
         local it=q.items[i]
         gui.set_visible(n,it~=nil)
         if it then
-            local s,a=M.pose(it);local c=it.spec.color;local size=it.spec.size*s
+            local s,a=M.pose(it);local c=it.spec.color;local size=it.spec.size*s*EM/FONT
             gui.set_text(n,it.text)
-            gui.set_color(n,vmath.vector4(c[1],c[2],c[3],a));gui.set_outline(n,vmath.vector4(0,0,0,a))
+            gui.set_color(n,vmath.vector4(c[1],c[2],c[3],a));gui.set_outline(n,vmath.vector4(.08,.07,.12,a));gui.set_shadow(n,vmath.vector4(0,0,0,a))
             gui.set_scale(n,vmath.vector3(size,size,1));gui.set_euler(n,vmath.vector3(0,0,it.spec.tilt or 0))
             gui.set_screen_position(n,vmath.vector3(it.x,it.y,0))
         end

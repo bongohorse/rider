@@ -11,7 +11,7 @@ local specs={
     bottom={480,0,gui.ANCHOR_NONE,gui.ANCHOR_BOTTOM},
     centre={480,270,gui.ANCHOR_NONE,gui.ANCHOR_NONE}}
 -- created: every node this module made (roots included), for the HUD node budget (#443).
-function M.init() M.roots={};M.nodes={};M.parents={};M.text_nodes={};M.authored_scales={};M.created=0 end
+function M.init() M.roots={};M.nodes={};M.parents={};M.text_nodes={};M.authored_scales={};M.ems={};M.created=0 end
 local function group(name)
     if M.roots[name] then return M.roots[name] end
     local s=specs[name]
@@ -42,16 +42,19 @@ end
 function M.visible(visible)
     for _,node in ipairs(M.nodes) do gui.set_visible(node,visible) end
 end
-function M.text(pos,value,name)
+-- font: "default" (the built-in font, 14 units per em) or "display" (display.font, 48 units).
+local EM={default=14,display=48}
+function M.text(pos,value,name,font)
     local n=attach(gui.new_text_node(pos,value),pos,name)
     M.text_nodes[#M.text_nodes+1]=n
+    if font then gui.set_font(n,font);M.ems[n]=EM[font] end
     return n
 end
 function M.readable(css_per_unit)
-    -- The built-in font is 14 units high. FIT alone makes phone text tiny.
+    -- FIT alone makes phone text tiny: at least 11 CSS px per em.
     for _,n in ipairs(M.text_nodes) do
         local factor=gui.get_scale(M.roots[M.parents[n]]).x
-        local minimum=11/(14*math.max(0.01,css_per_unit*factor))
+        local minimum=11/((M.ems[n] or EM.default)*math.max(0.01,css_per_unit*factor))
         local s=M.authored_scales[n]
         if not s then s=gui.get_scale(n);M.authored_scales[n]=s end
         gui.set_scale(n,vmath.vector3(math.max(s.x,minimum),math.max(s.y,minimum),1))

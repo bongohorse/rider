@@ -399,7 +399,7 @@ function init(self)
     -- #666: comic callouts, made last so they draw above the HUD and the result card.
     self.callouts=callouts.new();self.callout_nodes={}
     for i=1,callouts.MAX do
-        local n=gui.new_text_node(vmath.vector3(480,400,0),"");gui.set_font(n,"default");gui.set_visible(n,false)
+        local n=gui.new_text_node(vmath.vector3(480,400,0),"");gui.set_font(n,"display");gui.set_visible(n,false)
         self.callout_nodes[i]=n
     end
     if html5 then html5.run(HUD_LAYOUT) end

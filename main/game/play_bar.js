@@ -42,6 +42,7 @@ function mount() {
     + '<span class="pb-track"><i class="pb-fill"></i><i class="pb-car"></i></span><span class="pb-pi" title="Finish">' + UI.icon('finish') + '</span>'
     + '<b class="pb-pct"></b><span class="pb-reason"></span></div>'
     // Slice 3: the desktop debug group (touch keeps these tools in More).
+    + '<div class="pb-outcome" role="group" aria-label="Result" hidden></div>'
     + '<div class="pb-lookpanel" hidden></div><div class="pb-tunepanel" hidden></div>'
     + '<div class="float pb-debug" hidden></div><div class="pb-campanel" hidden></div>'
     // The level line has its own box above the readouts card; neither wraps.
@@ -133,6 +134,20 @@ function mount() {
 #rider-playbar .pb-tunepanel .tr{position:relative;height:22px;cursor:pointer;touch-action:none}
 #rider-playbar .pb-tunepanel .tr::before{content:'';position:absolute;left:0;right:0;top:8px;height:6px;border-radius:3px;background:var(--field);border:2px solid var(--ink);box-sizing:border-box}
 #rider-playbar .pb-tunepanel .tr i{position:absolute;top:4px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--accent);border:2px solid var(--ink);box-sizing:border-box;pointer-events:none}
+#rider-playbar .pb-outcome{position:fixed;z-index:1100;left:50%;top:54%;width:min(500px,calc(100vw - 24px));box-sizing:border-box;padding:48px 18px 20px;
+ transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px;text-align:center;color:var(--text);background:linear-gradient(#343844,#1d2028);border:var(--ol) solid var(--ink);border-radius:26px;box-shadow:0 7px 0 var(--ink),0 22px 50px #0009;animation:pb-pop .32s cubic-bezier(.2,1.5,.5,1)}
+#rider-playbar .pb-outcome[hidden]{display:none}
+@keyframes pb-pop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){#rider-playbar .pb-outcome{animation:none}}
+#rider-playbar .rs-medal{position:absolute;top:-50px;width:92px;height:92px;border-radius:50%;display:grid;place-items:center;border:var(--ol) solid var(--ink);box-shadow:0 5px 0 var(--ink),inset 0 0 0 7px #ffffff4d,inset 0 -9px 0 7px #0000001f;color:#2a2210;background:var(--m)}
+#rider-playbar .rs-medal svg{width:46px;height:46px}
+#rider-playbar .rs-title{font:900 27px/1.1 var(--disp)}#rider-playbar .rs-time{font:900 46px/1 var(--disp);font-variant-numeric:tabular-nums;color:var(--accent)}
+#rider-playbar .rs-sub{font:700 14px/1.35 var(--body);color:var(--muted)}#rider-playbar .rs-sub b{color:var(--go)}
+#rider-playbar .rs-chips{display:flex;gap:10px}#rider-playbar .rs-chips span{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--field);font:800 15px var(--body)}#rider-playbar .rs-chips svg{width:20px;height:20px}
+#rider-playbar .rs-buttons{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}#rider-playbar .rs-buttons .b{--h:50px;padding:0 18px;font:900 16px var(--disp)}
+#rider-playbar .pb-outcome.low{max-height:calc(100vh - 12px);overflow-y:auto;padding:12px 16px;gap:4px;top:50%;width:min(560px,calc(100vw - 24px))}#rider-playbar .low .rs-medal{width:58px;height:58px;top:10px;left:14px}#rider-playbar .low .rs-medal svg{width:28px;height:28px}
+#rider-playbar .low .rs-title{font-size:21px}#rider-playbar .low .rs-time{font-size:32px}#rider-playbar .low .rs-buttons{margin-top:4px}#rider-playbar .low .rs-buttons .b{--h:46px}
+body.rider-result #rider-level-actions,body.rider-result #rider-mobile .toast{display:none!important}
 body.rider-playbar-desktop #rider-freecam-button{display:none!important}
 body.rider-editing #rider-playbar{display:none}
 body.rider-player :is(#rider-playbar .pb-debug,#rider-playbar .pb-left,#rider-freecam-button,#rider-mobile .readout,#rider-mobile-more [data-tool]){display:none!important}
@@ -292,9 +307,13 @@ function run(act) {
   if (act === 'retry' || act === 'pause') { m?.request(act); canvasFocus(); return; }
   // Touch tuning toggles the adapter's details at once, as its toolbar did (desktop goes through ui.gui_script).
   if (act === 'tuning' && touch()) { m.toggleDetails(); key = ''; return; }
+  if (act === 'again') { m?.request('retry'); canvasFocus(); return; }
+  if (act === 'next_level') { m?.clear(); window.riderLevelsRequest = {action: 'next'}; canvasFocus(); return; }
   if (act === 'levels') { m?.clear(); window.riderLevelsRequest = {action: 'open'}; return; }
   if (act === 'import') { m?.clear(); window.riderCustom?.open(); return; }
   if (act === 'freecam') { window.riderFreeCam?.set(!window.riderFreeCam.on); debugKey = ''; canvasFocus(); return; }
+  // The menu lies above the tool panels: it makes room for the one that opens.
+  if (act === 'tuning' || act === '3d') menuOpen = false;
   // One panel at a time: the camera menu and the 3D look close each other.
   if (act === '3d' && camState()?.open) queue.push('cam:close');
   // Tuning (desktop) also takes the place of the camera menu and the 3D look, and they of it.
@@ -310,7 +329,7 @@ function render() {
   if (!root) mount();
   const play = player();
   if (document.body.classList.contains('rider-player') !== play) { document.body.classList.toggle('rider-player', play); stripKey = ''; if (play) closeTools(); }
-  strip(); debugGroup(); card(); camPanel(); lookPanel(); tunePanel();
+  strip(); resultCard(); debugGroup(); card(); camPanel(); lookPanel(); tunePanel();
   const run = window.riderRun || {}, paused = !!window.riderTimeState?.paused || run.state === 'paused';
   const terminal = run.state === 'finished' || run.state === 'failed';
   const quality = document.getElementById('quality')?.textContent || 'Quality';
@@ -427,6 +446,42 @@ function strip() {
       const n = p.querySelector('.pb-pct'); if (n.textContent !== t) n.textContent = t;
     }
   }
+}
+// #742: the result card. Same run state as the native texts (run_ui.lua); it follows the end of the run after a moment, so
+// the finish or the crash stays visible.
+let resultKey = '', resultRun = '', resultAt = 0;
+const MEDAL_COLOURS = ['#8d93a1', '#d98a4b', '#d5dde6', '#ffd23f'];
+function resultCard() {
+  const run = window.riderRun, el = root.querySelector('.pb-outcome');
+  const done = !!run && (run.state === 'finished' || run.state === 'failed') && !window.riderEditing && !window.riderLevels?.open && !window.riderLevels?.loading;
+  const id = done ? run.id + run.state : '';
+  if (id !== resultRun) { resultRun = id; resultAt = performance.now(); }
+  const shown = done && performance.now() - resultAt > 650;
+  // The card replaces the separate Next Level button, also in the moment before it opens.
+  document.body.classList.toggle('rider-result', !!done);
+  const coins = window.riderCoins, next = !!window.riderLevels?.next_enabled, low = innerHeight < 520;
+  const k = shown ? JSON.stringify([run, next, low, coins && [coins.count, coins.total, coins.gems, coins.gem_total, coins.save, coins.practice], window.riderProgress?.fraction]) : '';
+  if (k === resultKey) return; resultKey = k;
+  el.hidden = !shown; el.classList.toggle('low', low);
+  if (!shown) return;
+  const won = run.state === 'finished', medal = won && run.official && run.has_medals ? run.medal || 0 : 0;
+  const title = !won ? (run.reason === 'head' ? 'Crashed!' : 'Off the course!') : medal ? MEDALS[medal] + ' medal!' : 'Finished!';
+  const lines = [];
+  if (won) {
+    if (!run.official) lines.push('Practice: no medal, no record');
+    else if (run.new_best && run.save === 'saved') lines.push('<b>New best time!</b>');
+    else if (run.best > 0) lines.push('Best ' + run.best.toFixed(2) + ' s');
+    if (run.official && run.has_medals) lines.push(run.next_time > 0 ? UI.esc(run.next_medal) + ' needs ' + run.next_time.toFixed(2) + ' s' : 'All target times beaten');
+  } else lines.push('You got ' + Math.floor(100 * (window.riderProgress?.fraction || 0)) + '% of the way. Coins only count at the finish.');
+  // A save that failed must stay readable.
+  for (const t of new Set([won && run.official && run.save, won && coins && !coins.practice && coins.save])) if (t && t !== 'saved') lines.push(UI.esc(t));
+  const chip = (icon, a, b) => `<span>${UI.icon(icon)}${a}/${b}</span>`;
+  const btn = (act, label, icon, primary) => UI.button({label, icon, d: {act}, variant: primary ? 'primary' : undefined});
+  el.innerHTML = `<div class="rs-medal" style="--m:${won ? MEDAL_COLOURS[medal] : '#ff7a59'}">${UI.icon(!won ? 'warn' : medal ? 'star' : 'finish')}</div>`
+    + `<div class="rs-title">${title}</div>` + (won ? `<div class="rs-time">${run.time.toFixed(2)} s</div>` : '')
+    + `<div class="rs-sub">${lines.join('<br>')}</div>`
+    + (coins && (coins.total || coins.gem_total) ? '<div class="rs-chips">' + (coins.total ? chip('coin', coins.count, coins.total) : '') + (coins.gem_total ? chip('gem', coins.gems, coins.gem_total) : '') + '</div>' : '')
+    + '<div class="rs-buttons">' + (won && next ? btn('next_level', 'Next level', 'play', true) : '') + btn('again', 'Drive again', 'retry', !(won && next)) + btn('levels', 'All levels', 'flag') + '</div>';
 }
 // Slice 3: the desktop debug group, with the visibility rules of the native buttons it replaces.
 let debugKey = '';

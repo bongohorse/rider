@@ -122,7 +122,11 @@ function M.build(self,d)
         decor.hulls={}
         for _,h in ipairs(d.hulls or {}) do if not geometry.slab(h.vertices) then decor.hulls[#decor.hulls+1]=h end end
     end
+    -- A level with a material gets the finish gate instead of the plain line and its label.
+    self.finish_gate=require('main.game.effects').gate(d)
+    if self.finish_gate then decor.finish=nil end
     local sprites,labels=stations.decorate(decor)
+    if self.finish_gate then sprites=sprites+1 end
     stats.decoration_sprites,stats.labels=sprites,labels
     stats.build_ms=(socket.gettime()-started)*1000
     state.stats=stats

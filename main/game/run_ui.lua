@@ -31,12 +31,14 @@ function M.show(t,r,touch)
  t.data=r;local active=r~=nil;local done=active and (r.state=='finished' or r.state=='failed')
  -- #678: in HTML5 the play bar's player strip shows time, best, coins, gems and fuel (these keep their texts).
  for _,n in ipairs({t.clock,t.best}) do gui.set_visible(n,active and not touch and not M.bar) end
- for _,n in ipairs({t.card,t.result,t.detail,t.medal,t.next,t.retry,t.retry_label}) do gui.set_visible(n,done or false) end
+ -- #742: in HTML5 the play bar draws the result card from the same run state; these nodes keep their texts.
+ local card=done and not M.bar or false
+ for _,n in ipairs({t.card,t.result,t.detail,t.medal,t.next,t.retry,t.retry_label}) do gui.set_visible(n,card) end
  -- #678: in HTML5 the play bar has Levels.
  gui.set_visible(t.entry,not touch and not M.bar);gui.set_visible(t.entry_label,not touch and not M.bar)
  local v=require('main.game.levels_runtime').view
- for _,n in ipairs({t.levelback,t.levelback_label}) do gui.set_visible(n,done or false) end
- for _,n in ipairs({t.levelnext,t.levelnext_label}) do gui.set_visible(n,done and v.next_enabled or false) end
+ for _,n in ipairs({t.levelback,t.levelback_label}) do gui.set_visible(n,card) end
+ for _,n in ipairs({t.levelnext,t.levelnext_label}) do gui.set_visible(n,card and v.next_enabled or false) end
  gui.set_text(t.retry_label,touch and "Retry" or "Retry [R]")
  if not r then return end
  local state=r.state=='ready' and 'Drive to start' or r.state=='paused' and 'Paused - Resume to drive' or r.state=='failed' and 'Attempt ended' or r.state=='finished' and 'Finished' or r.course_name or 'Run'
@@ -53,7 +55,7 @@ function M.show_coins(t,c,b,touch,flash)
  local enabled=c and (c.total>0 or (c.gem_total or 0)>0)
  gui.set_visible(t.coinhud,enabled and not touch and not M.bar and not (t.data and (t.data.state=='finished' or t.data.state=='failed')) or false)
  local r=t.data;local finished=r and (r.state=='finished' or r.state=='failed')
- gui.set_visible(t.coins,enabled and finished or false)
+ gui.set_visible(t.coins,enabled and finished and not M.bar or false)
  if not enabled then return end
  local total=b and b.total or 0;local status=b and b.status or 'Checking storage'
  local suffix=status=='saved' and '' or ' | '..status
@@ -84,6 +86,8 @@ function M.input(t,id,action,owner)
  if id~=hash('ui_pointer') or not action.pressed then return false end
  -- pick_node ignores visibility: the entry hidden for touch or the play bar (#678) must not answer.
  if gui.get_visible(t.entry) and gui.pick_node(t.entry,action.x,action.y) then msg.post('main:/loader#script','levels_menu',{open=true});return true end
+ -- The play bar's own card answers in HTML5 (#742).
+ if M.bar then return false end
  local r=t.data
  if r and (r.state=='finished' or r.state=='failed') then
   if gui.pick_node(t.levelback,action.x,action.y) then msg.post('main:/loader#script','levels_menu',{open=true});return true end

@@ -1,0 +1,21 @@
+images {
+  image: "/main/effects/puff.png"
+}
+images {
+  image: "/main/effects/clod.png"
+}
+images {
+  image: "/main/effects/paper.png"
+}
+images {
+  image: "/main/effects/finish.png"
+}
+images {
+  image: "/main/effects/hint.png"
+}
+images {
+  image: "/main/effects/hint-arrow.png"
+}
+margin: 0
+extrude_borders: 2
+inner_padding: 0

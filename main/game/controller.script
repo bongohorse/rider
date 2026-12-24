@@ -41,6 +41,8 @@ local function clear_time_input(self)
 end
 -- Authored recovery proposal, deliberately inside the chain ends. No inactivity rule.
 local function request_reset(self,reason)
+    -- #742: a finished course run rolls out before the loader stops the world; nothing but the player ends that.
+    if (reason=="bounds" or reason=="head") and race.rolling(self) then return end
     if (reason=="head" or reason=="bounds") and race.failed(self,reason) then return end
     if self.vehicle and self.vehicle.ready and not self.pending_reset then
         self.pending_reset = {generation=self.generation,reason=reason,requested=socket.gettime()}
@@ -601,6 +603,7 @@ function update(self, dt)
     if self.vehicle and self.vehicle.ready then
         audio.update(self)
         sfx.update(self)
+        require("main.game.effects").update(self,dt)
         rider.animate(self.vehicle,dt)
         rider.paint(self.vehicle,self.head_contact)
         juice.update(self)
@@ -861,7 +864,7 @@ function final(self)
     -- Body/chain lifetime belongs to Defold's world. Drop session references;
     -- do not destroy a chain again while its world is being unloaded.
     self.terrain, self.chain, self.segments, self.probe, self.vehicle = nil, nil, nil, nil, nil
-    self.seesaw = nil;self.mechanisms=nil;self.decorations=nil
+    self.seesaw = nil;self.mechanisms=nil;self.decorations=nil;self.effects=nil;self.finish_gate=nil
 end
 function on_message(self,id,data,sender)
     if id==hash("configure_station") and not self.ready and data.edit then

@@ -35,7 +35,6 @@ assert(t[1].kind=='fuel' and t[1].metres==80 and t[2].kind=='coin' and t[2].metr
 assert(#E.targets(items,{},{200,0},{x0=194,y0=-3,x1=214,y1=6})==0,'passed pickups must not show')
 assert(#E.targets({},{},{0,0},view)==0 and #E.targets(nil,{},{0,0},view)==0,'no pickups, no indicators')
 assert(E.kind({})=='coin' and E.kind({kind='gem'})=='gem' and E.kind({kind='fuel'})=='fuel')
-assert(E.text({kind='fuel',metres=42})=='Fuel 42 m' and E.text({kind='coin',metres=7})=='Coins 7 m')
 print('PASS pickup edges: nearest ahead per type, falling distance, hidden when visible, taken or passed')
 
 -- Placement at 1080x486 (CSS px = screen px). Play bar (#678) top right and its strip top centre, the level

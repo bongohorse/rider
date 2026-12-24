@@ -1,0 +1,6 @@
+default_animation: "finish"
+material: "/main/decorations/behind.material"
+textures {
+  sampler: "texture_sampler"
+  texture: "/main/effects/effects.atlas"
+}
