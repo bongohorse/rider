@@ -19,12 +19,19 @@ local beats='3@0.02 2@0.50 1@1.00 go@1.50'
 local seen,pushed=run({});assert(seen==beats,seen);assert(pushed==0)
 seen,pushed=run({{0,9}});assert(seen==beats and pushed==0,'gas held from the start: no push')
 -- The window: a little before GO, held through it, or shortly after.
-seen,pushed=run({{GO,9}});assert(seen==beats..' perfect@1.52',seen);assert(math.abs(pushed-S.PUSH_TIME)<=DT+1e-9,'the push lasts '..pushed)
+seen,pushed=run({{GO,9}});assert(seen==beats..' perfect@1.52',seen);assert(math.abs(pushed-S.PUSH_TIME)<1e-6,'the push lasts '..pushed)
 assert(has({{GO-S.EARLY,9}}) and has({{GO+S.LATE-DT,9}}))
 assert(not has({{GO-S.EARLY-2*DT,9}}) and not has({{GO+S.LATE+2*DT,9}}))
 -- Let go before GO, or hammering the pedal in the last beat: nothing. An early tap on 3 or 2 does no harm.
 assert(not has({{GO-4*DT,GO-DT}}) and not has({{GO-.4,GO-.3},{GO,9}}))
 assert(has({{.1,.3},{GO,9}}))
+-- The brake wins over the gas: letting go of it with the gas held is no press. Braking ends the push.
+do
+    local s=S.new();local got=0
+    for i=0,239 do local t=i*DT;local brake=t<GO;for _,e in ipairs(S.step(s,brake and 0 or 1,true,DT,brake)) do if e.perfect then got=got+1 end end end;assert(got==0,'brake released at GO')
+    s=S.new();for i=0,math.floor(GO/DT+.5)+2 do S.step(s,i*DT>=GO and 1 or 0,true,DT) end;assert(S.boost(s)==S.PUSH)
+    S.step(s,0,true,DT,true);assert(not S.boost(s));S.step(s,1,true,DT);assert(not S.boost(s),'the push does not come back')
+end
 -- The same presses give the same start, step for step.
 local a,pa=run({{.2,.4},{GO+.05,9}});local b,pb=run({{.2,.4},{GO+.05,9}});assert(a==b and pa==pb and pa>0)
 -- A course that has just been opened waits for the first touch; that touch is no early press.

@@ -13,8 +13,8 @@ function M.poll(dt,physics)
     if not html5 then return {} end
     return json.decode(html5.run(string.format('window.riderMobile.poll(%f,%f)',dt,physics)))
 end
--- preserve_tilt (A20 pause changes) keeps an enabled tilt calibration active.
-function M.clear(preserve_tilt) if html5 then html5.run('window.riderMobile.clear('..tostring(preserve_tilt==true)..')')
+-- preserve_tilt (A20 pause changes) keeps an enabled tilt calibration active. hold: fingers still on a pedal keep it (#668).
+function M.clear(preserve_tilt,hold) if html5 then html5.run('window.riderMobile.clear('..tostring(preserve_tilt==true)..')'..(hold and ';window.riderMobile.hold()' or ''))
         local stations=require "main.game.stations"
         html5.run('window.riderMobile.stations='..json.encode(stations.ids)) end end
 function M.final()

@@ -8,15 +8,18 @@ local M={
 -- waits: hold the first beat until the player touches a control (the course has just been opened).
 function M.new(waits) return {clock=-M.BEATS*M.BEAT,beat=M.BEATS+1,waits=waits==true,push=0} end
 function M.counting(s) return s~=nil and s.clock<0 end
--- throttle, input: this step's gas and whether any control is held. Returns events: {beat=3}, {beat=2}, {beat=1}, {go=true}, {perfect=true}.
-function M.step(s,throttle,input,dt)
+-- throttle, input, brake: this step's gas, whether any control is held and whether the brake is.
+-- Returns events: {beat=3}, {beat=2}, {beat=1}, {go=true}, {perfect=true}.
+function M.step(s,throttle,input,dt,brake)
     local events={}
-    local pressed=throttle>0 and not s.held;s.held=throttle>0
+    -- The brake wins over a held gas pedal: letting go of the brake is no press of the gas, and braking ends the push.
+    local pressed=throttle>0 and not s.held;s.held=throttle>0 or brake==true
+    if brake then s.push=0 end
     if s.waits then
         if not input then return events end
         s.waits=false
     end
-    if s.push>0 then s.push=math.max(0,s.push-dt) end
+    if s.push>0 then s.push=s.push-dt>1e-9 and s.push-dt or 0 end
     if s.done then return events end
     if pressed then
         -- A press during the last beat but before the window spoils it: hammering the pedal is no perfect start.
@@ -40,8 +43,8 @@ local LOOK={beat={1,.84,.2},go={.45,1,.4},perfect={.45,.85,1}}
 function M.callouts(events)
     local out={}
     for _,e in ipairs(events) do
-        if e.beat then out[#out+1]={text=tostring(e.beat),color=LOOK.beat,size=5,tilt=0,duration=M.BEAT+.1,fade=.12,slot='count'}
-        elseif e.go then out[#out+1]={text='GO!',color=LOOK.go,size=5,tilt=-5,duration=.8,slot='count'}
+        if e.beat then out[#out+1]={text=tostring(e.beat),color=LOOK.beat,size=5,tilt=0,duration=M.BEAT+.1,fade=.12,slot='count',always=true}
+        elseif e.go then out[#out+1]={text='GO!',color=LOOK.go,size=5,tilt=-5,duration=.8,slot='count',always=true}
         elseif e.perfect then out[#out+1]={text='Perfect start!',color=LOOK.perfect,size=2.6,tilt=4,duration=1.3} end
     end
     return out

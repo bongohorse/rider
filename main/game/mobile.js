@@ -3,7 +3,8 @@
   if (window.riderMobile) return;
   const forced=new URLSearchParams(location.search).get('touch');
   const enabled=forced==='1'||(forced!=='0'&&navigator.maxTouchPoints>0);
-  const pointers=new Map(),pending={};
+  // down: fingers really on a pedal; pointers: those that drive. Clearing input empties only the second (#668).
+  const pointers=new Map(),down=new Map(),pending={};
   const api=window.riderMobile={enabled,mirrored:false,details:false,report:null,recording:false,blocked:false};
   let root,zones,status,hud,tiltHud,tiltPanel,measure,lastFrame,trial,lastSequence,toastNode,progressNodes,coinHud,fuelHud,fuelBar,mechanismHud;
   let browserIdentity={userAgent:navigator.userAgent};
@@ -21,8 +22,9 @@
     pointers.clear();
     root?.querySelectorAll('[data-command]').forEach(b=>b.classList.remove('held'));
   };
+  api.hold=()=>{for(const [id,command] of down){pointers.set(id,command);root?.querySelector(`[data-command="${command}"]`)?.classList.add('held');}};
   const abort=(reason,away=false)=>{
-    api.closeMore?.();api.clear(false,away);pending.clear=true;lastFrame=undefined;
+    down.clear();api.closeMore?.();api.clear(false,away);pending.clear=true;lastFrame=undefined;
     if(trial){trial=null;api.recording=false;status.textContent='Capture cancelled: '+reason;}
   };
   window.addEventListener('blur',()=>{pending.background=true;abort('focus lost',true);});
@@ -290,14 +292,14 @@
       const b=button(label,pair);b.dataset.command=command;
       b.addEventListener('pointerdown',e=>{
         if(e.button!==0||api.details||window.riderFeedback?.visible||window.riderCustom?.visible)return;
-        e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,command);
+        e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,command);down.set(e.pointerId,command);
         // Resume the existing Defold-owned context in this trusted DOM gesture;
         // DOM controls do not reach GLFW's canvas-only audio unlock listener.
         const context=window._dmJSDeviceShared?.audioCtx;
         if(context&&context.state!=='running')context.resume()?.catch(()=>{});
         pending.started=true;b.classList.add('held');
       });
-      const release=e=>{pointers.delete(e.pointerId);if(![...pointers.values()].includes(command))b.classList.remove('held');};
+      const release=e=>{pointers.delete(e.pointerId);down.delete(e.pointerId);if(![...pointers.values()].includes(command))b.classList.remove('held');};
       for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,release);
     }
     zones.append(pair);

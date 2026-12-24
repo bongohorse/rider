@@ -42,7 +42,7 @@ function M.command(self,cmd,dt)
     local r=self.race;if not r then return cmd end
     local s=r.official and self.start
     if s and (r.state=='ready' or r.state=='running') then
-        local events=start.step(s,cmd.throttle,cmd.throttle>0 or cmd.brake_reverse>0 or cmd.lean~=0,dt)
+        local events=start.step(s,cmd.throttle,cmd.throttle>0 or cmd.brake_reverse>0 or cmd.lean~=0,dt,cmd.brake_reverse>0)
         if #events>0 then msg.post('main:/loader#ui','callouts',{callouts=start.callouts(events)}) end
         if s.went then run.start(r,r.id) end
         cmd.push=start.boost(s)
@@ -74,7 +74,7 @@ function M.update(self,dt)
     local r=self.race
     local medal=r.result and r.result.medal or 0
     local next_name,next_time=medals.next(self.station.medal_times,medal)
-    msg.post('main:/loader#ui','run_state',{generation=self.session_generation,id=r.id,state=r.state,time=r.result and r.result.time or r.elapsed,counting=self.start~=nil and r.official and not self.start.waits and start.counting(self.start) or false,
+    msg.post('main:/loader#ui','run_state',{generation=self.session_generation,id=r.id,state=r.state,time=r.result and r.result.time or r.elapsed,counting=r.state=='ready' and self.start~=nil and r.official and not self.start.waits and start.counting(self.start) or false,
         tricks=self.tricks and self.tricks.bonus or 0,course_name=self.station.name,official=r.official,has_medals=self.station.medal_times~=nil,medal=medal,highest_medal=self.personal.medal or 0,next_medal=next_name,next_time=next_time,best=self.personal.best or 0,save=self.personal.status,new_best=r.new_best or false,reason=r.reason or '',practice=r.practice_reason or ''})
 end
 return M

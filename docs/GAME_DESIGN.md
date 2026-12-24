@@ -39,7 +39,7 @@ Tricks bring a bonus ([#667](https://github.com/bongohorse/rider/issues/667)); w
 An official run begins with 3, 2, 1, GO! ([#668](https://github.com/bongohorse/rider/issues/668)): three beats of half a second, on every start and Retry. `main/game/start.lua` holds the numbers.
 
 - Until GO the buggy stands, whatever is held; the clock starts at GO by itself. A course that has just been opened waits for the first touch of a control before it counts.
-- Stepping on the gas from 0.1 s before to 0.2 s after GO is a perfect start: a push of 4 m/s² for half a second and a callout. Gas held from earlier, or a press in the last beat before the window, brings nothing and costs nothing.
+- Stepping on the gas from 0.1 s before to 0.2 s after GO is a perfect start: a push of 4 m/s² for half a second and a callout. Gas held from earlier, or a press in the last beat before the window, brings nothing and costs nothing. A pedal or finger still down at Retry works at GO without a new press. Braking ends the push.
 - The countdown and the push come from the presses of each physics step alone, so the same presses give the same start. The push is part of the drive command (`command.push`) and acts on chassis and wheels alike.
 - Practice, own levels, replays and Gym stations start at once, as before.
 
