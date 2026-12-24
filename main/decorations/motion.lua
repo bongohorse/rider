@@ -1,4 +1,4 @@
--- How decorations move in the wind (#662): authored numbers only, no engine calls. The bending itself happens in
+-- How decorations move in the wind (#662): the authored numbers. The bending itself happens in
 -- decoration.vp, so a level with hundreds of plants costs no work per plant and frame, on or off the screen.
 local M={
     -- sway: metres the top of the picture moves to each side. period: seconds of one sway. bob: metres up and down.
@@ -12,10 +12,16 @@ local M={
     -- REACH: metres at which that has faded, three times as far behind the car.
     PUSH=5,PUSH_MPS=12,REACH=1.6,
 }
+-- Whether the player's system asks for less motion (known in the browser): then every plant stands upright and still.
+local calm
+function M.calm()
+    if calm==nil then calm=html5~=nil and html5.run("matchMedia('(prefers-reduced-motion:reduce)').matches")=='true' end
+    return calm
+end
 -- The vertex attribute `motion` of a decoration at x metres: sway and bob in picture pixels, angular speed, phase.
 function M.attribute(asset,x,ppm)
     local a=M.ASSETS[asset]
-    if not a then return 0,0,0,0 end
+    if not a or M.calm() then return 0,0,0,0 end
     return (a.sway or 0)*ppm,(a.bob or 0)*ppm,2*math.pi/a.period,(x*M.WAVE)%(2*math.pi)
 end
 -- How hard a car at vx m/s pushes, -PUSH..PUSH in the direction it drives.

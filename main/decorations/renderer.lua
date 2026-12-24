@@ -25,11 +25,11 @@ local function apply(o,item,scale,selected)
     if o.asset~=item.asset then sprite.play_flipbook(o.url,hash(item.asset)) end
     -- Neighbours sway one after the other, so the place counts; a selected one stands still under the handles.
     local x=item.position[1];if selected then x=false end
-    if o.asset~=item.asset or o.sways~=x or not o.t or o.t.scale~=t.scale then
+    if o.asset~=item.asset or o.sways~=x or not o.t or o.t.scale~=t.scale or o.t.angle~=t.angle then
         local sway,bob,speed,phase=0,0,0,0
         if x then sway,bob,speed,phase=motion.attribute(item.asset,x,layout.PPM) end
         go.set(o.url,'motion',vmath.vector4(sway,bob,speed,phase))
-        go.set(o.url,'foot',vmath.vector4(assets[item.asset].height*layout.PPM/2,t.scale,assets[item.asset].height<2 and 1 or .15,0));o.sways=x
+        go.set(o.url,'foot',vmath.vector4(assets[item.asset].height*layout.PPM/2,t.scale,assets[item.asset].height<2 and 1 or .15,t.angle));o.sways=x
     end
     local r,g,b,a=tint_for(item,selected)
     local key=r..':'..g..':'..b..':'..a
