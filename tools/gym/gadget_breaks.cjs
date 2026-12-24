@@ -7,7 +7,7 @@ const RAD=Math.PI/180,FIXED={hold:'fixed'};
 // Two gaps with bridges on the way, a weak crate between them; behind them things that fall on glass and weak floors.
 const COURSE={schema:5,units:'metres',id:'objects-break',name:'Bridges and breaking things',spawn:[2,1.7],start_speed:0,run_in:0,run_out:0,bounds:[-40,210,-20,40],
  chains:[[[20,0],[-30,0]],[[60,1],[32,1]],[[200,1],[70,1]]],hulls:[],labels:[],checkpoints:[],
- mechanisms:{version:2,crates:[{id:'crate',position:[46,1.6]}],plates:[],gates:[],links:[],gadgets:[
+ mechanisms:{version:2,crates:[],plates:[],gates:[],links:[],gadgets:[
   O('rope','bridge',20,0,{length:12,rise:1}),O('soft','box',42,1.6,{width:1.2,height:1.2,breaks:'hit'}),
   O('frail','bridge',60,1,{length:10,rise:0,breaks:'load',delay:.5}),O('block','box',65,2.4,{width:1.1,height:1.1,material:'metal'}),
   O('glass','box',100,5,{width:3,height:.25,material:'glass',breaks:'hit',...FIXED}),O('drop','ball',100,9,{radius:.7,material:'metal'}),
@@ -101,19 +101,33 @@ module.exports=async function(h){
  // had already broken when Retry came.
  const press=async(name,until,arg)=>{await page.keyboard.down(name);try{await wait(until,arg);}finally{await page.keyboard.up(name);}await page.waitForTimeout(80);};
  const resets=()=>page.evaluate(()=>window.riderReplay.resets);
- await press('b',()=>window.riderReplay.recording?.active&&window.riderReplay.recording.ticks>0);
- await page.keyboard.down('ArrowUp');try{await wait(()=>window.riderReplay.x>48);}finally{await page.keyboard.up('ArrowUp');}
- await press('b',()=>!window.riderReplay.recording.active);assert.equal(gadget(await state(),'soft').broken,1);
- const runs=measurements.objects_bridge_replays=[];
- for(const before of [0,20,100]){
-  if(before){await press('r',g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=1,(await state()).generation);await wait(n=>window.riderMechanisms.ticks>=n,before);}
-  await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,await resets());
-  await wait(()=>window.riderReplay.play?.ended,null,40000);const p=await page.evaluate(()=>window.riderReplay.play);
-  runs.push({before,ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m});
+ // One recorded run and its replays, each after a Retry that many ticks into another run (0: straight after the last).
+ async function repeats(after){
+  await press('b',()=>window.riderReplay.recording?.active&&window.riderReplay.recording.ticks>0);
+  await page.keyboard.down('ArrowUp');try{await wait(()=>window.riderReplay.x>48);}finally{await page.keyboard.up('ArrowUp');}
+  await press('b',()=>!window.riderReplay.recording.active);assert.equal(gadget(await state(),'soft').broken,1);
+  const runs=[];
+  for(const before of after){
+   if(before){await press('r',g=>window.riderMechanisms?.generation>g&&window.riderMechanisms.sequence>=1,(await state()).generation);await wait(n=>window.riderMechanisms.ticks>=n,before);}
+   await press('g',n=>window.riderReplay.play?.active&&window.riderReplay.resets===n+1,await resets());
+   await wait(()=>window.riderReplay.play?.ended,null,40000);const p=await page.evaluate(()=>window.riderReplay.play);
+   runs.push({before,ended:p.ended,verdict:p.verdict,ticks:p.ticks,max_position_m:p.max_position_m});
+  }
+  console.log(JSON.stringify(runs));
+  for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH','Retry after '+r.before+' ticks: apart by '+r.max_position_m);}
+  return runs;
  }
- console.log(JSON.stringify(runs));
- for(const r of runs){assert.equal(r.ended,'done');assert.equal(r.verdict,'MATCH');assert.ok(r.max_position_m<.001,'Retry after '+r.before+' ticks: apart by '+r.max_position_m);}
+ for(const r of measurements.objects_bridge_replays=await repeats([0,20,100]))assert.ok(r.max_position_m<.001,'Retry after '+r.before+' ticks: apart by '+r.max_position_m);
  cases.push('bridge_and_breaking_replay_the_same');
+ await key('e');await edit();
+
+ // 6. With a crate behind it, pushed along: within the tolerance declared in replay.lua (the verdict). Exact repeats are not
+ // in the hands of the game there: the engine links contacts that begin together by ids it reuses (docs/contracts/physics.md).
+ const session=(await state()).session_generation;
+ await importText(JSON.stringify({...COURSE,id:'objects-crate',name:'Breaking things and a crate',mechanisms:{...COURSE.mechanisms,crates:[{id:'crate',position:[46,1.6]}]}}),'objects-crate.json');await settle();await key('e');
+ await wait(g=>window.riderMechanisms?.session_generation>g&&window.riderMechanisms.gadgets&&window.riderMechanisms.sequence>=2,session);
+ measurements.objects_crate_replays=await repeats([0,100]);
+ cases.push('crate_and_breaking_replay_within_tolerance');
  await key('e');await edit();
  return cases;
 };

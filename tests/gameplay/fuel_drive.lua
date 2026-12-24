@@ -51,7 +51,8 @@ speed=1400;V.apply(g,{throttle=0,brake_reverse=0,allow_reverse=false,lean=0},.1)
 speed=600;V.apply(g,{throttle=0,brake_reverse=0,allow_reverse=false,lean=0},.1);assert(motors[1].speed==0 and friction[1]==.9,'below it coasting slows down as before')
 assert(not glide(-14,{}),'rolling back under power keeps the grip')
 speed=-1400;V.apply(g,{throttle=0,brake_reverse=0,allow_reverse=false,lean=0},.1);assert(friction[1]==V.GLIDE and motors[1].speed==44,'rolling back off the throttle: freely, wheels backwards')
-pitch=math.rad(50);assert(glide(15,{}),'a wheelie does not brake');pitch=0
+pitch=math.rad(50);assert(glide(15,{}),'a wheelie does not brake')
+up=-1400;assert(glide(14,{}),'nor a steep landing with the nose up');up,pitch=0,0
 up=1000;pitch=math.pi/4;assert(glide(10,{}) and not glide(5,{}),'the speed along a slope counts');up,pitch=0,0
 pitch=math.pi;assert(glide(-14,{}),'on its wheels in a loop forward is to the left');pitch=0
 config.free_roll=0;glide(5,{});assert(not glide(14,{}),'without the key nothing changes')

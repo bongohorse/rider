@@ -62,15 +62,8 @@ function M.attach(s,terrain,vehicle)
  if s.gadgets then gadgets.attach(s.gadgets,terrain,vehicle,s.crates) end
  s.ready=true
 end
--- Before a Retry moves anything: joints go and every body leaves the world, so the buggy, then these, then the course
--- objects come back in the same order whatever the last run had moved, broken or put to sleep.
-function M.clear(s)
- for _,o in ipairs(s.gates) do if o.joint then local old=o.joint;b2d.joint.destroy(old);assert(not b2d.joint.is_valid(old),'Stale gate joint survived');o.joint=nil end end
- for _,kind in ipairs({'crates','plates','gates'}) do for _,o in ipairs(s[kind]) do b2d.body.set_active(o.body,false) end end
- if s.gadgets then gadgets.clear(s.gadgets) end
-end
 function M.reset(s)
- M.clear(s)
+ for _,o in ipairs(s.gates) do if o.joint then local old=o.joint;b2d.joint.destroy(old);assert(not b2d.joint.is_valid(old),'Stale gate joint survived');o.joint=nil end end
  for _,id in ipairs(s.all) do local o;for _,v in pairs(s.objects) do if v.id==id then o=v;break end end
   b2d.body.set_active(o.body,false)
   local position={o.spec.position[1],o.spec.position[2]+(o.spec.travel and o.spec.initial_open and o.spec.travel or 0)}

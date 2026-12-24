@@ -104,7 +104,6 @@ local function reset(self)
     local before = vehicle.state(self.vehicle)
     local started = socket.gettime()
     replay.before_reset(self)
-    if self.mechanisms then mechanisms.clear(self.mechanisms) end
     vehicle.reset(self.vehicle)
     if self.seesaw then seesaw.reset(self.seesaw) end
     if self.mechanisms then mechanisms.reset(self.mechanisms) end
@@ -542,7 +541,6 @@ function update(self, dt)
             if self.mechanisms then mechanisms.attach(self.mechanisms,self.terrain,self.vehicle) end
             -- Factories can receive an engine step before attach. Use Retry's
             -- canonical pose before the very first authored speed start too.
-            if self.mechanisms then mechanisms.clear(self.mechanisms) end
             vehicle.reset(self.vehicle)
             if self.seesaw then seesaw.reset(self.seesaw) end
             if self.mechanisms then mechanisms.reset(self.mechanisms) end
@@ -877,7 +875,8 @@ function on_message(self,id,data,sender)
         show_backgrounds(self)
         if not self.station and data.note then self.station_note=data.note end
         local valid;self.preset,valid=feel.preset(data.preset or self.preset or feel.default()) -- no loader preset yet: keep the URL preset
-        self.invalid_preset=self.invalid_preset or not valid -- a course address may name one too
+        -- A course address may name one too; choosing a known one later ends the note.
+        self.invalid_preset=not valid or self.invalid_preset and self.preset=='a'
         if data.preset then self.preset_refused=data.preset_refused end -- a refused file stays visible across reloads (#199)
         self.practice_only=data.practice_only
         self.session_generation=data.generation or 1
