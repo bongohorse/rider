@@ -38,6 +38,8 @@ key_trigger { input: KEY_F action: "editor_test" }
 key_trigger { input: KEY_S action: "editor_tool_select" }
 key_trigger { input: KEY_D action: "editor_tool_draw" }
 key_trigger { input: KEY_P action: "editor_tool_prefab" }
+key_trigger { input: KEY_B action: "editor_tool_pen" }
+key_trigger { input: KEY_N action: "editor_tool_smooth" }
 key_trigger { input: KEY_G action: "editor_grid" }
 key_trigger { input: KEY_TAB action: "editor_cycle" }
 key_trigger { input: KEY_J action: "editor_connect" }

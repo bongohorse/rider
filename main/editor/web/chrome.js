@@ -48,7 +48,7 @@ const GAME_TOOLS = new Set(GAMEPLAY.map(g => g[0]));
 const RAIL = [['play','flag','var(--k-play)','Gameplay'],['track','ramp','var(--k-track)','Track parts'],['things','crate','#ffa94d','Objects'],['decor','tree','var(--k-decor)','Decor'],
   ['bg','mountain','var(--k-bg)','Background'],['tex','texture','var(--k-tex)','Ground texture'],['objects','list','var(--k-obj)','Level objects']];
 // #717: Prefab parts and Decor live in the library (Track parts tiles, Decor tab), not here.
-const TOOLS = [['select','cursor','Select · move [S]'],['draw','pencil','Draw line [D]'],['curve','curve','Draw curve [C]'],['label','text','Label [L]'],['pan','hand','Pan']];
+const TOOLS = [['select','cursor','Select · move [S]'],['draw','pencil','Draw line [D]'],['curve','curve','Draw curve [C]'],['pen','hill','Terrain pen: drag to draw hills [B]'],['smooth','smooth','Smooth: drag along the ground [N]'],['label','text','Label [L]'],['pan','hand','Pan']];
 function mount() {
   UI.install();
   root = document.createElement('div');

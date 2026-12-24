@@ -7,6 +7,7 @@ local M={}
 local function find(e,id) for i,o in ipairs(e.objects) do if o.id==id then return o,i end end end
 M.find=find
 local function new_id(e) local id="o"..e.next_id;e.next_id=e.next_id+1;return id end
+M.new_id=new_id
 local function shift(p,d) p[1],p[2]=p[1]+d[1],p[2]+d[2] end
 local function translate_object(o,d)
     if o.type=="label" or o.type=="coin" or mechanisms.is(o) then shift(o.position,d)
