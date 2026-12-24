@@ -58,7 +58,7 @@ for(const [name,mutate,reason] of [
 test('background pause uses a real campaign course and the loader focus-suspend admission',()=>{
  const root=path.resolve(__dirname,'../..');
  const catalog=fs.readFileSync(path.join(root,'main/game/course_catalog.lua'),'utf8');
- const match=catalog.match(/M=\{ids=\{([^}]+)\}\}/);
+ const match=catalog.match(/M=\{ids=\{([^}]+)\}/);
  assert(match,'Cannot read the actual campaign course IDs');
  const admitted=[...match[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);
  assert(admitted.includes(TEST_STATION),'Runtime probe station is not a real campaign course');
